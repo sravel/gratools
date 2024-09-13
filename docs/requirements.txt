@@ -5,11 +5,11 @@ sphinx_automodapi>=0.12
 sphinxcontrib-napoleon>=0.7
 sphinxcontrib-autoprogram
 sphinx_copybutton
-snakemake
+sphinx_needs
 sphinx-click@git+https://github.com/TomerGodinger/sphinx-click.git@new-features
 sphinx_design
 pandas
 sphinx_rtd_theme
 toml
-#-e .
+-e .
 
