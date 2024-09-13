@@ -190,3 +190,5 @@ docs/build/
 
 #setuptools_scm
 gratools/_version.py
+/GraTools_log.e
+/GraTools_log.o
