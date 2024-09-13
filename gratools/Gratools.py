@@ -1,0 +1,339 @@
+import concurrent.futures
+import logging
+import sys
+from collections import defaultdict, OrderedDict
+from pathlib import Path
+from tqdm import tqdm
+import click
+from dataclasses import dataclass, field
+import gzip
+from .Graph import GFA, SubGraph, human_sort_key, GrannotBam
+import pandas as pd
+from Bio import SeqIO
+
+
+pd.set_option('display.max_rows', None)  # Display all rows
+pd.set_option('display.max_columns', None)  # Display all columns
+def flatten(xss):
+    return [x for xs in xss for x in xs]
+
+@dataclass
+class Gratools:
+    """
+    A class to parse and process GFA files, including handling BAM files and extracting segments and links.
+
+    Attributes:
+        gfa_path (Path): The path to the GFA file.
+        gfa_name (str): The name of the GFA file.
+        bam_segments_file (Path): The path to the BAM segments file.
+        dict_samples_chrom (defaultdict): A dictionary mapping sample names to chromosomes.
+        works_path (Path): The path to the working directory.
+        bed_path (Path): The path to the BED files directory.
+        bam_path (Path): The path to the BAM files directory.
+        samples_chrom_path (Path): The path to the file containing sample chromosome data.
+    """
+    gfa_path: Path
+    threads: int = 1
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger(__name__))
+    gfa_name: str = None
+    bam_segments_file: Path = None
+    dict_samples_chrom: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=False)
+    works_path: Path = None
+    bed_path: Path = None
+    bam_path: Path = None
+    samples_chrom_path: Path = None
+    dict_gfa_graph_object: dict = field(default_factory=dict, repr=False)
+    sample_name: str = None
+    chromosome: str = None
+    start: int = 0
+    stop: int = None
+    suffix: str = None
+    build_fasta: bool = False
+    gzip_gfa: bool = False
+
+
+    def __post_init__(self):
+        """
+        Initialize paths and directories, then parse the GFA file and tag the BAM file.
+        """
+        suffixes = ''.join(self.gfa_path.suffixes)
+        if ".gz" in suffixes:
+            self.gfa_name = self.gfa_path.name.replace(''.join(self.gfa_path.suffixes[-2:]),'')
+            self.gzip_gfa = True
+        elif ".gfa" in suffixes:
+            self.gfa_name = self.gfa_path.stem
+
+        self.works_path = self.gfa_path.parent / f"{self.gfa_name}_GraTools"
+        self.bed_path = self.works_path / "bed_files"
+        self.bam_path = self.works_path / "bam_files"
+
+        self.bam_segments_file = self.bam_path / f'{self.gfa_name}.bam'
+        self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
+        self.samples_chrom_path = self.works_path / "samples_chrom.txt"
+
+        self._check_gratools_files()
+        self._read_samples_chrom()
+        self._validate_bed_files()
+
+    def _check_gratools_files(self):
+        """
+        Check if Gratools files exist, if not create them.
+        """
+        if not self.works_path.exists():
+            self.logger.debug(f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}")
+            gfa = GFA(gfa_path=self.gfa_path, logger=self.logger)
+        else:
+            self.logger.debug(f"Check if all Gratools_files {self.works_path} exist")
+            # check if bam_segments_file file not exist, is file and is empty
+            if not self.bam_segments_file.exists() or self.bam_segments_file.stat().st_size == 0:
+                raise FileNotFoundError(f"bam file {self.bam_segments_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+            elif not self.header_gfa_file.exists() or self.header_gfa_file.stat().st_size == 0:
+                raise FileNotFoundError(f"header file {self.header_gfa_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+            elif not self.samples_chrom_path.exists() or self.samples_chrom_path.stat().st_size == 0:
+                raise FileNotFoundError(f"samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+            elif not self.bed_path.exists():
+                raise FileNotFoundError(f"bed directory {self.bed_path} does not exist, please remove Gratools_files: {self.works_path} and try again")
+
+    def _read_samples_chrom(self):
+        """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
+        with open(self.samples_chrom_path, "r") as file:
+            for line in file:
+                sample, chrom, fragment1, fragment2 = line.strip().split("\t")
+                if sample not in self.dict_samples_chrom:
+                    self.dict_samples_chrom[sample] = {chrom: [(fragment1, fragment2)]}
+                elif chrom not in self.dict_samples_chrom[sample]:
+                    self.dict_samples_chrom[sample][chrom] = [(fragment1, fragment2)]
+                else:
+                    self.dict_samples_chrom[sample][chrom].append((fragment1, fragment2))
+    def _validate_bed_files(self):
+        """Validate the presence of BED files for each sample."""
+        self.logger.debug(f"Check if bed files {self.bed_path} exist")
+        for sample in self.dict_samples_chrom:
+            bed_file = self.bed_path / f"{sample}.bed"
+            if not bed_file.exists() or bed_file.stat().st_size == 0:
+                raise FileNotFoundError(f"BED file {bed_file} does not exist or is empty. Please check the BED files.")
+
+    def _check_sample_in_GFA(self, sample):
+        """Check if the sample is in the GFA file."""
+        if sample not in self.dict_samples_chrom:
+            raise ValueError(f"Sample {sample} not found in {self.gfa_path.name}. Avail:{list(self.dict_samples_chrom.keys())}")
+
+    def _check_samples_file(self, samples_list_path=None):
+        """Read and check if sample on file_path exists on GFA file if file_path is not None. and return list of samples
+           Else return list of samples in GFA file."""
+        if not samples_list_path:
+            samples_list = list(self.dict_samples_chrom.keys())
+            samples_list.remove(self.sample_name)
+        else:
+            samples_list = samples_list_path.open("r").read().splitlines()
+            for smp in samples_list:
+                self._check_sample_in_GFA(sample=smp)
+        return samples_list
+
+    def _check_chrom_in_GFA(self, sample, chrom):
+        """"""
+        if chrom not in self.dict_samples_chrom[sample]:
+            raise ValueError(
+                f"Chromosome {chrom} not found in sample {sample}.Avail: {list(self.dict_samples_chrom[sample].keys())}")
+
+    def get_chromosome_size(self, sample, chrom):
+        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
+                         names=["SAMPLES", "CHROMOSOMES_LIST", "FRG_START", "FRG_STOP"])
+        df.query(f"SAMPLES==@sample & CHROMOSOMES_LIST==@chrom", inplace=True)
+        return max(df["FRG_STOP"])
+
+    @property
+    def sample_names(self):
+        """Print the names of the samples."""
+        click.secho(f"List of samples in {self.gfa_path.name}", fg="cyan")
+        for sample in self.dict_samples_chrom:
+            click.secho(sample, fg="cyan")
+
+    @property
+    def chromosome_names(self):
+        """Print the names of samples and their corresponding chromosomes."""
+        click.secho(f"Samples and chromosomes in {self.gfa_path.name}", fg="cyan")
+        click.secho("SAMPLES\tCHROMOSOMES_LIST", fg="cyan")
+        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None, names=["SAMPLES", "CHROMOSOMES_LIST", "FRAGMENT1", "FRAGMENT2"])
+        # Supprimer les doublons dans 'CHROMOSOMES_LIST' pour chaque échantillon
+        df = df.drop_duplicates(subset=['SAMPLES', 'CHROMOSOMES_LIST'])
+        # Grouper par échantillon et lister les chromosomes
+        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(list)
+        # Convertir les données groupées en DataFrame
+        result = pd.DataFrame(grouped.tolist(), index=grouped.index).T
+        # Remplacer les valeurs NaN par des chaînes vides
+        result = result.fillna('')
+        click.secho(result.to_string(index=False), fg="cyan")
+        # for sample, chroms in self.dict_samples_chrom.items():
+        #     click.secho(f"{sample}\t{','.join(chroms.keys())}", fg="cyan")
+
+    @property
+    def full_chromosome_names(self):
+        """
+        Print the sample names.
+        """
+        click.secho(f"List of samples and chromosomes on {self.gfa_path.name}", fg="cyan")
+        txt = self.samples_chrom_path.open("r").read()
+        click.secho(f"{txt}", fg="cyan")
+
+    def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False):
+        """
+        Extract a subgraph from the GFA file.
+
+        Args:
+            sample_name (str): The name of the sample.
+            chromosome (str): The chromosome identifier.
+            start (int): The starting position. default=0
+            stop (int): The stopping position.
+            samples_list_path (Path, optional): File with list of samples to include in the subgraph.
+        """
+        self.sample_name = sample_name
+        self.chromosome = chromosome
+        self.start = start
+        self.stop = stop
+        self.build_fasta = build_fasta
+        # use Bed class need check if chromosome is on sample
+        bed_file = self.bed_path / f"{sample_name}.bed"
+
+        # test if sample in dict_samples_chrom
+        self._check_sample_in_GFA(sample=sample_name)
+        # test if chromosome in dict_samples_chrom
+        self._check_chrom_in_GFA(sample=sample_name, chrom=chromosome)
+        # test samples_list_path
+        samples_list = self._check_samples_file(samples_list_path=samples_list_path)
+
+        if not self.stop:
+            self.stop = self.get_chromosome_size(sample=sample_name, chrom=chromosome)
+            self.logger.info(f"Chromosome {chromosome} size: {self.stop}")
+
+        self.suffix = f"{self.sample_name}-{self.chromosome}-{self.start}-{self.stop}"
+
+        self.dict_gfa_graph_object = {}
+        self.logger.info(f"Extracting subgraph for sample {self.suffix}")
+        self.sub_graph_ref = SubGraph(
+            logger=self.logger,
+            bam_path=self.bam_segments_file,
+            bed_path=bed_file,
+            chromosome=chromosome,
+            start=self.start,
+            stop=self.stop,
+        )
+        self.dict_gfa_graph_object[sample_name] = self.sub_graph_ref
+        self.sub_graph_ref.compute_intersection()
+
+        self.sub_graph_ref.build_walks()
+        self.sub_graph_ref.build_segments()
+        if self.build_fasta:
+            self.sub_graph_ref.build_fasta()
+        self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
+
+        if self.threads > 1:
+            self.parallelize_samples(samples_list)
+        else:
+            with tqdm(total=len(samples_list), desc="Processing samples", unit="samples", file=sys.stdout) as pbar:
+                for sample in samples_list:
+                    self.process_sample(sample)
+                    pbar.update(1)
+                    pbar.set_postfix(sample=sample)
+
+    def parallelize_samples(self, samples_list):
+        with concurrent.futures.ProcessPoolExecutor(max_workers=self.threads) as executor:
+            self.logger.info(f"Parallelizing samples {samples_list} with {self.threads} threads")
+            futures = {executor.submit(self.process_sample, sample): sample for sample in samples_list}
+            # Utiliser tqdm pour suivre la progression
+            with tqdm(total=len(samples_list), desc="Processing samples", unit="samples", file=sys.stdout) as pbar:
+                for future in concurrent.futures.as_completed(futures):
+                    sample = futures[future]
+                    try:
+                        future.result()  # Récupérer le résultat pour s'assurer que les exceptions sont levées
+                    except Exception as e:
+                        raise ProcessLookupError(f"Error processing sample {sample}: {e}")
+                    pbar.update(1)
+                    pbar.set_postfix(sample=sample)
+
+    def process_sample(self, sample):
+        # extract for other samples:
+        self.logger.debug(f"Extracting subgraph for sample {sample}")
+        bed_file = self.bed_path / f"{sample}.bed"
+        sub_graph = SubGraph(
+            logger=self.logger,
+            bam_path=self.bam_segments_file,
+            bed_path=bed_file,
+            sample_name=sample,
+            segment_id_set=self.sub_graph_ref.segment_id_set,
+            dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+        )
+        sub_graph.get_chr_pos()
+        if self.build_fasta:
+            sub_graph.build_fasta()
+        self.dict_gfa_graph_object[sample] = sub_graph
+
+    def concat_generate_sub_graph(self):
+        """
+        """
+        # add header
+        self.logger.info(f"Concatenate subgraphs")
+        header_list = self.header_gfa_file.open("r").read().splitlines()
+        gfa_segment_list = set()
+        gfa_link_list = set()
+        gfa_walk_list = set()
+        for sample, sub_graph in self.dict_gfa_graph_object.items():
+            gfa_segment_list.update(sub_graph.gfa_segment_list)
+            gfa_link_list.update(sub_graph.gfa_link_list)
+            gfa_walk_list.update(sub_graph.gfa_walk_list)
+        # TODO: allow user suffix?
+        # TODO: gzip file?
+
+        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.gfa"
+        if self.gzip_gfa:
+            sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.gfa.gz"
+        open_fn = gzip.open if self.gzip_gfa else open
+        with open_fn(sub_gfa_path, "wt") as f:
+            for head in header_list:
+                f.write(f"{head}\n")
+            # add subgraph info to header?
+            f.write(f"H\tVN:Z:1.1\tRS: Z:{self.suffix}\n")
+            for segment in sorted(list(gfa_segment_list), key=human_sort_key):
+                f.write(f"{segment}\n")
+            for link in sorted(list(gfa_link_list), key=human_sort_key):
+                f.write(f"{link}\n")
+            for walk in sorted(list(gfa_walk_list), key=human_sort_key):
+                f.write(f"{walk}\n")
+        self.logger.info(f"Generate GFA file {sub_gfa_path.name}")
+
+    def generate_fasta(self):
+        fasta_out = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.fasta"
+
+        sequences_list = list()
+        for sample, sub_graph in self.dict_gfa_graph_object.items():
+            sequences_list.append(sub_graph.sequences_list)
+
+        with open(Path(fasta_out).resolve().as_posix(), "w") as output_handle:
+            SeqIO.write(flatten(sequences_list), output_handle, "fasta")
+        self.logger.info(f"Generate fasta file {fasta_out.name}")
+
+    def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
+        bam = GrannotBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam.segments_info(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+
+    def specific_and_shared_segments(self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None):
+        bam = GrannotBam(bam_path=self.bam_segments_file, threads=self.threads)
+        sample_list_A = self._check_samples_file(sample_list_a_path)
+        sample_list_B = None
+        if sample_list_b_path:
+            sample_list_B = self._check_samples_file(sample_list_b_path)
+        bam.specific_and_shared_segments( samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
+
+if __name__ == "__main__":
+    gfa_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus.gfa.gz")
+    # gfa_path_input = Path("/home/christine/Documents/Dev/git/pangenomics/SuperToolBox/Og_cactus.gfa.gz")
+    #gfa_path_input = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0.d2.gfa.gz")
+    #print(gfa_path_input)
+    gfa = Gratools(gfa_path=gfa_path_input)
+    gfa.show_samples_names
+    gfa.show_chroms_names
+
+
+    #bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
+    #print(bam_path_input)
+    #bam = Bam(bam_path=bam_path_input)
