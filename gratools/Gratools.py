@@ -272,6 +272,10 @@ class Gratools:
         self.dict_gfa_graph_object[sample] = sub_graph
         self.logger.debug(f"Completed processing for sample {sample}")
 
+        # return sub_graph to store value on self.dict_gfa_graph_object
+        return sample, sub_graph
+
+
 
     def parallelize_samples(self, samples_list):
         # Configuration du nombre de workers à utiliser
@@ -317,7 +321,9 @@ class Gratools:
                     shared_progress.update(overall_progress_task, completed=len(futures), total=len(futures))
                     # # Vérifie et lève les erreurs potentielles
                     for future in futures:
-                        future.result()
+                        # recupere les objets sub_graph de chaque tâche pour les ajouter a self.dict_gfa_graph_object
+                        sample, sub_graph = future.result()
+                        self.dict_gfa_graph_object.update({sample: sub_graph})
 
     def concat_generate_sub_graph(self):
         """
@@ -328,9 +334,11 @@ class Gratools:
         gfa_segment_list = set()
         gfa_link_list = set()
         gfa_walk_list = set()
+        self.logger.info(f"Concatenate subgraphs for {len(self.dict_gfa_graph_object)} samples")
         for sample, sub_graph in self.dict_gfa_graph_object.items():
             gfa_segment_list.update(sub_graph.gfa_segment_list)
             gfa_link_list.update(sub_graph.gfa_link_list)
+            self.logger.info(f"Sample {sample} have {len(sub_graph.gfa_walk_list)} walks")
             gfa_walk_list.update(sub_graph.gfa_walk_list)
         # TODO: allow user suffix?
         # TODO: gzip file?
