@@ -245,7 +245,9 @@ class Gratools:
                 for future in concurrent.futures.as_completed(futures):
                     sample = futures[future]
                     try:
-                        future.result()  # Récupérer le résultat pour s'assurer que les exceptions sont levées
+                        sub_graph = future.result()
+                        self.dict_gfa_graph_object.update({sample: sub_graph})
+
                     except Exception as e:
                         raise ProcessLookupError(f"Error processing sample {sample}: {e}")
                     pbar.update(1)
@@ -266,7 +268,7 @@ class Gratools:
         sub_graph.get_chr_pos()
         if self.build_fasta:
             sub_graph.build_fasta()
-        self.dict_gfa_graph_object[sample] = sub_graph
+        return sub_graph
 
     def concat_generate_sub_graph(self):
         """
