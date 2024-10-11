@@ -47,6 +47,8 @@ class SubGraph:
     dict_segments_samples: defaultdict = field(default_factory=lambda: defaultdict(list), repr=False)
     dict_segments_sequence: defaultdict = field(default_factory=lambda: defaultdict(), repr=False)
     sequences_list: list = field(default_factory=list, repr=False)
+    progress = None
+    task_id = None
 
     def __post_init__(self):
         """Initialize paths and directories."""
@@ -68,11 +70,17 @@ class SubGraph:
 
     def build_walks(self):
         """Build the walks from the intersected BED regions."""
-        self.logger.debug(f"{self.sample_name}: Building subgraph GFA walks and links")
+        self.logger.debug(f"{self.sample_name}:Building subgraph GFA walks and links")
         walk_dict = defaultdict(lambda: defaultdict(lambda: {"seg_list": OrderedDict(), "start": float('inf'), "stop": float('-inf')}))
         self.segment_id_set = OrderedDict()
-
-        for line in tqdm(self.intersect_bed, total=self.intersect_bed.count(), desc="Walks progress", unit="lines", disable=True, file=sys.stdout):
+        if self.progress:
+            self.progress[self.task_id] = {
+                "progress": 4,
+                "total": 5,
+                "description": f"[cyan]{self.sample_name}: Building walks and links"
+            }
+        # for line in tqdm(self.intersect_bed, total=self.intersect_bed.count(), desc="Walks progress", unit="lines", disable=True, file=sys.stdout):
+        for i, line in enumerate(self.intersect_bed):
             chromosome_name = line.chrom
             segment_start = line.start
             segment_stop = line.stop
@@ -117,13 +125,25 @@ class SubGraph:
             self.gfa_link_list.append(txt_link)
 
     def build_segments(self):
+        if self.progress:
+            self.progress[self.task_id] = {
+                "progress": 4,
+                "total": 5,
+                "description": f"[cyan]{self.sample_name}: Building segments"
+            }
         """Build the GFA segments from BAM file segments."""
         self.logger.debug(f"{self.sample_name}: Building subgraph GFA segments")
         bam = GrannotBam(bam_path=self.bam_path, logger=self.logger)
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(list_segments=list(self.segment_id_set))
 
-    def get_chr_pos(self):
-        #click.secho(f"Getting segment_id_first", fg="cyan")
+    def get_chr_pos(self,progress, task_id):
+        self.progress = progress
+        self.task_id = task_id
+        self.progress[self.task_id] = {
+            "progress": 2,
+            "total": 5,
+            "description": f"[cyan]{self.sample_name}:search corresponding chr pos"
+        }
         for segment in self.dict_segments_samples:
             if self.sample_name in self.dict_segments_samples[segment]:
                 self.segment_id_first = segment
@@ -131,37 +151,86 @@ class SubGraph:
         #click.secho(f"segment_id_first = {self.segment_id_first}", fg="red")
         if self.segment_id_first:
             #click.secho(f"Getting segment_id_last", fg="cyan")
-            for segment in reversed(self.dict_segments_samples):
+            reversed_segments = list(reversed(self.dict_segments_samples))
+            for segment in reversed_segments:
                 if self.sample_name in self.dict_segments_samples[segment]:
                     self.segment_id_last = segment
                     break
         #click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
         # check if segment_id_first and segment_id_last are not empty
         if not self.segment_id_first and not self.segment_id_last:
+            self.progress[self.task_id] = {
+                "progress": 1,
+                "total": 1,
+                "description": f"[yellow]{self.sample_name}: not found in sub-graph"
+            }
             self.logger.warning(f"Sample {self.sample_name} not found in sub-graph")
         else:
+
             #print(self.bed_path)
             # ouvrir le bed avec pandas et chercher le segment_id_first et segment_id_last
-            df = pd.read_csv(self.bed_path, sep="\t", header=None, names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
-                             dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str, "fragment": str, "haplotype_index": str})
-            # remove + and - on segment_id
-            df["segment_id"] = df["segment_id"].str[1:]
-            df_first = df.query(f"segment_id == '{self.segment_id_first}'")
+            # Créer des listes pour stocker les résultats finaux
+            df_first_list = []
+            df_last_list = []
+            # count number of lines
+            nb_lines = sum(1 for line in open(self.bed_path))
+            self.progress[self.task_id] = {
+                "progress": 3,
+                "total": 5,
+                "description": f"[cyan]{self.sample_name}: read bed to search chr pos of first and end segment"
+            }
+            # Lecture itérative du fichier CSV par morceaux
+            df_iter = pd.read_csv(self.bed_path, sep="\t", header=None,
+                                  names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
+                                  dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str,
+                                         "fragment": str, "haplotype_index": str},
+                                  engine='c', iterator=True, low_memory=False, memory_map=True,
+                                  chunksize=1000000)  # chunksize à ajuster selon la mémoire disponible
+
+            for chunk in df_iter:
+                # Supprimer les signes + et - au début du segment_id
+                chunk["segment_id"] = chunk["segment_id"].str.lstrip('+-')
+
+                # Filtrer les segments d'intérêt et les ajouter aux listes
+                df_first_chunk = chunk[chunk["segment_id"] == self.segment_id_first]
+                df_last_chunk = chunk[chunk["segment_id"] == self.segment_id_last]
+
+                if not df_first_chunk.empty:
+                    df_first_list.append(df_first_chunk)
+
+                if not df_last_chunk.empty:
+                    df_last_list.append(df_last_chunk)
+
+            # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
+            df_first = pd.concat(df_first_list, ignore_index=True) if df_first_list else pd.DataFrame()
+            df_last = pd.concat(df_last_list, ignore_index=True) if df_last_list else pd.DataFrame()
             #print(df_first)
-            df_last = df.query(f"segment_id == '{self.segment_id_last}'")
+            # df_last = df[df["segment_id"] == self.segment_id_last]
             #print(df_last)
             if len(df_first) > 1 or len(df_last) > 1:
                 self.logger.warning("Warning duplicated fragments found")
                 print(df_first)
                 print(df_last)
+
+            chromosome_first = df_first["chromosome"].values[0]
+            chromosome_last = df_last["chromosome"].values[0]
+
+            if chromosome_first == chromosome_last:
+                self.chromosome = chromosome_first
             # chromosome to chromosome
-            if df_first["chromosome"].values[0] == df_last["chromosome"].values[0]:
-                self.chromosome = df_first["chromosome"].values[0]
+            if chromosome_first == chromosome_last:
+                self.chromosome = chromosome_first
                 self.start = min(df_first["start"].values[0], df_last["start"].values[0])
                 self.stop = max(df_first["stop"].values[0], df_last["stop"].values[0])
                 self.compute_intersection()
                 self.build_walks()
                 self.build_segments()
+            self.progress[self.task_id] = {
+                "progress": 5,
+                "total": 5,
+                "description": f"[cyan]{self.sample_name}: End processing"
+                }
+
             # chromosome to 2 chromosome
             #elif df_first["chromosome"].values[0] != df_last["chromosome"].values[0]:
     def build_fasta(self):
@@ -479,7 +548,7 @@ class GrannotBam:
             self.logger.info(f"Indexing BAM file {self.bam_path.name}")
             pysam.index(self.bam_path.as_posix())
 
-    def _nb_segments_total(self):
+    def _nb_segments_total(self) -> int:
         """
         Count the number of segments in the BAM file.
 
@@ -492,6 +561,7 @@ class GrannotBam:
         with pysam.AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file:
             total_segments = sum(1 for _ in bam_file)
             return total_segments
+
     def build_segments(self, list_segments: list = None):
         """
         Extract segments from a BAM file.
@@ -699,13 +769,8 @@ class GrannotBam:
 
         # Log results
         self.logger.info(
-            f"""Shared segments between {samples_list_A}:
-            {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)
-            Shared segments size: {counter['counter_shared_A_length']}""")
-        self.logger.info(
-            f"""Shared segments between {samples_list_A}:
-            {counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)
-            Shared segments size: {counter['counter_specific_length']}""")
+            f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
+        self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
 if __name__ == "__main__":
     bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus_GraTools/bam_files/Og_cactus.bam")

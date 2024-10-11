@@ -1,4 +1,3 @@
-import concurrent.futures
 import logging
 import sys
 from collections import defaultdict, OrderedDict
@@ -10,7 +9,9 @@ import gzip
 from .Graph import GFA, SubGraph, human_sort_key, GrannotBam
 import pandas as pd
 from Bio import SeqIO
-
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
 
 pd.set_option('display.max_rows', None)  # Display all rows
 pd.set_option('display.max_columns', None)  # Display all columns
@@ -201,10 +202,14 @@ class Gratools:
         self._check_chrom_in_GFA(sample=sample_name, chrom=chromosome)
         # test samples_list_path
         samples_list = self._check_samples_file(samples_list_path=samples_list_path)
-
+        # chech if stop is not greater than chromosome size
+        chrom_size = self.get_chromosome_size(sample=sample_name, chrom=chromosome)
         if not self.stop:
-            self.stop = self.get_chromosome_size(sample=sample_name, chrom=chromosome)
+            self.stop = chrom_size
             self.logger.info(f"Chromosome {chromosome} size: {self.stop}")
+        elif self.stop > chrom_size:
+            self.stop = chrom_size
+            self.logger.warning(f"Chromosome stop {self.stop} is greater than {chromosome} size: {chrom_size}")
 
         self.suffix = f"{self.sample_name}-{self.chromosome}-{self.start}-{self.stop}"
 
@@ -227,7 +232,7 @@ class Gratools:
             self.sub_graph_ref.build_fasta()
         self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
 
-        if self.threads > 1:
+        if self.threads >= 1:
             self.parallelize_samples(samples_list)
         else:
             with tqdm(total=len(samples_list), desc="Processing samples", unit="samples", file=sys.stdout) as pbar:
@@ -236,26 +241,14 @@ class Gratools:
                     pbar.update(1)
                     pbar.set_postfix(sample=sample)
 
-    def parallelize_samples(self, samples_list):
-        with concurrent.futures.ProcessPoolExecutor(max_workers=self.threads) as executor:
-            self.logger.info(f"Parallelizing samples {samples_list} with {self.threads} threads")
-            futures = {executor.submit(self.process_sample, sample): sample for sample in samples_list}
-            # Utiliser tqdm pour suivre la progression
-            with tqdm(total=len(samples_list), desc="Processing samples", unit="samples", file=sys.stdout) as pbar:
-                for future in concurrent.futures.as_completed(futures):
-                    sample = futures[future]
-                    try:
-                        sub_graph = future.result()
-                        self.dict_gfa_graph_object.update({sample: sub_graph})
+    def process_sample(self, sample, shared_progress, task_id):
+        """Traite un échantillon en plusieurs étapes avec mise à jour de la progression via un dictionnaire partagé."""
+        # self.logger.info(f"Extracting subgraph for sample {sample}")
+        shared_progress[task_id] = {"progress": 1,
+                                    "total": 1,
+                                    "description": f"[{sample}]: Start of extracting subgraph"}
 
-                    except Exception as e:
-                        raise ProcessLookupError(f"Error processing sample {sample}: {e}")
-                    pbar.update(1)
-                    pbar.set_postfix(sample=sample)
-
-    def process_sample(self, sample):
-        # extract for other samples:
-        self.logger.debug(f"Extracting subgraph for sample {sample}")
+        # Étape 1 : Extraction des positions chromosomiques
         bed_file = self.bed_path / f"{sample}.bed"
         sub_graph = SubGraph(
             logger=self.logger,
@@ -265,10 +258,72 @@ class Gratools:
             segment_id_set=self.sub_graph_ref.segment_id_set,
             dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
         )
-        sub_graph.get_chr_pos()
+
+        # Étape 1 : Extraction des positions chromosomiques
+        sub_graph.get_chr_pos(progress=shared_progress, task_id=task_id)
+
+        # Étape 2 : Construction du fichier FASTA si nécessaire
         if self.build_fasta:
+            self.logger.debug(f"Building FASTA for sample {sample}")
+            # Construction du fichier FASTA
             sub_graph.build_fasta()
-        return sub_graph
+
+        # Stocker l'objet SubGraph finalisé
+        self.dict_gfa_graph_object[sample] = sub_graph
+        self.logger.debug(f"Completed processing for sample {sample}")
+
+        # return sub_graph to store value on self.dict_gfa_graph_object
+        return sample, sub_graph
+
+
+
+    def parallelize_samples(self, samples_list):
+        # Configuration du nombre de workers à utiliser
+        n_workers = self.threads
+
+        with Progress(
+                TextColumn("[progress.description]{task.description}"), # Colonne pour afficher la description de la tâche
+                BarColumn(),  # Barre de progression
+                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),  # Affichage du pourcentage
+                TextColumn("[progress.completed]{task.completed}/{task.total}"), # Affichage du nombre d'étapes complétées
+                refresh_per_second=4,  # Mises à jour moins fréquentes
+        ) as shared_progress:
+            futures = []  # Liste pour suivre les futures tâches
+            with multiprocessing.Manager() as manager:
+                # Dictionnaire partagé pour garder trace de la progression des tâches
+                _progress = manager.dict()
+                # Tâche globale pour suivre le progrès de tous les jobs
+                overall_progress_task = shared_progress.add_task("[green]GLOBAL: Samples progression:", completed=0, total=len(samples_list),visible=True)
+
+                with ProcessPoolExecutor(max_workers=n_workers) as executor:
+                    # Initialiser les tâches individuelles pour chaque sample
+                    for sample in samples_list:
+                        # Ajoute une tâche au gestionnaire de progression, initialement invisible
+                        task_id = shared_progress.add_task(f"[cyan]{sample}: Create processing", completed=0, total=5, visible=True)
+                        futures.append(executor.submit(self.process_sample, sample, _progress, task_id))
+
+                    # Boucle pour surveiller la progression des tâches
+                    while (n_finished := sum(future.done() for future in futures)) < len(futures):
+                        # Mise à jour du progrès global
+                        shared_progress.update(overall_progress_task, completed=n_finished, total=len(futures))
+                        for task_id, update_data in _progress.items():
+                            latest = update_data["progress"]
+                            total = update_data["total"]
+                            description = update_data["description"]
+                            # Mise à jour de la progression pour chaque tâche individuelle
+                            shared_progress.update(
+                                task_id,
+                                completed=latest,
+                                total=total,
+                                description=description,
+                                visible=latest <= total,  # Rend visible uniquement si la tâche n'est pas terminée
+                            )
+                    shared_progress.update(overall_progress_task, completed=len(futures), total=len(futures))
+                    # # Vérifie et lève les erreurs potentielles
+                    for future in futures:
+                        # recupere les objets sub_graph de chaque tâche pour les ajouter a self.dict_gfa_graph_object
+                        sample, sub_graph = future.result()
+                        self.dict_gfa_graph_object.update({sample: sub_graph})
 
     def concat_generate_sub_graph(self):
         """
@@ -279,9 +334,11 @@ class Gratools:
         gfa_segment_list = set()
         gfa_link_list = set()
         gfa_walk_list = set()
+        self.logger.info(f"Concatenate subgraphs for {len(self.dict_gfa_graph_object)} samples")
         for sample, sub_graph in self.dict_gfa_graph_object.items():
             gfa_segment_list.update(sub_graph.gfa_segment_list)
             gfa_link_list.update(sub_graph.gfa_link_list)
+            self.logger.info(f"Sample {sample} have {len(sub_graph.gfa_walk_list)} walks")
             gfa_walk_list.update(sub_graph.gfa_walk_list)
         # TODO: allow user suffix?
         # TODO: gzip file?
@@ -325,6 +382,7 @@ class Gratools:
         if sample_list_b_path:
             sample_list_B = self._check_samples_file(sample_list_b_path)
         bam.specific_and_shared_segments( samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
+
 
 if __name__ == "__main__":
     gfa_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus.gfa.gz")
