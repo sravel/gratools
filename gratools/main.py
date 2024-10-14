@@ -53,7 +53,7 @@ def main_command(ctx, threads, verbosity, log_path):
 @common_options
 @click.pass_context
 def show_samples(ctx, gfa):
-    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).sample_names)
+    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_sample_names())
 
 @main_command.command("show_chr", short_help="Show sample names and chromosomes on GFA files", context_settings=CONTEXT_SETTINGS)
 @common_options
@@ -62,9 +62,9 @@ def show_samples(ctx, gfa):
 def show_chr(ctx, gfa, full):
     gratools = Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger'])
     if full:
-        gratools_command(ctx, gratools.full_chromosome_names)
+        gratools_command(ctx, gratools.display_full_chromosome_data())
     else:
-        gratools_command(ctx, gratools.chromosome_names)
+        gratools_command(ctx, gratools.display_chromosome_names())
 
 @main_command.command("extract_sub_graph", short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS)
 @common_options
