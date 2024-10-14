@@ -12,6 +12,8 @@ from Bio import SeqIO
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
+from rich.console import Console
+from rich.table import Table
 
 pd.set_option('display.max_rows', None)  # Display all rows
 pd.set_option('display.max_columns', None)  # Display all columns
@@ -144,38 +146,140 @@ class Gratools:
         return max(df["FRG_STOP"])
 
     @property
-    def sample_names(self):
-        """Print the names of the samples."""
-        click.secho(f"List of samples in {self.gfa_path.name}", fg="cyan")
-        for sample in self.dict_samples_chrom:
-            click.secho(sample, fg="cyan")
+    def get_sample_names(self):
+        """
+        Retrieve the unique sample names from the dataset.
+
+        This function extracts the unique sample names from the
+        `dict_samples_chrom` attribute, which is assumed to be a dictionary
+        where keys represent the sample names, and values contain chromosome data.
+
+        Returns:
+            list: A list of unique sample names extracted from the dataset.
+
+        Example:
+            >>> sample_names = self.get_sample_names()
+            >>> print(sample_names)
+            ['CG14', 'Og103', 'Og182', 'Og20', 'Tog5681']
+        """
+
+        # Assuming dict_samples_chrom holds sample information
+        sample_names = list(self.dict_samples_chrom.keys())
+
+        return sample_names
+
+    def display_sample_names(self):
+        """
+        Display a list of sample names in a formatted table using rich.
+
+        This function show a list of sample names visually appealing table format using the `rich` library.
+        The table will contain only one column labeled 'SAMPLES' where each row represents a sample name.
+
+        Returns:
+            None: This function only prints the table to the console; it does not return any value.
+        """
+
+        # Initialize the console from the rich library
+        console = Console()
+
+        # get sample name list
+        sample_names = self.get_sample_names
+
+        # Create a rich Table object with a title
+        table = Table(title=f"List of Samples in {self.gfa_path.name}")
+
+        # Add one column labeled 'SAMPLES' with cyan text style
+        table.add_column("SAMPLES", style="cyan", no_wrap=True)
+
+        # Add each sample name to the table as a row
+        for sample in sample_names:
+            table.add_row(sample)
+
+        # Print the table to the console
+        console.print(table)
 
     @property
-    def chromosome_names(self):
-        """Print the names of samples and their corresponding chromosomes."""
-        click.secho(f"Samples and chromosomes in {self.gfa_path.name}", fg="cyan")
-        click.secho("SAMPLES\tCHROMOSOMES_LIST", fg="cyan")
-        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None, names=["SAMPLES", "CHROMOSOMES_LIST", "FRAGMENT1", "FRAGMENT2"])
-        # Supprimer les doublons dans 'CHROMOSOMES_LIST' pour chaque échantillon
-        df = df.drop_duplicates(subset=['SAMPLES', 'CHROMOSOMES_LIST'])
-        # Grouper par échantillon et lister les chromosomes
-        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(list)
-        # Convertir les données groupées en DataFrame
-        result = pd.DataFrame(grouped.tolist(), index=grouped.index).T
-        # Remplacer les valeurs NaN par des chaînes vides
-        result = result.fillna('')
-        click.secho(result.to_string(index=False), fg="cyan")
-        # for sample, chroms in self.dict_samples_chrom.items():
-        #     click.secho(f"{sample}\t{','.join(chroms.keys())}", fg="cyan")
+    def get_chromosome_data(self):
+        """
+        Load the chromosome data from a CSV file and return a DataFrame.
+
+        Returns:
+            pandas.DataFrame: DataFrame containing the chromosome data.
+        """
+        # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
+        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
+                         names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+        # Drop any duplicates if necessary
+        df = df.drop_duplicates(subset=['SAMPLES', 'CHROMOSOMES_LIST', 'START', 'END'])
+        return df
 
     @property
-    def full_chromosome_names(self):
+    def get_chromosomes_by_sample(self):
         """
-        Print the sample names.
+        Group the chromosomes by SAMPLES and return a grouped DataFrame.
+
+        Returns:
+            pandas.DataFrame: A DataFrame with chromosomes grouped by SAMPLES.
         """
-        click.secho(f"List of samples and chromosomes on {self.gfa_path.name}", fg="cyan")
-        txt = self.samples_chrom_path.open("r").read()
-        click.secho(f"{txt}", fg="cyan")
+        df = self.get_chromosome_data
+        # Group chromosomes by SAMPLES and aggregate them into lists
+        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(x)).reset_index()
+        return grouped
+
+    def display_chromosome_names(self):
+        """Display the SAMPLES and CHROMOSOMES_LIST using rich."""
+        grouped_df = self.get_chromosomes_by_sample
+        console = Console()
+
+        # Create the table object with two columns: Samples and Chromosomes
+        table = Table(title=f"Samples and Chromosomes in {self.gfa_path.name}", show_lines=True)
+
+        # Add columns to the table
+        table.add_column("SAMPLES", style="cyan", no_wrap=True)
+        table.add_column("CHROMOSOMES_LIST", style="magenta")
+
+        # Iterate over the grouped DataFrame and add rows to the table
+        for _, row in grouped_df.iterrows():
+            table.add_row(
+                str(row['SAMPLES']),
+                str(row['CHROMOSOMES_LIST'])
+            )
+
+        # Print the table using rich's console
+        console.print(table)
+
+    def display_full_chromosome_data(self):
+        """Display the full chromosome data (SAMPLES, CHROMOSOMES_LIST, START, END) using rich."""
+        df = self.get_chromosome_data
+        console = Console()
+
+        # Create the table object with appropriate columns
+        table = Table(title=f"Samples and Full Chromosomes in {self.gfa_path.name}", show_lines=True)
+
+        # Add columns to the table
+        table.add_column("SAMPLES", style="cyan", no_wrap=True)
+        table.add_column("CHROMOSOMES (can be fragmented)", style="magenta")
+        table.add_column("START", justify="right", style="green")
+        table.add_column("END", justify="right", style="green")
+
+        # Group by 'SAMPLES' and aggregate chromosome, start, and end info
+        grouped = df.groupby('SAMPLES').agg({
+            'CHROMOSOMES_LIST': lambda x: '\n'.join(x),  # Concatenate chromosomes
+            'START': lambda x: '\n'.join(map(str, x)),  # Concatenate start positions
+            'END': lambda x: '\n'.join(map(str, x))  # Concatenate end positions
+        }).reset_index()
+
+        # Iterate over the grouped rows and add them to the table
+        for _, row in grouped.iterrows():
+            table.add_row(
+                str(row['SAMPLES']),
+                str(row['CHROMOSOMES_LIST']),
+                str(row['START']),
+                str(row['END'])
+            )
+
+        # Print the table using rich's console
+        console.print(table)
 
     def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False):
         """
