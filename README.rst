@@ -39,7 +39,7 @@ If you want to test some future feature, you can install dev version with comman
 
 .. code-block:: bash
 
-   python3 -m pip install gratools@git+https://diade/gratools.git@main
+    python3 -m pip install gratools@git+https://forge.ird.fr/diade/gratools.git@main
 
 Install GraTools for developer version
 --------------------------------------
@@ -49,7 +49,7 @@ Install GraTools for developer version
 
 .. code-block:: bash
 
-   git clone https://diade/tranchant/pangenomics.git
+   git clone https://forge.ird.fr/diade/gratools.git
     cd PATH_2_GRATOOLS_DIRECTORY
     python3 -m pip install -U pip setuptools build
     python3 -m pip install -e .
@@ -96,17 +96,18 @@ https://forge.ird.fr/diade/gratools
 Maintainer
 ==========
 
-* Sébastien RAVEL (PHIM, CIRAD)
-* Christine TRANCHANT (DIADE, IRD)
+* Sébastien RAVEL (PHIM, CIRAD), sebastien.ravel@cirad.fr
+* Christine TRANCHANT (DIADE, IRD), christine.tranchant@ird.fr
 
 Authors
 =======
 
 * Sébastien RAVEL (PHIM, CIRAD)
-* Christine TRANCHANT (DIADE, IRD)
-* Nina MARTHE (DIADE, IRD)
 * Camille CARRETTE (DIADE/SYNGENTA, IRD)
+* Nina MARTHE (DIADE, IRD)
+* Mohamed MOURDAS (DIADE, IRD)
 * François SABOT (DIADE, IRD)
+* Christine TRANCHANT (DIADE, IRD)
 
 Thanks
 ======
