@@ -19,8 +19,13 @@ name = "GraTools"
 dynamic = ["version"]
 description = "Best GFA toolkit !!!!"
 authors = [
-    { name = "Christine Tranchant(IRD)", email = "christine.tranchant@cirad.fr" },
     { name = "Ravel Sebastien (CIRAD)", email = "sebastien.ravel@cirad.fr" },
+    { name = "Christine Tranchant(IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Camille CARRETTE (DIADE/SYNGENTA, IRD)", email = "camille.carrette@ird.fr"},
+    { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
+    { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
+    { name = "François SABOT (DIADE, IRD)", email = "francois.sabot@ird.fr"},
+
 ]
 dependencies = ["pybedtools","pysam", "click>=8.0.3", "tqdm", "rich", "biopython"]
 requires-python = ">=3.10"
@@ -43,11 +48,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://forge.ird.fr/phim/sravel/snakecdysis"
-Downloads = "https://forge.ird.fr/phim/sravel/snakecdysis/archive/"
-"Bug Tracker" = "https://forge.ird.fr/phim/sravel/snakecdysis/issues"
-Documentation = "https://snakecdysis.readthedocs.io/en/latest/"
-"Source Code" = "https://forge.ird.fr/phim/sravel/snakecdysis"
+Homepage = "https://forge.ird.fr/diade/gratools"
+Downloads = "https://forge.ird.fr/diade/gratools/archive/"
+"Bug Tracker" = "https://forge.ird.fr/diade/gratools/issues"
+Documentation = "https://gratools.readthedocs.io/en/latest/"
+"Source Code" = "https://forge.ird.fr/diade/gratools"
 
 [project.optional-dependencies]
 doc = [
