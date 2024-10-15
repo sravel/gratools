@@ -29,8 +29,8 @@ Install GraTools PyPI package
 First, install the GraTools python package with pip.
 
 .. code-block:: bash
-
-   python3 -m pip install GraTools # not yet on Pypi
+    python3 -m pip install -U pip setuptools build
+    python3 -m pip install GraTools # not yet on Pypi
 
 Install GraTools DEV version
 ----------------------------
@@ -39,6 +39,7 @@ If you want to test some future feature, you can install dev version with comman
 
 .. code-block:: bash
 
+    python3 -m pip install -U pip setuptools build
     python3 -m pip install gratools@git+https://forge.ird.fr/diade/gratools.git@main
 
 Install GraTools for developer version
@@ -85,7 +86,8 @@ Data test GFA
 
 .. code-block:: bash
 
-    wget http://itrop.ird.fr/GraTools/Og_cactus.gfa.gz
+    wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+
 
 
 Citation
