@@ -111,7 +111,7 @@ Authors
 Thanks
 ======
 
-Thanks to Cécile Triay for this beautiful logo
+Thanks to Cécile Triay for this beautiful logo. Thank to i-trop plateform, specially Ndomassi Tando for the support.
 
 License
 =======
