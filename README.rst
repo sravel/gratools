@@ -17,8 +17,7 @@ About GraTools
 
 **Homepage:** `https://gratools.readthedocs.io/en/latest/ <https://gratools.readthedocs.io/en/latest/>`_
 
-
-BLABLABLA
+Gratools is a powerful tool for scientists working with pangenomic graphs, specifically designed to handle GFA (Graphical Fragment Assembly) files. It enables users to extract subgraphs, convert graphs into FASTA sequences, and analyze shared and specific nodes across samples. With support for multi-threading and flexible logging capabilities, Gratools is an efficient solution for graph-based genomic analysis. Key commands include extract_sub_graph for isolating regions, get_fasta for converting to FASTA format, and segments_info for identifying common and specific nodes across samples. Additionally, it provides essential statistics for chromosome and sample data, along with faster processing using multi-threading. GraTools is indispensable for managing and analyzing pangenomegraphs, supporting both the visualization of complex genomic data and the analysis of genetic variation.
 
 Installation
 ============
