@@ -1,4 +1,5 @@
 import logging
+import subprocess
 import sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
@@ -6,7 +7,7 @@ from tqdm import tqdm
 import click
 from dataclasses import dataclass, field
 import gzip
-from .Graph import GFA, SubGraph, human_sort_key, GrannotBam
+from .Graph import GFA, SubGraph, human_sort_key, GratoolsBam
 import pandas as pd
 from Bio import SeqIO
 import multiprocessing
@@ -14,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
 from rich.console import Console
 from rich.table import Table
+from shutil import rmtree
 
 pd.set_option('display.max_rows', None)  # Display all rows
 pd.set_option('display.max_columns', None)  # Display all columns
@@ -74,9 +76,19 @@ class Gratools:
         self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
         self.samples_chrom_path = self.works_path / "samples_chrom.txt"
 
+        self._check_bedtools_avail()
         self._check_gratools_files()
         self._read_samples_chrom()
         self._validate_bed_files()
+
+    def _check_bedtools_avail(self):
+        """
+        Check if BEDtools is installed.
+        """
+        # test if bedtools tools command line is avail on shell command
+        process = subprocess.run("bedtools", shell=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if int(process.returncode) >= 1:
+            raise NotImplementedError("BEDtools is not installed or avail on PATH. Please install/load BEDtools and try again.")
 
     def _check_gratools_files(self):
         """
@@ -84,7 +96,11 @@ class Gratools:
         """
         if not self.works_path.exists():
             self.logger.debug(f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}")
-            gfa = GFA(gfa_path=self.gfa_path, logger=self.logger)
+            try:
+                gfa = GFA(gfa_path=self.gfa_path, logger=self.logger)
+            except Exception as e:
+                rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
+                self.logger.error(f"Error: {e}", exc_info=True)
         else:
             self.logger.debug(f"Check if all Gratools_files {self.works_path} exist")
             # check if bam_segments_file file not exist, is file and is empty
@@ -476,11 +492,11 @@ class Gratools:
         self.logger.info(f"Generate fasta file {fasta_out.name}")
 
     def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
-        bam = GrannotBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         bam.segments_info(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
 
     def specific_and_shared_segments(self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None):
-        bam = GrannotBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         sample_list_A = self._check_samples_file(sample_list_a_path)
         sample_list_B = None
         if sample_list_b_path:
