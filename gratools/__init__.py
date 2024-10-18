@@ -6,7 +6,7 @@ __version__ = "1.0.0"
 
 description_tools = fr"""
     Welcome to GraTools version: {__version__}!
-    @author: pangenomique team's
+    @author: GraTools team's
 
             ____                 __________               ____          
           6MMMMMb/               MMMMMMMMMM               `MM          
@@ -24,5 +24,5 @@ description_tools = fr"""
         ..GC|       |..ATG...C...CG...T....TAG..'..GC|            |..
             \..C../      \.............../            \...TATA.../
 
-    Please cite our github: https://forge.ird.fr/diade/???
+    Please cite our gitlab: https://forge.ird.fr/diade/gratools.git
 """
