@@ -14,6 +14,8 @@ import pybedtools
 import pandas as pd
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
+from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+
 
 # Enable tqdm for pandas
 tqdm.pandas()
@@ -27,6 +29,15 @@ def human_sort_key(s):
     Generate a sorting key for human-like sorting.
     """
     return [int(text) if text.isdigit() else text.lower() for text in re.split('([0-9]+)', s)]
+
+@dataclass
+class LinkInfo:
+    ID_plus: list
+    Orient_plus: list
+    OrientKey_plus: list
+    ID_minus: list
+    Orient_minus: list
+    OrientKey_minus: list
 
 @dataclass
 class SubGraph:
@@ -133,7 +144,7 @@ class SubGraph:
             }
         """Build the GFA segments from BAM file segments."""
         self.logger.debug(f"{self.sample_name}: Building subgraph GFA segments")
-        bam = GrannotBam(bam_path=self.bam_path, logger=self.logger)
+        bam = GratoolsBam(bam_path=self.bam_path, logger=self.logger)
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(list_segments=list(self.segment_id_set))
 
     def get_chr_pos(self,progress, task_id):
@@ -296,7 +307,7 @@ class GFA:
     header_gfa: list = field(default_factory=list, repr=True)
     sample_reference: str = None
     bam_segments_file: Path = None
-    dict_link_SA_SB: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=False)
+    dict_link_SA_SB: defaultdict = field(default_factory=lambda: defaultdict(), repr=False)
     dict_samples_chrom: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=True)
     dict_segments_size: defaultdict = field(default_factory=lambda: defaultdict(int), repr=False)
     dict_segments_samples: defaultdict = field(default_factory=lambda: defaultdict(list), repr=False)
@@ -304,6 +315,7 @@ class GFA:
     works_path: Path = None
     bed_path: Path = None
     bam_path: Path = None
+
 
     def __post_init__(self):
         """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
@@ -321,6 +333,9 @@ class GFA:
 
         self.bam_segments_file = self.bam_path / f'{self.gfa_name}.bam'
         self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
+
+        # Initialisation spécifique pour dict_link_SA_SB avec des structures par défaut
+        self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
 
         self.parse_gfa()
         self.tag_bam()
@@ -349,13 +364,20 @@ class GFA:
                         f.write(txt)
 
     def save_samples_bed(self):
-        """Save the samples and their corresponding chromosomes/segments in a BED file."""
-        self.logger.info(f"Saving samples, corresponding chromosomes, and segments in a BED file")
-        for sample, dict_chrom in self.dict_samples_bed.items():
-            with open(self.bed_path / f"{sample}.bed", "w") as f:
-                for chrom, beds in dict_chrom.items():
-                    txt_bed = "\n".join(beds)
-                    f.write(f"{txt_bed}\n")
+        """Sauvegarde et trie les segments des échantillons dans un fichier BED."""
+        self.logger.info(f"Sorting samples chromosomes, and segments in a BED file")
+
+        for sample, bed_file in self.dict_samples_bed.items():
+            # Ferme le fichier avant de procéder avec le tri
+            bed_file.close()
+
+            # Trie le fichier BED en utilisant pybedtools
+            sample_bed = pybedtools.BedTool(bed_file.name)  # On donne le chemin du fichier
+            sorted_bed = sample_bed.sort()  # Trie le fichier
+
+            # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
+            sorted_bed.saveas(bed_file.name)  # Remplace le fichier original
+
 
     def parse_gfa(self):
         """
@@ -373,8 +395,23 @@ class GFA:
 
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
 
-        with open_fn(self.gfa_path, "rt") as gfa_file_in, pysam.AlignmentFile(self.bam_segments_file, "wb", header=header) as bam_file_out:
-            for line in tqdm(gfa_file_in, desc="GFA parsing progress", total=total_lines, unit="line", file=sys.stdout):
+        with (open_fn(self.gfa_path, "rt") as gfa_file_in,
+        pysam.AlignmentFile(self.bam_segments_file, "wb", header=header) as bam_file_out,
+        Progress(
+            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+                    BarColumn(),  # Barre de progression
+                    "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+                    "{task.completed}/{task.total} lines",  # Lignes traitées
+                    TimeElapsedColumn(),  # Temps écoulé
+                    TimeRemainingColumn(),  # Temps restant estimé
+                    refresh_per_second=4,  # Mises à jour moins fréquentes
+                ) as progress
+            ):
+        # Création de la tâche de progression
+            task_id = progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
+            for line in gfa_file_in:
+                # Mise à jour de la barre de progression
+                progress.advance(task_id)
                 line = line.strip("\n")
                 # Select Header line
                 if line.startswith("H"):
@@ -425,12 +462,11 @@ class GFA:
             segment_stop_chr = segment_start_chr + segment_size
 
             line_bed = f"{chromosome_name}\t{segment_start_chr}\t{segment_stop_chr}\t{seg_id}\t{chromosome_start}:{chromosome_stop}\t{haplotype_index}"
-
+            # Ouvre le fichier en mode append si ce n'est pas déjà fait
             if sample_name not in self.dict_samples_bed:
-                self.dict_samples_bed[sample_name] = {}
-            if chromosome_name not in self.dict_samples_bed[sample_name]:
-                self.dict_samples_bed[sample_name][chromosome_name] = []
-            self.dict_samples_bed[sample_name][chromosome_name].append(line_bed)
+                self.dict_samples_bed[sample_name] = open(self.bed_path / f"{sample_name}.bed", "a")
+            # Écrit la ligne dans le fichier correspondant au sample
+            self.dict_samples_bed[sample_name].write(f"{line_bed}\n")
 
             segment_start_chr = segment_stop_chr
 
@@ -438,27 +474,21 @@ class GFA:
     def _parse_link_line(self, line):
         """Build a dictionary to store the links between segments in a GFA file."""
         _, seg_id_1, orient_seg_1, seg_id_2, orient_seg_2, *_ = line.split("\t")
-        if seg_id_1 not in self.dict_link_SA_SB:
-            self.dict_link_SA_SB[seg_id_1]["ID+1"] = []
-            self.dict_link_SA_SB[seg_id_1]["Orient+1"] = []
-            self.dict_link_SA_SB[seg_id_1]["OrientKey+1"] = []
-            self.dict_link_SA_SB[seg_id_1]["ID-1"] = []
-            self.dict_link_SA_SB[seg_id_1]["Orient-1"] = []
-            self.dict_link_SA_SB[seg_id_1]["OrientKey-1"] = []
-        if seg_id_2 not in self.dict_link_SA_SB:
-            self.dict_link_SA_SB[seg_id_2]["ID+1"] = []
-            self.dict_link_SA_SB[seg_id_2]["Orient+1"] = []
-            self.dict_link_SA_SB[seg_id_2]["OrientKey+1"] = []
-            self.dict_link_SA_SB[seg_id_2]["ID-1"] = []
-            self.dict_link_SA_SB[seg_id_2]["Orient-1"] = []
-            self.dict_link_SA_SB[seg_id_2]["OrientKey-1"] = []
+        # Remplacement de l'orientation par 1 pour "+" et -1 pour "-"
+        orient_seg_1 = 1 if orient_seg_1 == "+" else -1
+        orient_seg_2 = 1 if orient_seg_2 == "+" else -1
 
-        self.dict_link_SA_SB[seg_id_1]["ID+1"].append(seg_id_2)
-        self.dict_link_SA_SB[seg_id_1]["Orient+1"].append(orient_seg_2)
-        self.dict_link_SA_SB[seg_id_1]["OrientKey+1"].append(orient_seg_1)
-        self.dict_link_SA_SB[seg_id_2]["ID-1"].append(seg_id_1)
-        self.dict_link_SA_SB[seg_id_2]["Orient-1"].append(orient_seg_1)
-        self.dict_link_SA_SB[seg_id_2]["OrientKey-1"].append(orient_seg_2)
+        # Accès aux listes dans la structure LinkInfo pour seg_id_1
+        link_info_1 = self.dict_link_SA_SB[seg_id_1]
+        link_info_1.ID_plus.append(seg_id_2)
+        link_info_1.Orient_plus.append(orient_seg_2)
+        link_info_1.OrientKey_plus.append(orient_seg_1)
+
+        # Accès aux listes dans la structure LinkInfo pour seg_id_2
+        link_info_2 = self.dict_link_SA_SB[seg_id_2]
+        link_info_2.ID_minus.append(seg_id_1)
+        link_info_2.Orient_minus.append(orient_seg_1)
+        link_info_2.OrientKey_minus.append(orient_seg_2)
 
     def _write_bam(self, line, bam_file_out):
         """
@@ -500,7 +530,7 @@ class GFA:
         segment.next_reference_start = 0
         segment.template_length = 0
         segment.query_sequence = sequence
-        segment.query_qualities = pysam.qualitystring_to_array("*" * len(sequence))
+        segment.query_qualities = pysam.qualitystring_to_array("*" * self.dict_segments_size[seg_id])
         segment.tags = (("SU", ','.join(supp)),)
 
         bam_file_out.write(segment)
@@ -519,16 +549,24 @@ class GFA:
         Returns:
             None
         """
-        bam = GrannotBam(bam_path=self.bam_segments_file, logger=self.logger)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, logger=self.logger)
         self.bam_segments_file = bam.tag(self.dict_link_SA_SB, self.dict_segments_samples)
 
 
 @dataclass
-class GrannotBam:
+class GratoolsBam:
     """Class for handling BAM files."""
     bam_path: Path
     threads: int = 1
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GrannotBam"))
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GratoolsBam"))
+    progress = Progress(
+        TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+        BarColumn(),  # Barre de progression
+        "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+        "{task.completed}/{task.total} lines",  # Lignes traitées
+        TimeElapsedColumn(),  # Temps écoulé
+        TimeRemainingColumn()  # Temps restant estimé
+    )
 
     def __post_init__(self):
         self.index_bam()
@@ -590,8 +628,11 @@ class GrannotBam:
 
             # read bam as AlignmentFile
             total_segments = sum(1 for _ in pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads))
-            with pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter:
-                for segment in tqdm(bam_file_filter.fetch(until_eof=True), total=total_segments, desc="Processing segments", disable=True, file=sys.stdout):
+            with (pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter,
+                self.progress as progress):
+                task_id = progress.add_task("Processing segments progress...", total=total_segments, visible=True)
+                for segment in bam_file_filter.fetch(until_eof=True):
+                    progress.advance(task_id, advance=1)
                     txt_segment = f"S\t{segment.query_name}\t{segment.query_sequence}\t{segment.get_tag('SU')}"
                     gfa_segments_list.append(txt_segment)
                     # get samples on segment
@@ -618,21 +659,29 @@ class GrannotBam:
         self.logger.info(f"Tagging {nb_segments} segments in BAM file: {self.bam_path.name}")
 
         with (pysam.AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
-              pysam.AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out):
-            for segment in tqdm(bam_file_in.fetch(until_eof=True), desc="BAM tagging progress", total=nb_segments, unit="segments", file=sys.stdout):
+              pysam.AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
+              self.progress as progress):
+            task_id = progress.add_task("BAM tagging progress...", total=nb_segments, visible=True)
+            for segment in bam_file_in.fetch(until_eof=True):
+                progress.advance(task_id, advance=1)
                 if segment not in dict_link_SA_SB:
                     txt_before = txt_after = ""
                 else:
-                    txt_after = ",".join([f"({C},{A},{B})" for A, B, C in zip(
-                        dict_link_SA_SB[segment.query_name]["ID+1"],
-                        dict_link_SA_SB[segment.query_name]["Orient+1"],
-                        dict_link_SA_SB[segment.query_name]["OrientKey+1"]
-                    )])
-                    txt_before = ",".join([f"({C},{A},{B})" for A, B, C in zip(
-                        dict_link_SA_SB[segment.query_name]["ID-1"],
-                        dict_link_SA_SB[segment.query_name]["Orient-1"],
-                        dict_link_SA_SB[segment.query_name]["OrientKey-1"]
-                    )])
+                    link_info = dict_link_SA_SB[segment.query_name]
+
+                    # Générer les chaînes pour segments après
+                    txt_after = ",".join((f"({C},{A},{B})" for A, B, C in zip(
+                        link_info.ID_plus,
+                        link_info.Orient_plus,
+                        link_info.OrientKey_plus
+                    )))
+
+                    # Générer les chaînes pour segments avant
+                    txt_before = ",".join((f"({C},{A},{B})" for A, B, C in zip(
+                        link_info.ID_minus,
+                        link_info.Orient_minus,
+                        link_info.OrientKey_minus
+                    )))
                 # add SW tag
                 txt_seg_samples = ",".join(dict_segments_samples[segment.query_name])
 
@@ -654,9 +703,6 @@ class GrannotBam:
 
         # Log initial info
         self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, shared_min={shared_min}, specific_max={specific_max}, filter_len={filter_len}")
-        self.logger.info(
-            f"Number of samples in GFA: {nb_samples_gfa}, shared_min={shared_min}, specific_max={specific_max}, filter_len={filter_len}")
-
         # Initialize counters and dictionaries
         counter = Counter()
         dico_count_samples = defaultdict(int)
@@ -775,5 +821,5 @@ class GrannotBam:
 if __name__ == "__main__":
     bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus_GraTools/bam_files/Og_cactus.bam")
     #print(bam_path_input)
-    bam = GrannotBam(bam_path=bam_path_input)
+    bam = GratoolsBam(bam_path=bam_path_input)
     bam.specific_and_shared_segments()
