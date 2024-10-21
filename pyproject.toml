@@ -17,16 +17,19 @@ local_scheme = "no-local-version"
 [project]
 name = "GraTools"
 dynamic = ["version"]
-description = """Gratools is a powerful tool for scientists working with pangenome graphs, specifically designed to handle GFA files.
-                It allows users to extract subgraphs, convert graphs into FASTA sequences, and analyze shared and specific nodes across samples.
-                With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
-                Key commands include extract_sub_graph for filtering regions, get_fasta for converting graphs into FASTA format, and segments_info for identifying common and specific nodes across samples.
-                Additionally, it provides essential statistics for chromosome and sample data and facilitates faster processing with multi-threading.
-                Gratools is indispensable for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of genetic variation."""
+description = """Gratools is a powerful tool for working with pangenome graphs, specifically designed to handle complex GFA files. It allows users to extract subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples. With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis. Key commands include:
+
+    * *extract_sub_graph* for filtering regions,
+    * *get_fasta* for converting graphs into FASTA format,
+    * and *segments_info* for identifying common and specific nodes across samples.
+
+Additionally, it provides essential statistics for chromosomes and samples data, and allows faster processing through multi-threading.
+
+Gratools is mandatory for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of its embedded genetic variation."""
 authors = [
-    { name = "Ravel Sebastien (CIRAD)", email = "sebastien.ravel@cirad.fr" },
-    { name = "Christine Tranchant(IRD)", email = "christine.tranchant@cirad.fr" },
-    { name = "Camille CARRETTE (DIADE/SYNGENTA, IRD)", email = "camille.carrette@ird.fr"},
+    { name = "Ravel Sebastien (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
+    { name = "Christine Tranchant(DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Camille CARRETTE (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
     { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
     { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
     { name = "François SABOT (DIADE, IRD)", email = "francois.sabot@ird.fr"},
@@ -41,9 +44,9 @@ classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: End Users/Desktop",
-    "License :: CeCILL-C Free Software License Agreement (CECILL-C)",
+    "License :: GNU GENERAL PUBLIC LICENSE GNU GPL3",
     "License :: Free for non-commercial use",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU GPL3 License",
     "Natural Language :: English",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.10",

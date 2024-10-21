@@ -40,6 +40,8 @@ Simply install the GraTools python package through *pip*:
 Install GraTools DEV version
 ----------------------------
 
+* Static Version
+
 If you want to test some future feature, you can install the *dev* version with the following commands:
 
 .. code-block:: bash
@@ -49,6 +51,7 @@ If you want to test some future feature, you can install the *dev* version with 
 
 Or, alternatively, you can directly clone this git repository:
 
+* Modifiable version
 
 .. code-block:: bash
 
