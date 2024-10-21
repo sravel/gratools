@@ -119,6 +119,15 @@ def specific_and_shared_segments(ctx, gfa, sample_list_a_path, sample_list_b_pat
     gratools = Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger'])
     gratools_command(ctx, gratools.specific_and_shared_segments(sample_list_a_path=sample_list_a_path, sample_list_b_path=sample_list_b_path, filter_len=filter_len))
 
+@main_command.command("recovery_by_depth", short_help="I d'ont know how to help you ? Just give good parameters 😁", context_settings=CONTEXT_SETTINGS)
+@common_options
+@click.option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage')
+@click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
+@click.pass_context
+def recovery_by_depth(ctx, gfa, percent_min, percent_max):
+    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).recovery_by_depth(percent_min, percent_max))
+
+
 def gratools_command(ctx, func):
     try:
         func
