@@ -849,6 +849,30 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
+    def recovery_by_depth(self, total_samples, min_percent, max_percent):
+        total_segments = self._nb_segments_total()
+        segments = {}
+
+        # read bam to get segments
+        with pysam.AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
+            for segment in tqdm(bam_file.fetch(until_eof=True), 
+                                total=total_segments, 
+                                desc="Processing segments", 
+                                disable=False, 
+                                file=sys.stdout
+                                ):
+                
+                segment_field_sw_sample_chr = segment.get_tag('SW')# in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
+                samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                
+                percent_sample_shared_segment = int( (len(samples_set_current_segment)/total_samples) * 100 )
+                # check percent of shared segment in [min_percent%, max_percent%]
+                if min_percent <= percent_sample_shared_segment and percent_sample_shared_segment <= max_percent:
+                    segments[segment.query_name] = percent_sample_shared_segment
+        # self.logger.info(f"SEGMENTS : {segments} : {total_samples}")
+        return segments
+
+
 if __name__ == "__main__":
     bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus_GraTools/bam_files/Og_cactus.bam")
     #print(bam_path_input)
