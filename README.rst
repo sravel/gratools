@@ -34,6 +34,7 @@ Install GraTools PyPI package
 Simply install the GraTools python package through *pip*:
 
 .. code-block:: bash
+
     python3 -m pip install -U pip setuptools build
     python3 -m pip install GraTools # not yet on Pypi
 
