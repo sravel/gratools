@@ -78,7 +78,7 @@ Commands available
     Commands:
       extract_sub_graph             Extract sub GFA files based on genomic positions on an embedded sample
       get_fasta                     Extract fasta from graph files (recover the individual sequences)
-      segments_info                 Shared and specific nodes extraction
+      segments_info                 Provide stats on the level of sharing/non-sharing of nodes
       show_chr                      Show sample names and chromosomes on GFA files
       show_samples                  Show sample names on GFA files
       specific_and_shared_segments  Shared and specific nodes
