@@ -85,7 +85,7 @@ gratools = "gratools.main:main_command"
 [project.entry-points.snakecdysis]
 gratools = "__init__"
 
-tool.setuptools.packages.find]
+[tool.setuptools.packages.find]
 where = ["."]
 include = ["gratools"]
 exclude = ["Contributors"]
