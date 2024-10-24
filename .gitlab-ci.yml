@@ -19,7 +19,7 @@ pages:
   script:
     - sphinx-build -b html $SOURCEDIR $BUILDDIR
     - mkdir -p public
-    - mv $BUILDDIR/html/ public/
+    - mv $BUILDDIR/ public/
   artifacts:
     paths:
       # The folder that contains the files to be exposed at the Page URL
