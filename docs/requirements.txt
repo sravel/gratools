@@ -1,16 +1,12 @@
 pandas
-autodocsumm>=0.1.13
-autodoc>=0.3
-sphinx>=3.1.2
-sphinx_automodapi>=0.12
-sphinxcontrib-napoleon>=0.7
+autodocsumm
+autodoc
+sphinx
+sphinx_automodapi
+sphinxcontrib-napoleon
 sphinxcontrib-autoprogram
-sphinx_needs
-sphinx-click@git+https://github.com/TomerGodinger/sphinx-click.git@new-features
-sphinx_design
+sphinx-click
 sphinx_copybutton
 sphinx_rtd_theme
-sphinxcontrib.plantuml
 toml
--e .
 
