@@ -102,7 +102,6 @@ html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 # further.  For a list of options available for each theme, see the
 # documentation.
 html_theme_options = {
-    'analytics_id': 'UA-172723859-1',  #  Provided by Google in your dashboard
     'analytics_anonymize_ip': False,
     'logo_only': False,
     'display_version': True,
@@ -138,9 +137,9 @@ global html_context
 html_context = {
     "gitlab_host": "forge.ird.fr",
     "display_gitlab": True, # Integrate Gitlab
-    "gitlab_user": "GraTools", # Username
-    "gitlab_repo": "GraTools", # Repo name
-    "gitlab_version": "master", # Version
+    "gitlab_user": "diade", # Username
+    "gitlab_repo": "gratools", # Repo name
+    "gitlab_version": "main", # Version
     "conf_py_path": "/docs/source/", # Path in the checkout to the docs root
 }
 
