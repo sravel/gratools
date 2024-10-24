@@ -19,8 +19,13 @@ pages:
   script:
     # Générer la documentation
     - sphinx-build -b html $SOURCEDIR $BUILDDIR
+    # Créer un sous-dossier dans 'public' correspondant à la branche ou au tag
     - mkdir -p public/$CI_COMMIT_REF_NAME/
     - mv $BUILDDIR/* public/$CI_COMMIT_REF_NAME/
+    # Générer une page d'index qui liste toutes les versions
+    - echo "<html><body><h1>Documentation Versions</h1><ul>" > public/index.html
+    - for d in public/*/ ; do version=$(basename "$d"); echo "<li><a href='/$version/'>$version</a></li>" >> public/index.html; done
+    - echo "</ul></body></html>" >> public/index.html
   artifacts:
     paths:
       - public
