@@ -6,8 +6,8 @@ stages:
 
 variables:
   SPHINXOPTS: "-nW"
-  BUILDDIR: "docs/build"
-  SOURCEDIR: "docs/source"
+  BUILDDIR: "docs/build/"
+  SOURCEDIR: "docs/source/"
 
 # Functions that should be executed before the build script is run
 before_script:
@@ -19,7 +19,7 @@ pages:
   script:
     - sphinx-build -b html $SOURCEDIR $BUILDDIR
     - mkdir -p public
-    - mv $BUILDDIR/ public/
+    - mv $BUILDDIR/* public/
   artifacts:
     paths:
       # The folder that contains the files to be exposed at the Page URL
