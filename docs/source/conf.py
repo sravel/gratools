@@ -40,8 +40,6 @@ extensions = ['sphinx.ext.intersphinx',
               'sphinx_click',
               'sphinx.ext.graphviz',
               'sphinx.ext.inheritance_diagram',
-              "sphinx_needs",
-              'sphinxcontrib.plantuml',
               ]
 autosectionlabel_prefix_document = True
 autosectionlabel_maxdepth = 4

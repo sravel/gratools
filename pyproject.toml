@@ -74,6 +74,7 @@ docs = [
     "sphinxcontrib-napoleon",
     "sphinxcontrib-autoprogram",
     "pandas",
+    "sphinx_design",
     "toml"
 ]
 
