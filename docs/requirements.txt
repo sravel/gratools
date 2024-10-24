@@ -1,12 +1,2 @@
-pandas
-autodocsumm
-autodoc
-sphinx
-sphinx_automodapi
-sphinxcontrib-napoleon
-sphinxcontrib-autoprogram
-sphinx-click
-sphinx_copybutton
-sphinx_rtd_theme
-toml
+.[docs]
 
