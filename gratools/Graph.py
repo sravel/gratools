@@ -6,7 +6,7 @@ from tqdm import tqdm
 from dataclasses import dataclass, field
 import pysam
 import gzip
-from rich import print
+from rich import print, get_console
 from pysam import AlignedSegment
 import tempfile
 import re
@@ -559,14 +559,6 @@ class GratoolsBam:
     bam_path: Path
     threads: int = 1
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GratoolsBam"))
-    progress = Progress(
-        TextColumn("[bold blue]{task.description}"),  # Description de la tâche
-        BarColumn(),  # Barre de progression
-        "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
-        "{task.completed}/{task.total} lines",  # Lignes traitées
-        TimeElapsedColumn(),  # Temps écoulé
-        TimeRemainingColumn()  # Temps restant estimé
-    )
 
     def __post_init__(self):
         self.index_bam()
@@ -629,10 +621,10 @@ class GratoolsBam:
             # read bam as AlignmentFile
             total_segments = sum(1 for _ in pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads))
             with (pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter,
-                self.progress as progress):
-                task_id = progress.add_task("Processing segments progress...", total=total_segments, visible=True)
+                ):
+                #task_id = progress.add_task("Processing segments progress...", total=total_segments, visible=True)
                 for segment in bam_file_filter.fetch(until_eof=True):
-                    progress.advance(task_id, advance=1)
+                    #progress.advance(task_id, advance=1)
                     txt_segment = f"S\t{segment.query_name}\t{segment.query_sequence}\t{segment.get_tag('SU')}"
                     gfa_segments_list.append(txt_segment)
                     # get samples on segment
@@ -660,10 +652,10 @@ class GratoolsBam:
 
         with (pysam.AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
               pysam.AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
-              self.progress as progress):
-            task_id = progress.add_task("BAM tagging progress...", total=nb_segments, visible=True)
+              ):
+            #task_id = progress.add_task("BAM tagging progress...", total=nb_segments, visible=True)
             for segment in bam_file_in.fetch(until_eof=True):
-                progress.advance(task_id, advance=1)
+                #progress.advance(task_id, advance=1)
                 if segment not in dict_link_SA_SB:
                     txt_before = txt_after = ""
                 else:
