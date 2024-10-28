@@ -299,7 +299,7 @@ main_command.add_command(shell_completion)
 @click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
 @click.pass_context
 def recovery_by_depth(ctx, gfa, percent_min, percent_max):
-    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).recovery_by_depth(percent_min, percent_max))
+    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_recovery_by_depth(percent_min, percent_max))
 
 
 def gratools_command(ctx, func):
