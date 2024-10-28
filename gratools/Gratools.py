@@ -504,13 +504,19 @@ class Gratools:
             sample_list_B = self._check_samples_file(sample_list_b_path)
         bam.specific_and_shared_segments( samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
 
-    def recovery_by_depth(self, min_percent, max_percent):
+    def get_recovery_by_depth(self, min_percent, max_percent):
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         total_samples = len(self.get_sample_names)
 
         self.logger.info(f"parameters : min={min_percent}%; max={max_percent}%;")
         # Get dict infos of segments and percent shared nodes
         segments = bam.recovery_by_depth(total_samples, min_percent, max_percent)
+
+        self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}% 😁")
+        return segments
+
+    def display_recovery_by_depth(self, min_percent, max_percent):
+        segments = self.get_recovery_by_depth(min_percent, max_percent)
 
         console = Console()
         # Create a rich Table object with a title
@@ -522,11 +528,11 @@ class Gratools:
 
         # Add each sample name and percent to the table as a row
         for _segment in segments:
-            #segment, percent of shared in the samples
-            #ex: 1, 25%
+            # segment, percent of shared in the samples
+            # ex: 1, 25%
             table.add_row(_segment, f"{segments[_segment]}%")
 
-        # Align center table in screen        
+        # Align center table in screen
         table = Align.center(table, vertical="middle")
 
         console.print(table)
