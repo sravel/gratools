@@ -28,6 +28,12 @@ Gratools is mandatory for managing and analyzing pangenome graphs, supporting bo
 Installation
 ============
 
+Prerequisite
+-----------------------------
+* python v?
+* `Bedtools <https://bedtools.readthedocs.io>`_
+
+
 Install GraTools PyPI package
 -----------------------------
 
@@ -94,6 +100,9 @@ If you want to test a GFA file
 
     wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
     tar -zxvf data-gratools.tar.gz
+
+
+.. image:: ./docs/source/_static/tree_data_test.png
 
 Citation
 ========
