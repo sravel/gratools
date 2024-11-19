@@ -95,21 +95,6 @@ If you want to test a GFA file
     wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
     tar -zxvf data-gratools.tar.gz
 
-```
-data-gratools
-
-├── Bacteria
-│   └── ecoli_MGC_graph.full.gfa
-├── Human
-│   └── chr1_renamePaths.gfa.gz
-├── README
-└── Rice
-    ├── inversion_duplications_nipponbare.bed
-    ├── MGC_RiceGraph_Chr8.gfa.gz
-    ├── NewRiceGraph_MGC.gfa.gz
-    └── Og_cactus.gfa.gz
-```
-
 Citation
 ========
 
