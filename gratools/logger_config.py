@@ -3,6 +3,8 @@ import logging.config
 import click
 from pathlib import Path
 import sys
+
+from rich import get_console
 from rich.traceback import install, Traceback
 from rich.console import Console
 
@@ -37,7 +39,7 @@ class ColoredFormatter(logging.Formatter):
         if self.verbosity == 'DEBUG' and record.exc_info:
             # Utiliser rich.Traceback pour formater l'exception
             traceback = Traceback.from_exception(*record.exc_info)
-            console = Console()
+            console = get_console() or Console()
             with console.capture() as capture:
                 console.print(traceback)
             traceback_message = capture.get()

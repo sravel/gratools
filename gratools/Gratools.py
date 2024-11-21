@@ -3,6 +3,8 @@ import subprocess
 import sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
+
+from rich import get_console
 from tqdm import tqdm
 import click
 from dataclasses import dataclass, field
@@ -239,7 +241,7 @@ class Gratools:
         """
         df = self.get_chromosome_data
         # Group chromosomes by SAMPLES and aggregate them into lists
-        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(x)).reset_index()
+        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(set(x))).reset_index()
         return grouped
 
     def display_chromosome_names(self):
@@ -407,6 +409,7 @@ class Gratools:
                 TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),  # Affichage du pourcentage
                 TextColumn("[progress.completed]{task.completed}/{task.total}"), # Affichage du nombre d'étapes complétées
                 refresh_per_second=4,  # Mises à jour moins fréquentes
+                console=get_console(),
         ) as shared_progress:
             futures = []  # Liste pour suivre les futures tâches
             with multiprocessing.Manager() as manager:
