@@ -102,7 +102,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta)
-    gratools.concat_generate_sub_graph()
+    gratools.concat_generate_sub_graph(suffix=suffix)
     if build_fasta:
         gratools.generate_fasta()
 

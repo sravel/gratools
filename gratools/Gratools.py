@@ -449,7 +449,7 @@ class Gratools:
                         sample, sub_graph = future.result()
                         self.dict_gfa_graph_object.update({sample: sub_graph})
 
-    def concat_generate_sub_graph(self):
+    def concat_generate_sub_graph(self,suffix):
         """
         """
         # add header
@@ -464,12 +464,16 @@ class Gratools:
             gfa_link_list.update(sub_graph.gfa_link_list)
             self.logger.info(f"Sample {sample} have {len(sub_graph.gfa_walk_list)} walks")
             gfa_walk_list.update(sub_graph.gfa_walk_list)
-        # TODO: allow user suffix?
         # TODO: gzip file?
 
-        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.gfa"
+        if suffix == '': #if the option suffix is default or empty use the self.suffix
+            used_suffix = self.suffix
+        else:
+            used_suffix = suffix
+
+        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_suffix}.gfa"
         if self.gzip_gfa:
-            sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.gfa.gz"
+            sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_suffix}.gfa.gz"
         open_fn = gzip.open if self.gzip_gfa else open
         with open_fn(sub_gfa_path, "wt") as f:
             for head in header_list:
