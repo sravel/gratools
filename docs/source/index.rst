@@ -14,6 +14,15 @@ About this package
 ------------------
 
 
+
+.. toctree::
+   :caption: GraTools Usage
+   :name: GraTools
+   :maxdepth: 2
+
+   click.rst
+
+
 .. toctree::
    :caption: Module
    :name: module
@@ -21,12 +30,6 @@ About this package
 
    module.rst
 
-.. toctree::
-   :caption: API
-   :name: api_GraTools
-   :maxdepth: 2
-
-   click.rst
 
 Indices and tables
 ==================
