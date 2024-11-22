@@ -76,7 +76,7 @@ def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
               help='Provides detailed information, including chromosome fragments along with their start and end positions')
 @click.pass_context
 @configure_logging
-def show_chr(ctx, gfa, verbosity, threads, log_path, full):
+def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     if full:
         gratools.display_full_chromosome_data()
