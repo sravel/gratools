@@ -488,8 +488,14 @@ class Gratools:
                 f.write(f"{walk}\n")
         self.logger.info(f"Generate GFA file {sub_gfa_path.name}")
 
-    def generate_fasta(self):
-        fasta_out = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.suffix}.fasta"
+    def generate_fasta(self,suffix):
+
+        if suffix == '': #if the option suffix is default or empty use the self.suffix
+            used_suffix = self.suffix
+        else:
+            used_suffix = suffix
+        
+        fasta_out = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_suffix}.fasta"
 
         sequences_list = list()
         for sample, sub_graph in self.dict_gfa_graph_object.items():

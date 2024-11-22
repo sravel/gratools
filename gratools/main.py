@@ -123,7 +123,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=True)
-    gratools.generate_fasta()
+    gratools.generate_fasta(suffix)
 
 
 @main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
