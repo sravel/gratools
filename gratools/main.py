@@ -67,11 +67,11 @@ def show_samples(ctx, gfa, verbosity, threads, log_path):
              logger=ctx.obj['logger']).display_sample_names()
 
 
-@main_command.command("show_chr", cls=CustomGroup, short_help="Show sample names and chromosomes on GFA files",
+@main_command.command("show_chr", cls=CustomGroup, short_help="lists the available samples and their associated chromosomes in a GFA file.",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @apply_common_options
 @click.option('--full/--no-full', is_flag=True, default=False, show_default=True,
-              help='Show all fragments of chromosomes')
+              help='Provides detailed information, including chromosome fragments along with their start and end positions')
 @click.pass_context
 @configure_logging
 def show_chr(ctx, gfa, verbosity, threads, log_path, full):
