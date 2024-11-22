@@ -12,7 +12,7 @@ LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
 common_options = [
     click.option('--gfa', '-g',
                  type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                 required=True, help='GFA file'),
+                 required=True, help='Path to the GFA file'),
     click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads'),
     click.option('--verbosity', '-vv', default='DEBUG',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
@@ -105,16 +105,16 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, sample, chr, start
         gratools.generate_fasta()
 
 
-@main_command.command("get_fasta", cls=CustomGroup, short_help="Extract fasta from graph files", context_settings=CONTEXT_SETTINGS,
+@main_command.command("get_fasta", cls=CustomGroup, short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
-@click.option('--sample', '-sn', type=str, required=True, help='Sample')
-@click.option('--chr', '-c', type=str, required=True, help='Chromosome')
-@click.option('--start', '-s', type=int, default=0, show_default=True, help='Start')
-@click.option('--end', '-e', type=int, help='End')
+@click.option('--sample', '-sn', type=str, required=True, help='Sample name used as reference genome')
+@click.option('--chr', '-c', type=str, required=True, help='Chromosome name')
+@click.option('--start', '-s', type=int, default=0, show_default=True, help='Start position on the reference genome')
+@click.option('--end', '-e', type=int, help='End position on the reference genome')
 @click.option('--samples_list', '-l',
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-              help='Path to file with samples list (one per line)')
+              help='Path to a file with a list of samples (one per line)')
 @click.pass_context
 @configure_logging
 def get_fasta(ctx, gfa, verbosity, threads, log_path, sample, chr, start, end, samples_list):
