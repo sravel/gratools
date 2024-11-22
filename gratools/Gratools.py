@@ -333,6 +333,7 @@ class Gratools:
             self.stop = chrom_size
             self.logger.warning(f"Chromosome stop {self.stop} is greater than {chromosome} size: {chrom_size}")
 
+
         self.suffix = f"{self.sample_name}-{self.chromosome}-{self.start}-{self.stop}"
 
         self.dict_gfa_graph_object = {}

@@ -19,7 +19,9 @@ common_options = [
                  show_default=True, help='Set the logging verbosity level.'),
     click.option('--log-path', '-l', default='.',
                  type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True, path_type=Path),
-                 show_default=True, help='Path to the log files.')
+                 show_default=True, help='Path to the log files.'),
+    click.option('--suffix', '-su', default='',
+                 type=str, show_default=True,required=False, help='Suffix of the outputs files.')
 ]
 
 
@@ -46,7 +48,7 @@ def configure_logging(func):
     return wrapper
 
 
-@click.group(name="gratools", cls=CustomGroup, help="", context_settings=CONTEXT_SETTINGS,
+@click.group(name="gratools", help="", context_settings=CONTEXT_SETTINGS,
              invoke_without_command=True, no_args_is_help=True)
 @click.version_option("1.0.0", "-v", "--version", message="%(prog)s, version %(version)s")
 @click.pass_context
@@ -62,12 +64,12 @@ def main_command(ctx):
 @apply_common_options
 @click.pass_context
 @configure_logging
-def show_samples(ctx, gfa, verbosity, threads, log_path):
+def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
     Gratools(gfa_path=gfa, threads=threads,
              logger=ctx.obj['logger']).display_sample_names()
 
 
-@main_command.command("show_chr", cls=CustomGroup, short_help="lists the available samples and their associated chromosomes in a GFA file.",
+@main_command.command("show_chr", short_help="lists the available samples and their associated chromosomes in a GFA file.",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @apply_common_options
 @click.option('--full/--no-full', is_flag=True, default=False, show_default=True,
@@ -82,7 +84,7 @@ def show_chr(ctx, gfa, verbosity, threads, log_path, full):
         gratools.display_chromosome_names()
 
 
-@main_command.command("extract_sub_graph", cls=CustomGroup, short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS,
+@main_command.command("extract_sub_graph", short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--sample', '-sn', type=str, required=True, help='Sample')
@@ -96,7 +98,7 @@ def show_chr(ctx, gfa, verbosity, threads, log_path, full):
               help='Build fasta file of sub graph')
 @click.pass_context
 @configure_logging
-def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, sample, chr, start, end, samples_list, build_fasta):
+def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, build_fasta):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta)
@@ -105,7 +107,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, sample, chr, start
         gratools.generate_fasta()
 
 
-@main_command.command("get_fasta", cls=CustomGroup, short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", context_settings=CONTEXT_SETTINGS,
+@main_command.command("get_fasta", short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--sample', '-sn', type=str, required=True, help='Sample name used as reference genome')
@@ -117,14 +119,14 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, sample, chr, start
               help='Path to a file with a list of samples (one per line)')
 @click.pass_context
 @configure_logging
-def get_fasta(ctx, gfa, verbosity, threads, log_path, sample, chr, start, end, samples_list):
+def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=True)
     gratools.generate_fasta()
 
 
-@main_command.command("segments_info", cls=CustomGroup, short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
+@main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
@@ -134,13 +136,13 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, sample, chr, start, end, s
 @click.option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segments length')
 @click.pass_context
 @configure_logging
-def segments_info(ctx, gfa, verbosity, threads, log_path, shared_samples_min, specific_samples_max, filter_len):
+def segments_info(ctx, gfa, verbosity, threads, log_path, suffix, shared_samples_min, specific_samples_max, filter_len):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     gratools.segments_info(shared_min=shared_samples_min, specific_max=specific_samples_max,
                            filter_len=filter_len)
 
 
-@main_command.command("specific_and_shared_segments", cls=CustomGroup, short_help="Shared and specific nodes",
+@main_command.command("specific_and_shared_segments", short_help="Shared and specific nodes",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @apply_common_options
 @click.option('--sample_list_a_path', '-s',
@@ -152,7 +154,7 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, shared_samples_min, sp
 @click.option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segments length')
 @click.pass_context
 @configure_logging
-def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, sample_list_a_path, sample_list_b_path,
+def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix, sample_list_a_path, sample_list_b_path,
                                  filter_len):
     gratools = Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger'])
     gratools.specific_and_shared_segments(sample_list_a_path=sample_list_a_path,
