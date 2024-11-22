@@ -57,7 +57,7 @@ def main_command(ctx):
     #     click.echo(ctx.get_help())
 
 
-@main_command.command("show_samples", short_help="Show sample names on GFA files", context_settings=CONTEXT_SETTINGS,
+@main_command.command("show_samples", short_help="lists all samples available in a GFA file", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.pass_context
