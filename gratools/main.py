@@ -13,15 +13,15 @@ common_options = [
     click.option('--gfa', '-g',
                  type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
                  required=True, help='Path to the GFA file (gfa or .gfa.gz)'),
-    click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads'),
+    click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads to use'),
     click.option('--verbosity', '-vv', default='DEBUG',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
-                 show_default=True, help='Set the logging verbosity level'),
+                 show_default=True, help='Controls the level of detail in the output logs'),
     click.option('--log-path', '-l', default='.',
                  type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True, path_type=Path),
                  show_default=True, help='Path to the log files.'),
     click.option('--suffix', '-su', default='',
-                 type=str, show_default=True,required=False, help='Suffix of the output files')
+                 type=str, show_default=True,required=False, help='Adds a custom string at the beginning of all output filenames')
 ]
 
 
