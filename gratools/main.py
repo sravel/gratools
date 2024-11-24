@@ -19,7 +19,7 @@ common_options = [
                  show_default=True, help='Log verbosity level'),
     click.option('--log-path', '-l', default='.',
                  type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True, path_type=Path),
-                 show_default=True, help='Directory path to of log files'),
+                 show_default=True, help='Directory path of log files'),
     click.option('--suffix', '-su', default='',
                  type=str, show_default=True,required=False, help='Prefix added to output filename')
 ]
