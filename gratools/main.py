@@ -12,7 +12,7 @@ LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
 common_options = [
     click.option('--gfa', '-g',
                  type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                 required=True, help='Path to the GFA file'),
+                 required=True, help='Path to the GFA file (gfa or .gfa.gz)'),
     click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads'),
     click.option('--verbosity', '-vv', default='DEBUG',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
@@ -59,7 +59,7 @@ def main_command(ctx):
     #     click.echo(ctx.get_help())
 
 
-@main_command.command("show_samples", short_help="lists all samples available in a GFA file", help="FULL help", context_settings=CONTEXT_SETTINGS,
+@main_command.command("show_samples", short_help="Lists samples available in a GFA file", help="Lists samples available in a GFA file", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.pass_context
@@ -69,7 +69,7 @@ def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
              logger=ctx.obj['logger']).display_sample_names()
 
 
-@main_command.command("show_chr", short_help="lists the available samples and their associated chromosomes in a GFA file.",
+@main_command.command("show_chr", short_help="Lists the available samples and their associated chromosomes in a GFA file", help="Lists the available samples and their associated chromosomes in a GFA file"
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @apply_common_options
 @click.option('--full/--no-full', is_flag=True, default=False, show_default=True,
@@ -107,7 +107,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
         gratools.generate_fasta()
 
 
-@main_command.command("get_fasta", short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", context_settings=CONTEXT_SETTINGS,
+@main_command.command("get_fasta", short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file",context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--sample', '-sn', type=str, required=True, help='Sample name used as reference genome')
