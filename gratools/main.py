@@ -16,12 +16,12 @@ common_options = [
     click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads'),
     click.option('--verbosity', '-vv', default='DEBUG',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
-                 show_default=True, help='Set the logging verbosity level.'),
+                 show_default=True, help='Set the logging verbosity level'),
     click.option('--log-path', '-l', default='.',
                  type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True, path_type=Path),
                  show_default=True, help='Path to the log files.'),
     click.option('--suffix', '-su', default='',
-                 type=str, show_default=True,required=False, help='Suffix of the outputs files.')
+                 type=str, show_default=True,required=False, help='Suffix of the output files')
 ]
 
 
@@ -48,7 +48,7 @@ def configure_logging(func):
     return wrapper
 
 
-@click.group(name="gratools", help="", context_settings=CONTEXT_SETTINGS,
+@click.group(name="gratools", help="A tool for analyzing and manipulating pangenome graphs", context_settings=CONTEXT_SETTINGS,
              invoke_without_command=True, no_args_is_help=True)
 @click.version_option("1.0.0", "-v", "--version", message="%(prog)s, version %(version)s")
 @click.pass_context
