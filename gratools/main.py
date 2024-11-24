@@ -69,7 +69,7 @@ def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
              logger=ctx.obj['logger']).display_sample_names()
 
 
-@main_command.command("show_chr", short_help="Lists the available samples and their associated chromosomes in a GFA file", help="Lists the available samples and their associated chromosomes in a GFA file"
+@main_command.command("show_chr", short_help="Lists the available samples and their associated chromosomes in a GFA file", help="Lists the available samples and their associated chromosomes in a GFA file",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @apply_common_options
 @click.option('--full/--no-full', is_flag=True, default=False, show_default=True,
