@@ -16,12 +16,12 @@ common_options = [
     click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads to use'),
     click.option('--verbosity', '-vv', default='DEBUG',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
-                 show_default=True, help='Controls the level of detail in the output logs'),
+                 show_default=True, help='Log verbosity level'),
     click.option('--log-path', '-l', default='.',
                  type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True, path_type=Path),
-                 show_default=True, help='Path to the log files.'),
+                 show_default=True, help='Directory path to of log files'),
     click.option('--suffix', '-su', default='',
-                 type=str, show_default=True,required=False, help='Adds a custom string at the beginning of all output filenames')
+                 type=str, show_default=True,required=False, help='Prefix added to output filename')
 ]
 
 
@@ -107,7 +107,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
         gratools.generate_fasta()
 
 
-@main_command.command("get_fasta", short_help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file", help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file",context_settings=CONTEXT_SETTINGS,
+@main_command.command("get_fasta", short_help="Extracts a specific sequence region from a reference genome and other genomes in a GFA file, saving the results in FASTA format", help="Extracts a specific sequence region from a sample within a GFA file and saves it in a FASTA file",context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--sample', '-sn', type=str, required=True, help='Sample name used as reference genome')
