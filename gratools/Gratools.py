@@ -4,6 +4,7 @@ import sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
 
+from docutils.nodes import header
 from rich import get_console
 from tqdm import tqdm
 import click
@@ -231,7 +232,6 @@ class Gratools:
         df = df.drop_duplicates(subset=['SAMPLES', 'CHROMOSOMES_LIST', 'START', 'END'])
         return df
 
-    @property
     def get_chromosomes_by_sample(self):
         """
         Group the chromosomes by SAMPLES and return a grouped DataFrame.
@@ -242,25 +242,46 @@ class Gratools:
         df = self.get_chromosome_data
         # Group chromosomes by SAMPLES and aggregate them into lists
         grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(set(x))).reset_index()
+        grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(lambda x: len(x.split(", ")))
         return grouped
+
+    def save_chromosome_by_sample(self):
+        """Save the chromosome data to a CSV file."""
+        # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
+        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
+                         names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_chrom-by-sample.csv').as_posix()
+        logging.info(f"Saving to {file_output}")
+        df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+
+    def save_full_chromosome_by_sample(self):
+        """Save the chromosome data to a CSV file."""
+        # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
+        df = self.get_chromosomes_by_sample()
+        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
+        logging.info(f"Saving to {file_output}")
+        df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"])
+
 
     def display_chromosome_names(self):
         """Display the SAMPLES and CHROMOSOMES_LIST using rich."""
-        grouped_df = self.get_chromosomes_by_sample
+        grouped_df = self.get_chromosomes_by_sample()
         console = Console()
 
         # Create the table object with two columns: Samples and Chromosomes
-        table = Table(title=f"Samples and Chromosomes in {self.gfa_path.name}", show_lines=True)
+        table = Table(title=f"{len(self.get_sample_names)} Samples and {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes in {self.gfa_path.name}", show_lines=True)
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
         table.add_column("CHROMOSOMES_LIST", style="magenta")
+        table.add_column("NUMBER_OF_CHROMOSOMES", justify="right", style="green")
 
         # Iterate over the grouped DataFrame and add rows to the table
         for _, row in grouped_df.iterrows():
             table.add_row(
                 str(row['SAMPLES']),
-                str(row['CHROMOSOMES_LIST'])
+                str(row['CHROMOSOMES_LIST']),
+                str(row['NUMBER_OF_CHROMOSOMES'])
             )
 
         # Print the table using rich's console
@@ -269,10 +290,11 @@ class Gratools:
     def display_full_chromosome_data(self):
         """Display the full chromosome data (SAMPLES, CHROMOSOMES_LIST, START, END) using rich."""
         df = self.get_chromosome_data
+        grouped_df = self.get_chromosomes_by_sample()
         console = Console()
 
         # Create the table object with appropriate columns
-        table = Table(title=f"Samples and Full Chromosomes in {self.gfa_path.name}", show_lines=True)
+        table = Table(title=f"{len(self.get_sample_names)} Samples and {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes in {self.gfa_path.name}", show_lines=True)
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)

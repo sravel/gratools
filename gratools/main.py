@@ -74,14 +74,20 @@ def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
 @apply_common_options
 @click.option('--full/--no-full', is_flag=True, default=False, show_default=True,
               help='Provides detailed information, including chromosome start and end positions')
+@click.option('--save/--no-save', is_flag=True, default=False, show_default=True,
+              help='save to file')
 @click.pass_context
 @configure_logging
-def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full):
+def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
     if full:
         gratools.display_full_chromosome_data()
+        if save:
+            gratools.save_full_chromosome_by_sample()
     else:
         gratools.display_chromosome_names()
+        if save:
+            gratools.save_chromosome_by_sample()
 
 
 @main_command.command("extract_sub_graph", short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS,
