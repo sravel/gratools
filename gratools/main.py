@@ -48,7 +48,7 @@ def configure_logging(func):
     return wrapper
 
 
-@click.group(name="gratools", help="A tool for analyzing and manipulating pangenome graphs", context_settings=CONTEXT_SETTINGS,
+@click.group(name="gratools",cls=CustomGroup, help="A tool for analyzing and manipulating pangenome graphs", context_settings=CONTEXT_SETTINGS,
              invoke_without_command=True, no_args_is_help=True)
 @click.version_option("1.0.0", "-v", "--version", message="%(prog)s, version %(version)s")
 @click.pass_context
