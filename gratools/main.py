@@ -1,7 +1,7 @@
 import click
+from subprocess import check_output
 from pathlib import Path
-from .Gratools import Gratools
-from gratools import description_tools
+from gratools import description_tools, Gratools
 from .useful_function import validate_percentage_or_int, CustomGroup
 from .logger_config import configure_logger
 
@@ -166,6 +166,41 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix,
     gratools.specific_and_shared_segments(sample_list_a_path=sample_list_a_path,
                                           sample_list_b_path=sample_list_b_path,
                                           filter_len=filter_len)
+
+
+@main_command.command("shell_completion", short_help="Generate shell completion scripts.", help="Generate shell completion scripts for Bash, Zsh, or Fish.")
+@click.option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True, help='The shell to generate completion for.')
+@click.option('--output', type=click.Path(writable=True, resolve_path=True), help='The path to save the completion script.')
+def completion(shell, output):
+    """Generate shell completion scripts."""
+    filename = Path(f'gratools-completion.{shell}')
+    if output:
+        filename = Path(output) / filename.name
+    completion_script = check_output(f"_GRATOOLS_COMPLETE={shell}_source gratools", shell=True, text=True)
+
+    with filename.open('w') as f:
+        f.write(completion_script)
+
+    click.echo(f"Completion script for {shell} generated: {filename}")
+    click.echo(f"To enable completion, add the following line to your {shell} configuration file:")
+    if shell in ['bash', 'zsh']:
+        click.echo(fr"""
+# Add completion for gratools
+if [ -f "{filename.resolve()}" ]; then
+    . "{filename.resolve()}"
+fi
+Then re-source your .bashrc or .zshrc
+        """)
+    elif shell == 'fish':
+        fish_completion_path = Path.home() / '.config/fish/completions/gratools.fish'
+        fish_completion_path.parent.mkdir(parents=True, exist_ok=True)
+        with fish_completion_path.open('w') as f:
+            f.write(completion_script)
+        click.echo(f"""
+        # Add completion for gratools
+        The completion script has been saved to {fish_completion_path}
+        """)
+
 
 
 if __name__ == "__main__":
