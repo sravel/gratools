@@ -63,6 +63,8 @@ def configure_logger(name, log_path, verbosity):
     if verbosity == 'DEBUG':
         debug = True
         install(show_locals=True)  # Installer rich.traceback
+    elif verbosity == 'INFO':
+        verbosity = "CRITICAL"
 
     logging.config.dictConfig({
         'version': 1,

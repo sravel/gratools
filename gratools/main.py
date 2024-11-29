@@ -6,7 +6,7 @@ from .useful_function import validate_percentage_or_int, CustomGroup
 from .logger_config import configure_logger
 
 CONTEXT_SETTINGS = dict(ignore_unknown_options=True, max_content_width=800, help_option_names=('-h', '--help'))
-LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
+LOG_LEVELS = ['DEBUG', 'INFO']
 
 # Définir les options communes
 common_options = [
