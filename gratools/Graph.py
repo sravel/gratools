@@ -15,6 +15,7 @@ import pandas as pd
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from collections import Counter
 
 
 # Enable tqdm for pandas
@@ -315,6 +316,7 @@ class GFA:
     works_path: Path = None
     bed_path: Path = None
     bam_path: Path = None
+    found_minigraph = False
 
 
     def __post_init__(self):
@@ -338,7 +340,7 @@ class GFA:
         self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
 
         self.parse_gfa()
-        self.tag_bam()
+        # self.tag_bam()
         self.save_samples_chrom()
         self.save_header()
         self.save_samples_bed()
@@ -394,6 +396,8 @@ class GFA:
             open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
 
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
+        # Initialisation du compteur pour les types de lignes
+        line_type_counts = Counter()
 
         with (open_fn(self.gfa_path, "rt") as gfa_file_in,
         pysam.AlignmentFile(self.bam_segments_file, "wb", header=header) as bam_file_out,
@@ -404,15 +408,25 @@ class GFA:
                     "{task.completed}/{task.total} lines",  # Lignes traitées
                     TimeElapsedColumn(),  # Temps écoulé
                     TimeRemainingColumn(),  # Temps restant estimé
-                    refresh_per_second=4,  # Mises à jour moins fréquentes
-                ) as progress
+                    refresh_per_second=10,  # Mises à jour moins fréquentes
+                ) as self.progress
             ):
-        # Création de la tâche de progression
-            task_id = progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
+            # Création de la tâche de progression
+            task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
+            current_type = None
             for line in gfa_file_in:
                 # Mise à jour de la barre de progression
-                progress.advance(task_id)
+                self.progress.advance(task_id)
                 line = line.strip("\n")
+
+                line_type = line[0]  # Premier caractère pour identifier le type
+                # Mise à jour du compteur de type de ligne
+                line_type_counts[line[0]] += 1
+                # Si le type change, mettre à jour la description
+                if line_type != current_type:
+                    current_type = line_type
+                    self.progress.update(task_id, description=f"GFA parsing progress: processing type: {current_type}")
+
                 # Select Header line
                 if line.startswith("H"):
                     self.header_gfa.append(line)
@@ -423,15 +437,24 @@ class GFA:
                 elif line.startswith("S"):
                     self._write_bam(line, bam_file_out)
                 # Select Link line
-                elif line.startswith("L"):
-                    self._parse_link_line(line)
+                # elif line.startswith("L"):
+                #     self._parse_link_line(line)
                 # Select Walk line
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
+        # Affichage des statistiques finales
+        print("Summary of line types:")
+        for line_type, count in line_type_counts.items():
+            print(f"{line_type}: {count} lines")
 
     def _parse_walk_line(self, line):
         """Parse a walk line from a GFA file to extract relevant information."""
         _, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
+        if "MINIGRAPH" in sample_name.upper():
+            if not self.found_minigraph:
+                self.logger.warning(f"Found sample MINIGRAPH. This sample will be ignored.")
+                self.found_minigraph = True
+            return
         # Ensure the sample and chromosome entries exist in the dictionary
         if sample_name not in self.dict_samples_chrom:
             self.dict_samples_chrom[sample_name] = {}
@@ -656,30 +679,30 @@ class GratoolsBam:
             #task_id = progress.add_task("BAM tagging progress...", total=nb_segments, visible=True)
             for segment in bam_file_in.fetch(until_eof=True):
                 #progress.advance(task_id, advance=1)
-                if segment not in dict_link_SA_SB:
-                    txt_before = txt_after = ""
-                else:
-                    link_info = dict_link_SA_SB[segment.query_name]
-
-                    # Générer les chaînes pour segments après
-                    txt_after = ",".join((f"({C},{A},{B})" for A, B, C in zip(
-                        link_info.ID_plus,
-                        link_info.Orient_plus,
-                        link_info.OrientKey_plus
-                    )))
-
-                    # Générer les chaînes pour segments avant
-                    txt_before = ",".join((f"({C},{A},{B})" for A, B, C in zip(
-                        link_info.ID_minus,
-                        link_info.Orient_minus,
-                        link_info.OrientKey_minus
-                    )))
+                # if segment not in dict_link_SA_SB:
+                #     txt_before = txt_after = ""
+                # else:
+                #     link_info = dict_link_SA_SB[segment.query_name]
+                #
+                #     # Générer les chaînes pour segments après
+                #     txt_after = ",".join((f"({C},{A},{B})" for A, B, C in zip(
+                #         link_info.ID_plus,
+                #         link_info.Orient_plus,
+                #         link_info.OrientKey_plus
+                #     )))
+                #
+                #     # Générer les chaînes pour segments avant
+                #     txt_before = ",".join((f"({C},{A},{B})" for A, B, C in zip(
+                #         link_info.ID_minus,
+                #         link_info.Orient_minus,
+                #         link_info.OrientKey_minus
+                #     )))
                 # add SW tag
                 txt_seg_samples = ",".join(dict_segments_samples[segment.query_name])
 
                 # add list of tuple with segment orientation, segment_before id, segment orientation of segment_before id
-                segment.set_tag("SB", f"{txt_before}", replace=False)  # segments before
-                segment.set_tag("SA", f"{txt_after}", replace=False)  # segments after
+                # segment.set_tag("SB", f"{txt_before}", replace=False)  # segments before
+                # segment.set_tag("SA", f"{txt_after}", replace=False)  # segments after
                 segment.set_tag("SW", f"{txt_seg_samples}", replace=False)  # samples walks
                 bam_file_out.write(segment)
         segment_tag_path.rename(self.bam_path)

@@ -14,7 +14,7 @@ common_options = [
                  type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
                  required=True, help='Path to the GFA file (gfa or .gfa.gz)'),
     click.option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads to use'),
-    click.option('--verbosity', '-vv', default='DEBUG',
+    click.option('--verbosity', '-vv', default='INFO',
                  type=click.Choice(LOG_LEVELS, case_sensitive=False),
                  show_default=True, help='Log verbosity level'),
     click.option('--log-path', '-l', default='.',

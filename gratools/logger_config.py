@@ -14,7 +14,7 @@ available_colors = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'
 
 # https://click.palletsprojects.com/en/8.1.x/api/#click.style
 LOG_COLORS = {
-    'DEBUG': 'magenta',
+    'DEBUG': 'blue',
     'INFO': 'cyan',
     'WARNING': 'yellow',
     'ERROR': 'red',

@@ -108,12 +108,16 @@ class Gratools:
             self.logger.debug(f"Check if all Gratools_files {self.works_path} exist")
             # check if bam_segments_file file not exist, is file and is empty
             if not self.bam_segments_file.exists() or self.bam_segments_file.stat().st_size == 0:
+                rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 raise FileNotFoundError(f"bam file {self.bam_segments_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
             elif not self.header_gfa_file.exists() or self.header_gfa_file.stat().st_size == 0:
+                rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 raise FileNotFoundError(f"header file {self.header_gfa_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
             elif not self.samples_chrom_path.exists() or self.samples_chrom_path.stat().st_size == 0:
+                rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 raise FileNotFoundError(f"samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
             elif not self.bed_path.exists():
+                rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 raise FileNotFoundError(f"bed directory {self.bed_path} does not exist, please remove Gratools_files: {self.works_path} and try again")
 
     def _read_samples_chrom(self):
@@ -273,8 +277,8 @@ class Gratools:
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
-        table.add_column("CHROMOSOMES_LIST", style="magenta")
-        table.add_column("NUMBER_OF_CHROMOSOMES", justify="right", style="green")
+        table.add_column("CHROMOSOMES_LIST", style="blue")
+        table.add_column("NUMBER_OF_CHROMOSOMES", justify="left", style="green")
 
         # Iterate over the grouped DataFrame and add rows to the table
         for _, row in grouped_df.iterrows():
@@ -298,9 +302,9 @@ class Gratools:
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
-        table.add_column("CHROMOSOMES (can be fragmented)", style="magenta")
-        table.add_column("START", justify="right", style="green")
-        table.add_column("END", justify="right", style="green")
+        table.add_column("CHROMOSOMES (can be fragmented)", style="blue")
+        table.add_column("START", justify="left", style="green")
+        table.add_column("END", justify="left", style="green")
 
         # Group by 'SAMPLES' and aggregate chromosome, start, and end info
         grouped = df.groupby('SAMPLES').agg({
