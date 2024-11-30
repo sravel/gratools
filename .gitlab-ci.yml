@@ -45,11 +45,11 @@ show_chromosome:
     - if [ ! -f $OUTPUT_FILE" ]; then echo "Error: Output file ${OUTPUT_FILE} was not created"; exit 1; fi
 
     # Check the MD5 checksum of the output file
-    #- GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
-    #- if [ "$GENERATED_MD5" != "$EXPECTED_MD5" ]; then echo "Error: MD5 checksum does not match"; exit 1; fi
+    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
+    - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error: MD5 checksum does not match"; exit 1; fi
 
     # Print success message
-    #- echo "Test passed: Output file created and MD5 checksum is correct."
+    - echo "Test passed: Output file created and MD5 checksum is correct."
 
   # tags:
   #   - slurm
