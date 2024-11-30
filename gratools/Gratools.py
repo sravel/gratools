@@ -254,7 +254,7 @@ class Gratools:
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
                          names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
-        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_chrom-by-sample.csv').as_posix()
+        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
         console = Console()
@@ -264,7 +264,7 @@ class Gratools:
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = self.get_chromosomes_by_sample()
-        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
+        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_chrom-by-sample.csv').as_posix()
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"])
         console = Console()
