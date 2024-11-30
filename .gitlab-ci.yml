@@ -42,7 +42,7 @@ show_chromosome:
     - echo $OUTPUT_FILE
 
     # Test if the output file have been generated
-    #- if [ ! -f "$OUTPUT_FILE" ]; then echo "Error: Output file ${OUTPUT_FILE} was not created"; exit 1; fi
+    - if [ ! -f $OUTPUT_FILE" ]; then echo "Error: Output file ${OUTPUT_FILE} was not created"; exit 1; fi
 
     # Check the MD5 checksum of the output file
     #- GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
