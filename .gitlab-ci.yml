@@ -23,5 +23,40 @@ install:
 #  artifacts:
 #    paths:
 #      - public
+
+
+show_chromosome:
+  stage: test
+  script:
+    #download test data
+    - wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+    - tar -zxvf data-gratools.tar.gz
+
+    # Define variables for input and output
+    - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
+    - OUTPUT_FILE="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_chrom-by-sample.csv"
+    - EXPECTED_MD5="03dd0dcf3a092dff2c68ee90430e825e" 
+    
+    # run gratools show_chr on data
+    - gratools show_chr -g $INPUT_GRAPH --save
+
+    # Test if the output file have been generated
+    - if [ ! -f "$OUTPUT_FILE" ]; then echo "Error: Output file ${OUTPUT_FILE} was not created"; exit 1; fi
+
+    # Check the MD5 checksum of the output file
+    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
+    - if [ "$GENERATED_MD5" != "$EXPECTED_MD5" ]; then echo "Error: MD5 checksum does not match"; exit 1; fi
+
+    # Print success message
+    - echo "Test passed: Output file created and MD5 checksum is correct."
+
+  # tags:
+  #   - slurm
+  artifacts:
+    paths:
+      - ${CI_PROJECT_DIR}/GraTools_log.e
+      - ${CI_PROJECT_DIR}/GraTools_log.o
+    expire_in: 20 days
+    when: always
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
