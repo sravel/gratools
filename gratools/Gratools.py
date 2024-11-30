@@ -257,6 +257,8 @@ class Gratools:
         file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_chrom-by-sample.csv').as_posix()
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+        console = Console()
+        console.print(f"Saving to {file_output}")
 
     def save_full_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
@@ -265,7 +267,6 @@ class Gratools:
         file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"])
-
 
     def display_chromosome_names(self):
         """Display the SAMPLES and CHROMOSOMES_LIST using rich."""
