@@ -38,7 +38,7 @@ show_chromosome:
     - EXPECTED_MD5="03dd0dcf3a092dff2c68ee90430e825e" 
     
     # run gratools show_chr on data
-    - gratools show_chr -g $INPUT_GRAPH --save
+    - gratools show_chr -g $INPUT_GRAPH --full --save
     - echo $OUTPUT_FILE
 
     # Test if the output file have been generated
