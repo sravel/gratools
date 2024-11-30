@@ -249,7 +249,7 @@ class Gratools:
         grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(lambda x: len(x.split(", ")))
         return grouped
 
-    def save_chromosome_by_sample(self):
+    def save_full_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
@@ -260,13 +260,15 @@ class Gratools:
         console = Console()
         console.print(f"Saving to {file_output}")
 
-    def save_full_chromosome_by_sample(self):
+    def save_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = self.get_chromosomes_by_sample()
         file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"])
+        console = Console()
+        console.print(f"Saving to {file_output}")
 
     def display_chromosome_names(self):
         """Display the SAMPLES and CHROMOSOMES_LIST using rich."""
@@ -274,12 +276,12 @@ class Gratools:
         console = Console()
 
         # Create the table object with two columns: Samples and Chromosomes
-        table = Table(title=f"{len(self.get_sample_names)} Samples and {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes in {self.gfa_path.name}", show_lines=True)
+        table = Table(title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}", show_lines=True)
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
-        table.add_column("CHROMOSOMES_LIST", style="blue")
-        table.add_column("NUMBER_OF_CHROMOSOMES", justify="left", style="green")
+        table.add_column("CHROMOSOMES LIST", style="blue")
+        table.add_column("CHROMOSOMES NUMBER", justify="left", style="green")
 
         # Iterate over the grouped DataFrame and add rows to the table
         for _, row in grouped_df.iterrows():
@@ -299,7 +301,7 @@ class Gratools:
         console = Console()
 
         # Create the table object with appropriate columns
-        table = Table(title=f"{len(self.get_sample_names)} Samples and {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes in {self.gfa_path.name}", show_lines=True)
+        table = Table(title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}", show_lines=True)
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
