@@ -49,7 +49,7 @@ show_chromosome:
     #- if [ "$GENERATED_MD5" != "$EXPECTED_MD5" ]; then echo "Error: MD5 checksum does not match"; exit 1; fi
 
     # Print success message
-    - echo "Test passed: Output file created and MD5 checksum is correct."
+    #- echo "Test passed: Output file created and MD5 checksum is correct."
 
   # tags:
   #   - slurm
