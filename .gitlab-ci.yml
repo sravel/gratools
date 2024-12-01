@@ -24,7 +24,6 @@ install:
 #    paths:
 #      - public
 
-
 show_chromosome:
   stage: test
   script:
