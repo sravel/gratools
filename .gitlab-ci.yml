@@ -9,8 +9,8 @@ stages:
 before_script:
   - echo ${CI_PROJECT_DIR}
   - export PATH=$PATH:/root/.local/bin
-  - python3 -m pip install -U setuptools build pip
-  - apt-get update -qq && apt-get install -y -qq python3-pip bedtools docutils
+  - python3 -m pip install -U setuptools build pip docutils
+  - apt-get update -qq && apt-get install -y -qq python3-pip bedtools
   - python3 -m pip install --user GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
 
 install:
