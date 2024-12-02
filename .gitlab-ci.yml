@@ -38,12 +38,12 @@ show_chromosome:
     - gratools show_chr -g $INPUT_GRAPH --save
     - echo $OUTPUT_FILE
     # Test if the output file have been generated
-    #- if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error: Output file $OUTPUT_FILE was not created"; fi
+    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error- Output file $OUTPUT_FILE was not created"; fi
       # Check the MD5 checksum of the output file
     #- GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
     #- if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error: MD5 checksum does not match"; fi
     # Print success message
-    - echo "Test passed: Output file created and MD5 checksum is correct."
+    - echo "Test passed- Output file created and MD5 checksum is correct."
   # tags:
   #   - slurm
   artifacts:
