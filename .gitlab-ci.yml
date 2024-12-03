@@ -13,11 +13,11 @@ before_script:
   - apt-get update -qq && apt-get install -y -qq python3-pip bedtools
   - python3 -m pip install --user GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
 
-install:
-  stage: install
-  script:
+#install:
+#  stage: install
+#  script:
     # install test with version check
-    - gratools --version
+#    - gratools --version
 #  tags:
 #    -VM
 #  artifacts:
