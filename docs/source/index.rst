@@ -13,9 +13,10 @@ GraTools: a powerful tool for analyzing pangenome graphs
 What's GraTools ?
 ------------------
 
-GraTools is composed of a set of commands for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
-and the complexity of the GFA file.
-For example, GraTolls allows to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
+GraTools offered  **a set of commands for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
+and the complexity of the GFA file.**
+
+For example, GraTools allows to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
 It also provides essential statistics for chromosomes and samples data.
 With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
 
@@ -38,6 +39,8 @@ Click the link above to dive into the details!
    :caption: GraTools Quick Start
    :name: GraTools
    :maxdepth: 2
+
+   quick_start.rst
 
 How to use GraTools commands ?
 ------------------
