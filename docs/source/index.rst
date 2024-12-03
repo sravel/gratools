@@ -3,6 +3,9 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
+GraTools: a powerful tool for analyzing pangenome graphs
+====================================
+
 .. image:: ./_static/GraTools_logo.png
    :target: ./_static/GraTools_logo.png
    :alt: GraTools Logo
