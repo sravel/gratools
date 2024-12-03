@@ -32,9 +32,7 @@ This quick start guide for Gratools will help you get up and running with Gratoo
 2. **Basic Usage**: Learn the core functionalities and run your first analysis with Gratools.
 3. **Troubleshooting**: Solutions to common issues users might encounter.
 
-Click the link above to dive into the details!
-
-:doc:`quick_start`
+Click the link above to dive into the details :doc:`quick_start`
 
 
 How to use GraTools commands ?
