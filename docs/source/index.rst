@@ -25,17 +25,17 @@ With multi-threading support and flexible logging capabilities, Gratools is an e
 How to use GraTools commands ?
 ------------------
 
-Gratools is composed of multiple commands that can be invoked according the following syntax :
+Gratools is composed of multiple commands that can be invoked according the following syntax:
 
 ..
 
-gratools [command] [options]
+   gratools [command] [options]
 
 For example, to list the chromosomes per sample in a GFA file
 
 ..
 
-gratools show_chr --gfa graph.gfa --full
+   gratools show_chr --gfa graph.gfa --full
 
 
 .. toctree::
