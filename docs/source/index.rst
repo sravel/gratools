@@ -34,12 +34,8 @@ This quick start guide for Gratools will help you get up and running with Gratoo
 
 Click the link above to dive into the details!
 
-.. toctree::
-   :caption: Tutorial
-   :name: Tutorial
-   :maxdepth: 1
+:doc:`quick_start`
 
-   quick_start.rst
 
 How to use GraTools commands ?
 ------------------
