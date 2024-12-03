@@ -24,7 +24,7 @@ Additionally, it provides essential statistics for chromosomes and samples data,
 Gratools is mandatory for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of its embedded genetic variation.
 
 .. toctree::
-   :caption: GraTools commands
+   :caption: GraTools Commands
    :name: GraTools
    :maxdepth: 2
 
