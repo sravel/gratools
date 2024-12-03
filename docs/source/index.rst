@@ -3,15 +3,10 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to GraTools's documentation!
-====================================
-
 .. image:: ./_static/GraTools_logo.png
    :target: ./_static/GraTools_logo.png
    :alt: GraTools Logo
 
-About this package
-------------------
 
 GraTools is a powerful tool for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
 and the complexity of the GFA file.
@@ -27,13 +22,13 @@ How to use GraTools commands ?
 
 Gratools is composed of multiple commands that can be invoked according the following syntax:
 
-..
+.. code-block:: bash
 
    gratools [command] [options]
 
 For example, to list the chromosomes per sample in a GFA file
 
-..
+.. code-block:: bash
 
    gratools show_chr --gfa graph.gfa --full
 
