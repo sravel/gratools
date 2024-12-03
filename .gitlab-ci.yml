@@ -29,8 +29,9 @@ show_chromosome:
   stage: test
   script:
     #download test data
-    - wget http://itrop.ird.fr/GraTools/data-gratools-light.tar.gz #data-gratools.tar.gz
-    - tar -zxvf data-gratools.tar.gz
+    - DATA_TEST="data-gratools-light.tar.gz" #data-gratools.tar.gz
+    - wget http://itrop.ird.fr/GraTools/${DATA_TEST}
+    - tar -zxvf ${DATA_TEST}
     # Define variables for input and output
     - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
     - OUTPUT_FILE="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_chrom-by-sample.csv"
