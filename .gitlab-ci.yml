@@ -2,7 +2,7 @@
 image: python:3.10
 
 stages:
-#  - install
+  - install
   - test
 
 # Functions that should be executed before the build script is run
@@ -14,16 +14,13 @@ before_script:
   - echo ${CI_COMMIT_REF_NAME}
   - python3 -m pip install --user GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
 
-#install:
-#  stage: install
-#  script:
+install:
+  stage: install
+  script:
     # install test with version check
-#    - gratools --version
+    - gratools --version
 #  tags:
 #    -VM
-#  artifacts:
-#    paths:
-#      - public
 
 show_chromosome:
   stage: test
@@ -43,7 +40,6 @@ show_chromosome:
       # Check the MD5 checksum of the output file
     - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error- MD5 checksum does not match"; exit 1; fi
-    # Print success message
     - echo "Test passed - Output file created and MD5 checksum is correct."
   # tags:
   #   - slurm
@@ -51,7 +47,6 @@ show_chromosome:
     paths:
       - ${CI_PROJECT_DIR}/GraTools_log.e
       - ${CI_PROJECT_DIR}/GraTools_log.o
-      - ${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_chrom-by-sample.csv
     expire_in: 20 days
     when: always
   rules:
