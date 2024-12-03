@@ -14,6 +14,7 @@ It also provides essential statistics for chromosomes and samples data.
 
 With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
 
+Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
 How to use GraTools commands ?
 ------------------
@@ -53,3 +54,33 @@ Indices and tables
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
+
+
+
+License
+=======
+
+GraTools is freely avalaible under a GLPL license (Version 3).
+
+Intellectual property belongs to `IRD <https://www.ird.fr>`_ , `CIRAD <https://www.cirad.fr/>`_ and previously cited authors.
+
+Authors
+=======
+
+* Sébastien RAVEL (PHIM, CIRAD)
+* Camille CARRETTE (DIADE, IRD/SYNGENTA)
+* Nina MARTHE (DIADE, IRD)
+* Mohamed MOURDAS (DIADE, IRD)
+* François SABOT (DIADE, IRD)
+* Christine TRANCHANT (DIADE, IRD)
+
+Acknowledgments
+======
+
+Thanks to Cécile Triay for this beautiful logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
+
+
+Mailing list
+=======
+
+If you have questions, requests, or bugs to report, please email to the gratools mailing list
