@@ -36,7 +36,7 @@ Click the link above to dive into the details!
 
 .. toctree::
    :caption: Quick start2
-   :name: Quick start1
+   :name: Tutorial
    :maxdepth: 1
 
    quick_start.rst
