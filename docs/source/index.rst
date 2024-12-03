@@ -21,22 +21,11 @@ With multi-threading support and flexible logging capabilities, Gratools is an e
 
 Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
-Quick Start Guide to GraTools
-------------------
 
 Getting Started with Gratools
-=============================
+------------------
 
-This quick start guide for Gratools will help you get up and running with Gratools in no time.
-
-For detailed instructions, visit the **Quick Start Guide** by clicking the link below:
-
-- :doc:`quick_start`
-
-What's Inside
--------------
-
-The Quick Start Guide covers the following topics:
+This quick start guide for Gratools will help you get up and running with Gratools in no time. It covers the following topics:
 
 1. **Installation**: Step-by-step instructions to install Gratools on your system.
 2. **Basic Usage**: Learn the core functionalities and run your first analysis with Gratools.
@@ -45,6 +34,10 @@ The Quick Start Guide covers the following topics:
 
 Click the link above to dive into the details!
 
+.. toctree::
+   :caption: GraTools Quick Start
+   :name: GraTools
+   :maxdepth: 2
 
 How to use GraTools commands ?
 ------------------
