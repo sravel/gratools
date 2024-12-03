@@ -30,8 +30,7 @@ This quick start guide for Gratools will help you get up and running with Gratoo
 
 1. **Installation**: Step-by-step instructions to install Gratools on your system.
 2. **Basic Usage**: Learn the core functionalities and run your first analysis with Gratools.
-3. **Configuration**: Customize Gratools to suit your specific needs.
-4. **Troubleshooting**: Solutions to common issues users might encounter.
+3. **Troubleshooting**: Solutions to common issues users might encounter.
 
 Click the link above to dive into the details!
 
