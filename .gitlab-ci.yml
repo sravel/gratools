@@ -2,7 +2,7 @@
 image: python:3.10
 
 stages:
-  - install
+#  - install
   - test
 
 # Functions that should be executed before the build script is run
