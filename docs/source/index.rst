@@ -67,7 +67,7 @@ For example, to list the chromosomes per sample in a GFA file
 
 .. toctree::
    :caption: Module
-   :name: module
+   :name: Gratools for developers
    :maxdepth: 2
 
    module.rst
