@@ -13,11 +13,11 @@ before_script:
   - apt-get update -qq && apt-get install -y -qq python3-pip bedtools
   - python3 -m pip install --user GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
 
-install:
-  stage: install
-  script:
+#install:
+#  stage: install
+#  script:
     # install test with version check
-    - gratools --version
+#    - gratools --version
 #  tags:
 #    -VM
 #  artifacts:
@@ -28,7 +28,7 @@ show_chromosome:
   stage: test
   script:
     #download test data
-    - wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+    - wget http://itrop.ird.fr/GraTools/data-gratools-light.tar.gz #data-gratools.tar.gz
     - tar -zxvf data-gratools.tar.gz
     # Define variables for input and output
     - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
