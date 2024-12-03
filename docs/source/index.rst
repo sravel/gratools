@@ -13,15 +13,13 @@ Welcome to GraTools's documentation!
 About this package
 ------------------
 
-GraTools is a powerful tool for analyzing and handling pangenome graphs quickly, whatever the model 'and therefor the size and the complexity of the GFA file). It allows users to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples. With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis. Key commands include:
+GraTools is a powerful tool for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
+and the complexity of the GFA file.
 
-    * *extract_sub_graph* for filtering regions,
-    * *get_fasta* for converting graphs into FASTA format,
-    * and *segments_info* for identifying common and specific nodes across samples.
+It allows users to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
+Additionally, it provides essential statistics for chromosomes and samples data.
 
-Additionally, it provides essential statistics for chromosomes and samples data, and allows faster processing through multi-threading.
-
-GraTools is mandatory for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of its embedded genetic variation.
+With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
 
 
 How to use GraTools commands ?
@@ -30,10 +28,13 @@ How to use GraTools commands ?
 Gratools is composed of multiple commands that can be invoked according the following syntax :
 
 .. code-block:: bash
+
 gratools [command] [options]
 
 For example, to list the chromosomes per sample in a GFA file
+
 .. code-block:: bash
+
 gratools show_chr --gfa graph.gfa --full
 
 
