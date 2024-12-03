@@ -6,6 +6,13 @@
 GraTools: a powerful tool for analyzing pangenome graphs
 ====================================
 
+.. image:: ./_static/GraTools_logo.png
+   :target: ./_static/GraTools_logo.png
+   :alt: GraTools Logo
+
+What's GraTools ?
+------------------
+
 GraTools is composed of a set of commands for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
 and the complexity of the GFA file.
 
