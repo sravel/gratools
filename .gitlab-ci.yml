@@ -49,7 +49,7 @@ show_chromosome:
     paths:
       - ${CI_PROJECT_DIR}/GraTools_log.e
       - ${CI_PROJECT_DIR}/GraTools_log.o
-      - ${OUTPUT_FILE}
+      - ${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_chrom-by-sample.csv
     expire_in: 20 days
     when: always
   rules:
