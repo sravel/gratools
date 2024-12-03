@@ -103,7 +103,7 @@ Authors
 Acknowledgments
 ======
 
-Thanks to Cécile Triay for this beautiful logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
+Thanks to Cécile Triay for the logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
 
 
 Mailing list
