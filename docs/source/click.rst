@@ -1,5 +1,5 @@
 .. click:: gratools.main:main_command
-   :prog: gratools cmds
+   :prog: Commands List
    :nested: full
 
 
