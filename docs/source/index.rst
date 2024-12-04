@@ -25,7 +25,7 @@ Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 Getting Started with Gratools
 ------------------
 
-This quick start guide for GraTools will help you get up and running with GraTools in no time. It covers the following topics:
+This quick start guide for Gratools will help you get up and running with Gratools in no time. It covers the following topics:
 
 1. **Installation**: Step-by-step instructions to install Gratools on your system.
 2. **Basic Usage**: Learn the core functionalities and run your first analysis with Gratools.
@@ -34,6 +34,7 @@ This quick start guide for GraTools will help you get up and running with GraToo
 Click the following link to dive into the details:  :doc:`quick_start`
 
 .. toctree::
+   :name: Quick Start Guide
    :maxdepth: 1
 
    quick_start.rst
