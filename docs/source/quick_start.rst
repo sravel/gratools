@@ -1,10 +1,5 @@
 This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently.
 
-.. contents:: Table of Contents
-   :local:
-   :depth: 2
-
-
 Install GraTools
 ================
 
@@ -54,17 +49,14 @@ Just type `gratools`
 Using GraTools
 ==============
 
-show_chr
---------
+**show_chr**
 
-Lists the chromosomes per sample in a GFA file
-
-* in a short format
+Lists the chromosomes per sample in a GFA file in a short or full format
 
 .. code-block:: bash
 
     $ gratools show_chr -g Og_cactus.gfa.gz
-            5 Samples with 2 to 2 Chromosomes per sample in
+            2 Samples with 2 to 2 Chromosomes per sample in
                            Og_cactus.gfa.gz
     ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
     ┃ SAMPLES ┃ CHROMOSOMES LIST             ┃ CHROMOSOMES NUMBER ┃
@@ -80,11 +72,11 @@ Lists the chromosomes per sample in a GFA file
     │ Tog5681 │ Tog5681_Chr08, Tog5681_Chr07 │ 2                  │
     └─────────┴──────────────────────────────┴────────────────────┘
 
-For more details, see :ref:`show_chr_doc` in the documentation.
+*For more details, see :ref:`show_chr_doc` in the documentation.*
 
 
-show_samples
-------------
+**show_samples**
+
 
 Lists samples available in a GFA file
 
@@ -104,7 +96,7 @@ Lists samples available in a GFA file
     │ Og182   │
     │ Tog5681 │
     └─────────┘
-For more details, see :ref:`show_samples_doc` in the documentation.
+*For more details, see :ref:`show_samples_doc` in the documentation.*
 
 
 Troubleshooting
