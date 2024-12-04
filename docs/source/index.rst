@@ -61,13 +61,20 @@ For example, to list the chromosomes per sample in a GFA file
    :name: GraTools Usage
    :maxdepth: 2
 
-   click.rst
+   commands/gratools_all
+   commands/show_samples
+   commands/show_chr
+   commands/extract_sub_graph
+   commands/get_fasta
+   commands/segments_info
+   commands/specific_and_shared_segments
+   commands/shell_completion
 
 
 .. toctree::
    :caption: Gratools for developers
    :name: Gratools for developers
-   :maxdepth: 2
+   :maxdepth: 1
 
    module.rst
 

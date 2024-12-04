@@ -1,7 +1,3 @@
-==================
-Quick Start Guide
-==================
-
 This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently.
 
 Install GraTools
