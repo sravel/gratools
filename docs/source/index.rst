@@ -35,6 +35,7 @@ Click the following link to dive into the details:  :doc:`quick_start`
 
 .. toctree::
    :name: Quick Start Guide
+   :caption: Quick Start Guide
    :maxdepth: 1
 
    quick_start.rst
