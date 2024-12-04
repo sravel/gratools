@@ -4,14 +4,14 @@
    contain the root `toctree` directive.
 
 GraTools: a powerful tool for analyzing pangenome graphs
-====================================
+========================================================
 
 .. image:: ./_static/GraTools_logo.png
    :target: ./_static/GraTools_logo.png
    :alt: GraTools Logo
 
 What's GraTools ?
-------------------
+-----------------
 
 GraTools offered  **a set of commands for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
 and the complexity of the GFA file.**
@@ -24,7 +24,7 @@ Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
 
 Getting Started with Gratools
-------------------
+-----------------------------
 
 This quick start guide for Gratools will help you get up and running with Gratools in no time. It covers the following topics:
 
@@ -35,15 +35,15 @@ This quick start guide for Gratools will help you get up and running with Gratoo
 Click the following link to dive into the details:  :doc:`quick_start`
 
 .. toctree::
-   :caption: Tutorial
-   :name: Tutorial
+   :caption: Quick Start Guide
+   :name: Quick Start Guide
    :maxdepth: 1
 
    quick_start.rst
 
 
 How to use GraTools commands ?
-------------------
+------------------------------
 
 Gratools is composed of multiple commands that can be invoked according the following syntax:
 
@@ -63,13 +63,20 @@ For example, to list the chromosomes per sample in a GFA file
    :name: GraTools Usage
    :maxdepth: 2
 
-   click.rst
+   commands/gratools_all
+   commands/show_samples
+   commands/show_chr
+   commands/extract_sub_graph
+   commands/get_fasta
+   commands/segments_info
+   commands/specific_and_shared_segments
+   commands/shell_completion
 
 
 .. toctree::
    :caption: Gratools for developers
    :name: Gratools for developers
-   :maxdepth: 2
+   :maxdepth: 1
 
    module.rst
 
@@ -101,12 +108,12 @@ Authors
 * Christine TRANCHANT (DIADE, IRD)
 
 Acknowledgments
-======
+===============
 
 Thanks to Cécile Triay for the logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
 
 
 Mailing list
-=======
+============
 
 If you have questions, requests, or bugs to report, please email to the gratools mailing list

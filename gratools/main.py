@@ -59,7 +59,7 @@ def main_command(ctx):
     #     click.echo(ctx.get_help())
 
 
-@main_command.command("show_samples", short_help="Lists samples available in a GFA file", help="Lists samples available in a GFA file", context_settings=CONTEXT_SETTINGS,
+@main_command.command("show_samples", short_help="Lists samples available in a GFA file ", help="Lists samples available in a GFA file. For more details, see the full documentation: https://gratools.readthedocs.io/en/latest/commands/show_samples.html", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.pass_context
@@ -171,7 +171,7 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix,
 @main_command.command("shell_completion", short_help="Generate shell completion scripts.", help="Generate shell completion scripts for Bash, Zsh, or Fish.")
 @click.option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True, help='The shell to generate completion for.')
 @click.option('--output', type=click.Path(writable=True, resolve_path=True), help='The path to save the completion script.')
-def completion(shell, output):
+def shell_completion(shell, output):
     """Generate shell completion scripts."""
     filename = Path(f'gratools-completion.{shell}')
     if output:
