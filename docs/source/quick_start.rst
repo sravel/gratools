@@ -98,6 +98,16 @@ Lists samples available in a GFA file
     └─────────┘
 *For more details, see :ref:`show_samples_doc` in the documentation.*
 
+**get_fasta**
+
+Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph
+
+.. code-block:: bash
+
+  $ gratools get_fasta -g data-GraTools-v0/Rice/Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
+
+*For more details, see :ref:`get_fasta_doc` in the documentation.*
+
 
 Troubleshooting
 ===============
