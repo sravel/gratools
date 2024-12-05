@@ -92,7 +92,7 @@ get_fasta:
       - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
       # Test if the output file have been generated
       - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
-      # Check the MD5 checksum of the output file   artifacts:
+      # Check the MD5 checksum of the output file
       paths:
         - ${CI_PROJECT_DIR}/GraTools_log.e
         - ${CI_PROJECT_DIR}/GraTools_log.o
