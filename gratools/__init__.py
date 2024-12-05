@@ -1,7 +1,11 @@
 from .Graph import *
 from .Gratools import *
 
-__version__ = "1.0.0"
+def get_version():
+    from importlib.metadata import version
+    return version("gratools")
+
+__version__ = get_version()
 
 
 description_tools = fr"""

@@ -42,7 +42,7 @@ class Gratools:
     """
     gfa_path: Path
     threads: int = 1
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger(__name__))
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     gfa_name: str = None
     bam_segments_file: Path = None
     dict_samples_chrom: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=False)
@@ -100,7 +100,7 @@ class Gratools:
         if not self.works_path.exists():
             self.logger.debug(f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}")
             try:
-                gfa = GFA(gfa_path=self.gfa_path, logger=self.logger)
+                gfa = GFA(gfa_path=self.gfa_path)
             except Exception as e:
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 self.logger.error(f"Error: {e}", exc_info=True)
@@ -368,7 +368,6 @@ class Gratools:
         self.dict_gfa_graph_object = {}
         self.logger.info(f"Extracting subgraph for sample {self.suffix}")
         self.sub_graph_ref = SubGraph(
-            logger=self.logger,
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
             chromosome=chromosome,
@@ -403,7 +402,6 @@ class Gratools:
         # Étape 1 : Extraction des positions chromosomiques
         bed_file = self.bed_path / f"{sample}.bed"
         sub_graph = SubGraph(
-            logger=self.logger,
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
             sample_name=sample,
