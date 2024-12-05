@@ -76,3 +76,27 @@ show_sample:
       when: always
     rules:
       - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
+
+get_fasta:
+    stage: test
+    script:
+      #download test data
+      - DATA_TEST="data-gratools-light.tar.gz" #data-gratools.tar.gz
+      - wget http://itrop.ird.fr/GraTools/${DATA_TEST}
+      - tar -zxvf ${DATA_TEST}
+      # Define variables for input and output
+      - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
+      - OUTPUT_FILE="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
+      - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
+      # run gratools show_chr on data
+      - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
+      # Test if the output file have been generated
+      - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
+      # Check the MD5 checksum of the output file   artifacts:
+      paths:
+        - ${CI_PROJECT_DIR}/GraTools_log.e
+        - ${CI_PROJECT_DIR}/GraTools_log.o
+      expire_in: 20 days
+      when: always
+    rules:
+      - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST3.*/i"
