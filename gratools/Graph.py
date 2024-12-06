@@ -163,12 +163,12 @@ class SubGraph:
         #click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
         # check if segment_id_first and segment_id_last are not empty
         if not self.segment_id_first and not self.segment_id_last:
+            self.logger.warning(f"Sample {self.sample_name} not found in sub-graph")
             self.progress[self.task_id] = {
-                "progress": 1,
-                "total": 1,
+                "progress": 5,
+                "total": 5,
                 "description": f"[yellow]{self.sample_name}: not found in sub-graph"
             }
-            self.logger.warning(f"Sample {self.sample_name} not found in sub-graph")
         else:
 
             #print(self.bed_path)
@@ -294,6 +294,7 @@ class GFA:
         bam_path (Path): The path to the BAM files directory.
     """
     gfa_path: Path
+    threads: int = 1
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     gfa_name: str = None
     version: float = None
@@ -339,6 +340,7 @@ class GFA:
                     TimeElapsedColumn(),  # Temps écoulé
                     TimeRemainingColumn(),  # Temps restant estimé
                     refresh_per_second=10,  # Mises à jour moins fréquentes
+                    transient=True
                 )
 
         self.parse_gfa()
@@ -407,12 +409,12 @@ class GFA:
         # Création de la tâche de progression
         task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
         with (open_fn(self.gfa_path, "rt") as gfa_file_in,
-        AlignmentFile(self.bam_segments_file, "wb", header=header) as bam_file_out,
+        AlignmentFile(self.bam_segments_file, "wb", header=header, threads=self.threads) as bam_file_out,
         self.progress):
             current_type = None
             for line in gfa_file_in:
                 # Mise à jour de la barre de progression
-                self.progress.advance(task_id)
+                self.progress.advance(task_id, 1)
                 line = line.strip("\n")
 
                 line_type = line[0]  # Premier caractère pour identifier le type
@@ -438,10 +440,11 @@ class GFA:
                 # Select Walk line
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
+        self.progress.remove_task(task_id)
         # Affichage des statistiques finales
-        print("Summary of line types:")
-        for line_type, count in line_type_counts.items():
-            print(f"{line_type}: {count} lines")
+        # print("Summary of line types:")
+        # for line_type, count in line_type_counts.items():
+        #     print(f"{line_type}: {count} lines")
 
     def _parse_walk_line(self, line):
         """Parse a walk line from a GFA file to extract relevant information."""
@@ -588,6 +591,7 @@ class GratoolsBam:
                     TimeElapsedColumn(),  # Temps écoulé
                     TimeRemainingColumn(),  # Temps restant estimé
                     refresh_per_second=10,  # Mises à jour moins fréquentes
+                    transient=True
                 )
         self.index_bam()
 
@@ -604,8 +608,10 @@ class GratoolsBam:
         bam_index_path = self.bam_path.with_suffix('.bam.bai')
         # test if indes exist or time of index is older than bam
         if self.bam_path.exists() and not bam_index_path.exists() or self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
-            self.logger.info(f"Indexing BAM file {self.bam_path.name}")
-            print(f"Indexing BAM file {self.bam_path.name}")
+            if  bam_index_path.exists() and self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
+                self.logger.info(f"Re-indexing BAM file {self.bam_path.name} because index is older than {bam_index_path.name} bam")
+            else:
+                self.logger.info(f"Indexing BAM file {self.bam_path.name}")
             index(self.bam_path.as_posix())
 
     def _nb_segments_total(self) -> int:

@@ -100,7 +100,7 @@ class Gratools:
         if not self.works_path.exists():
             self.logger.debug(f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}")
             try:
-                gfa = GFA(gfa_path=self.gfa_path)
+                gfa = GFA(gfa_path=self.gfa_path, threads=self.threads)
             except Exception as e:
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
                 self.logger.error(f"Error: {e}", exc_info=True)
@@ -383,14 +383,7 @@ class Gratools:
             self.sub_graph_ref.build_fasta()
         self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
 
-        if self.threads >= 1:
-            self.parallelize_samples(samples_list)
-        else:
-            with tqdm(total=len(samples_list), desc="Processing samples", unit="samples", file=sys.stdout) as pbar:
-                for sample in samples_list:
-                    self.process_sample(sample)
-                    pbar.update(1)
-                    pbar.set_postfix(sample=sample)
+        self.parallelize_samples(samples_list)
 
     def process_sample(self, sample, shared_progress, task_id):
         """Traite un échantillon en plusieurs étapes avec mise à jour de la progression via un dictionnaire partagé."""
@@ -406,7 +399,7 @@ class Gratools:
             bed_path=bed_file,
             sample_name=sample,
             segment_id_set=self.sub_graph_ref.segment_id_set,
-            dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+            dict_segments_samples=self.sub_graph_ref.dict_segments_samples
         )
 
         # Étape 1 : Extraction des positions chromosomiques
@@ -436,21 +429,21 @@ class Gratools:
                 BarColumn(),  # Barre de progression
                 TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),  # Affichage du pourcentage
                 TextColumn("[progress.completed]{task.completed}/{task.total}"), # Affichage du nombre d'étapes complétées
-                refresh_per_second=4,  # Mises à jour moins fréquentes
-                console=get_console(),
+                refresh_per_second=10,  # Mises à jour moins fréquentes
+                transient=False,
         ) as shared_progress:
             futures = []  # Liste pour suivre les futures tâches
             with multiprocessing.Manager() as manager:
                 # Dictionnaire partagé pour garder trace de la progression des tâches
                 _progress = manager.dict()
                 # Tâche globale pour suivre le progrès de tous les jobs
-                overall_progress_task = shared_progress.add_task("[green]GLOBAL: Samples progression:", completed=0, total=len(samples_list),visible=True)
+                overall_progress_task = shared_progress.add_task("[green]GLOBAL: Samples progression:", total=len(samples_list),visible=True)
 
                 with ProcessPoolExecutor(max_workers=n_workers) as executor:
                     # Initialiser les tâches individuelles pour chaque sample
                     for sample in samples_list:
                         # Ajoute une tâche au gestionnaire de progression, initialement invisible
-                        task_id = shared_progress.add_task(f"[cyan]{sample}: Create processing", completed=0, total=5, visible=True)
+                        task_id = shared_progress.add_task(f"[cyan]{sample}: Create processing", total=5, visible=True)
                         futures.append(executor.submit(self.process_sample, sample, _progress, task_id))
 
                     # Boucle pour surveiller la progression des tâches
