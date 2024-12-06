@@ -258,7 +258,7 @@ class Gratools:
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
         console = Console()
-        console.print(f"Saving to {file_output}")
+        console.print(f"Saving to {file_output.absolute()}")
 
     def save_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
