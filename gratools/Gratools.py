@@ -245,13 +245,13 @@ class Gratools:
         """
         df = self.get_chromosome_data
         # Group chromosomes by SAMPLES and aggregate them into lists
-        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(set(x))).reset_index()
+        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(sorted(set(x)))).reset_index()
         grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(lambda x: len(x.split(", ")))
         return grouped
 
     def save_full_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
-        # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
+        # Read the CSV file (structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
                          names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
         file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
