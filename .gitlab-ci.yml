@@ -95,7 +95,7 @@ get_fasta:
       # Check the MD5 checksum of the output file
       - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
       - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error- MD5 checksum does not match"; exit 1; fi
-      - echo "Test passed - Output file created and MD5 checksum is correct."
+      - echo "Test passed Output file created and MD5 checksum is correct."
     artifacts:
       paths:
         - ${CI_PROJECT_DIR}/GraTools_log.e
