@@ -245,7 +245,7 @@ class Gratools:
         """
         df = self.get_chromosome_data
         # Group chromosomes by SAMPLES and aggregate them into lists
-        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(set(x))).reset_index()
+        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(sorted(set(x)))).reset_index()
         grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(lambda x: len(x.split(", ")))
         return grouped
 
