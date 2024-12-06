@@ -340,7 +340,7 @@ class GFA:
         self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
 
         self.parse_gfa()
-        # self.tag_bam()
+        self.tag_bam()
         self.save_samples_chrom()
         self.save_header()
         self.save_samples_bed()
