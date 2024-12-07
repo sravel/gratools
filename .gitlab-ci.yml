@@ -104,3 +104,4 @@ get_fasta:
       when: always
     rules:
       - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST3.*/i"
+      - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"

@@ -258,7 +258,7 @@ class Gratools:
         logging.info(f"Saving to {file_output}")
         df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
         console = Console()
-        console.print(f"Saving to {file_output}")
+        console.print(f"Saving to {file_output.absolute()}")
 
     def save_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
@@ -533,6 +533,8 @@ class Gratools:
         with open(Path(fasta_out).resolve().as_posix(), "w") as output_handle:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generate fasta file {fasta_out.name}")
+        console = Console()
+        console.print(f"Saving in {fasta_out.name}")
 
     def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
