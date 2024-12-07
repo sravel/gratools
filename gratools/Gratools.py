@@ -534,7 +534,7 @@ class Gratools:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generate fasta file {fasta_out.name}")
         console = Console()
-        console.print(f"Saving in {Path(fasta_out})")
+        console.print(f"Saving in {Path(fasta_out)}")
 
     def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
