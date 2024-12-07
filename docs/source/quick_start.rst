@@ -1,4 +1,4 @@
-This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently.
+This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. his quick start guide for Gratools will help you get up and running with Gratools in no time.
 
 Install GraTools
 ================
@@ -112,11 +112,10 @@ Extracts a specific sequence region across all individuals in a graph based on c
 Troubleshooting
 ===============
 
+Solutions to common issues users might encounter.
 If you encounter issues while using Gratools, here are some tips:
 
 - **Installation problems**: Make sure all dependencies are installed by running:
-
-
 
 - **Runtime errors**: Check the error log file (`error.log`) in your working directory for detailed information.
 
