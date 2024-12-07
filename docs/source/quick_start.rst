@@ -104,7 +104,6 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 .. code-block:: bash
 
-  $ gratools get_fasta -g data-GraTools-v0/Rice/Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
   $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
   GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
   Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
