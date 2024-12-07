@@ -23,7 +23,7 @@ Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
 .. toctree::
    :name: Quick Start Guide
-   :caption: Getting Started cith GraTools 
+   :caption: Getting Started with GraTools 
    :maxdepth: 1
 
    quick_start.rst
