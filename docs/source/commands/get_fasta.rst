@@ -18,6 +18,13 @@
 
 * Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
 
+* The `--all` option  extract all samples in the graph. **Mutually exclusive** with `--samples_list`.
+  If `--samples_list` is not provided, this option is implied by default, and the tool will extract sequences for all the samples in the graph.
+  **Default**: `False` (or equivalent to `--only`).
+
+- The `--only` option is by default. It means extracting sequences only for the sample specified with `--sample`.
+  This option is **implicit** and **should not be provided** if you only want sequences from one sample.
+
 ### Example of Usage
 
 * Extract a sequence for a specific sample and chromosome

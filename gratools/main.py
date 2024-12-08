@@ -127,7 +127,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
               help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all')
 @click.option('--all/--only', is_flag=True, default=False, show_default=True,
-              help='Use all samples in the graph. Cannot be used with --samples_list')
+              help='Use all samples in the graph. Cannot be used with --samples_list.--only is implicit and should not be provided if you only want sequences from one sample.')
 
 
 @click.pass_context
