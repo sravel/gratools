@@ -18,7 +18,7 @@
 
 * Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
 
-    <h2>Example of Usage</h2>
+### Example of Usage
 
 * Extract a sequence for a specific sample and chromosome
 
