@@ -119,7 +119,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
 @main_command.command("get_fasta", short_help="Extracts a spec sequence region (fasta format)", help="Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph",context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
-@click.option('--sample', '-sn', type=str, required=True, help='Linear genome used to extract the nodes composing the sequence searched for')
+@click.option('--sample', '-sn', type=str, required=True, help='Linear genome used to locate the specific sequence on the graph (eg. the corresponding nodes)')
 @click.option('--chr', '-c', type=str, required=True, help='Chromosome name in the graph for the specified sample (walk)')
 @click.option('--start', '-s', type=int, default=0, show_default=True, help='Start position on the chromosome for the specified sample')
 @click.option('--end', '-e', type=int, help='End position on the chromosome for the specified sample. Defaults to the end of the chromosome')
@@ -127,11 +127,16 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
               help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all')
 @click.option('--all/--only', is_flag=True, default=False, show_default=True,
-              help='blablabla')
+              help='Use all samples in the graph. Mutually exclusive with --samples_list')
+
+
 @click.pass_context
 @configure_logging
 def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, all):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
+
+    if samples_list and all:
+        raise click.UsageError("Options --samples_list and --all are mutually exclusive. Please choose one.")
 
     if all:
         gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
