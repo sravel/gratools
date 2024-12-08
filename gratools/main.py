@@ -116,18 +116,18 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
         gratools.generate_fasta()
 
 
-@main_command.command("get_fasta", short_help="Extracts a spec sequence region (fasta format)", help="Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph",context_settings=CONTEXT_SETTINGS,
+@main_command.command("get_fasta", short_help="Extracts a specific sequence region (fasta format)", help="Extracts a specific sequence region across all individuals in a graph based on coordinates provided for a linear genome (included in the graph)",context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
 @click.option('--sample', '-sn', type=str, required=True, help='Linear genome used to locate the specific sequence on the graph (eg. the corresponding nodes)')
-@click.option('--chr', '-c', type=str, required=True, help='Chromosome name in the graph for the specified sample (walk)')
+@click.option('--chr', '-c', type=str, required=True, help='Name of the chromosome in the graph for the specified sample (walk)')
 @click.option('--start', '-s', type=int, default=0, show_default=True, help='Start position on the chromosome for the specified sample')
 @click.option('--end', '-e', type=int, help='End position on the chromosome for the specified sample. Defaults to the end of the chromosome')
 @click.option('--samples_list', '-l',
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
               help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all')
 @click.option('--all/--only', is_flag=True, default=False, show_default=True,
-              help='Use all samples in the graph. Mutually exclusive with --samples_list')
+              help='Use all samples in the graph. Cannot be used with --samples_list')
 
 
 @click.pass_context

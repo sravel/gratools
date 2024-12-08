@@ -16,7 +16,7 @@
 
     <h2>Example of Usage</h2>
 
-* Extract the sequence from only one genome
+* Extract a sequence for a specific sample and chromosome
 
 .. code-block:: bash
     $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
@@ -24,7 +24,7 @@
     CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-* Extract the sequence from only one genome
+* Extract a sequence from all samples included in the graph
 
 .. code-block:: bash
 
@@ -36,7 +36,7 @@
     Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-* Extract the sequence from only one genome
+* Extract a sequence for a list of samples provided in a file
 
 .. code-block:: bash
 
