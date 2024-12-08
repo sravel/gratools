@@ -1,3 +1,5 @@
+from fileinput import close
+
 import click
 from subprocess import check_output
 from pathlib import Path
@@ -135,11 +137,18 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
         gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                    samples_list_path=None, build_fasta=True)
         gratools.generate_fasta(suffix)
+    elif samples_list is not None:
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+                                   samples_list_path=samples_list, build_fasta=True)
+        gratools.generate_fasta(suffix)
     else:
         print(samples_list)
-    #gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
-    #                           samples_list_path=samples_list, build_fasta=True)
-    #gratools.generate_fasta(suffix)
+        samples_list="sample.tmp"
+        with open(samples_list, 'a') as file_sample:
+            file_sample.write(sample + '\n')
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+                               samples_list_path=samples_list, build_fasta=True)
+        gratools.generate_fasta(suffix)
 
 
 @main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
