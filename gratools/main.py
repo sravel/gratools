@@ -102,6 +102,7 @@ def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
               help='Path to file with samples list (one per line)')
 @click.option('--build_fasta/--no-build_fasta', is_flag=True, default=False, show_default=True,
               help='Build fasta file of sub graph')
+
 @click.pass_context
 @configure_logging
 def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, build_fasta):
@@ -123,13 +124,22 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
 @click.option('--samples_list', '-l',
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
               help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all')
+@click.option('--all/--only', is_flag=True, default=False, show_default=True,
+              help='blablabla')
 @click.pass_context
 @configure_logging
 def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
-    gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+
+    if all:
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+                                   samples_list_path=None, build_fasta=True)
+        gratools.generate_fasta(suffix)
+    else:
+        print(samples_list)
+    #gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=True)
-    gratools.generate_fasta(suffix)
+    #gratools.generate_fasta(suffix)
 
 
 @main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
