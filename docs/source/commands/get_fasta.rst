@@ -6,23 +6,16 @@
 
     <b>Notes</b>
 
-* The `--sample` option specifies the linear genome used to locate the desired region within the graph.
-
-* The `--chr` option identifies the chromosome (or walk) within the graph for the provided sample.
-
-* If `--end` is omitted, the region will extend to the end of the chromosome.
-
-* If `--start` and `--end` are omitted, the entire chromosome will be extracted.
-
-* The output is saved as a FASTA file. If multiple samples are specified, a multi-FASTA file will be created.
-
-* Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
-
-* The `--all` option  extract all samples in the graph. **Mutually exclusive** with `--samples_list`.
-  If `--samples_list` is not provided, this option is implied by default, and the tool will extract sequences for all the samples in the graph.
-  **Default**: `False` (or equivalent to `--only`).
-
-- The `--only` option is by default. It means extracting sequences only for the sample specified with `--sample`.
+1- The `--sample` option specifies the linear genome used to locate the desired region within the graph.
+2- The `--chr` option identifies the chromosome (or walk) within the graph for the provided sample.
+3- If `--end` is omitted, the region will extend to the end of the chromosome.
+4- If `--start` and `--end` are omitted, the entire chromosome will be extracted.
+5- The output is saved as a FASTA file. If multiple samples are specified, a multi-FASTA file will be created.
+6- Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
+7- The `--all` option  extract all samples in the graph. **Mutually exclusive** with `--samples_list`.
+* If `--samples_list` is not provided, this option is implied by default, and the tool will extract sequences for all the samples in the graph.
+* **Default**: `False` (or equivalent to `--only`).
+* The `--only` option is by default. It means extracting sequences only for the sample specified with `--sample`.
   This option is **implicit** and **should not be provided** if you only want sequences from one sample.
 
 ### Example of Usage
