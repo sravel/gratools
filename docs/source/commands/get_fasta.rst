@@ -5,14 +5,18 @@
 .. raw:: html
 
     <b>Notes</b>
-<ul>
-<li> The `--sample` option specifies the linear genome used to locate the desired region within the graph.</li>
-<li> The `--chr` option identifies the chromosome (or walk) within the graph for the provided sample.</li>
-<li> If `--end` is omitted, the region will extend to the end of the chromosome.</li>
-<li> If `--start` and `--end` are omitted, the entire chromosome will be extracted.</li>
-<li> The output is saved as a FASTA file. If multiple samples are specified, a multi-FASTA file will be created.</li>
-<li> Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.</li>
-</ul>
+
+* The `--sample` option specifies the linear genome used to locate the desired region within the graph.
+
+* The `--chr` option identifies the chromosome (or walk) within the graph for the provided sample.
+
+* If `--end` is omitted, the region will extend to the end of the chromosome.
+
+* If `--start` and `--end` are omitted, the entire chromosome will be extracted.
+
+* The output is saved as a FASTA file. If multiple samples are specified, a multi-FASTA file will be created.
+
+* Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
 
     <h2>Example of Usage</h2>
 
