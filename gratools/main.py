@@ -128,7 +128,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
               help='blablabla')
 @click.pass_context
 @configure_logging
-def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list):
+def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, amm):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
 
     if all:
