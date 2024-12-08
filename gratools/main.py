@@ -138,11 +138,12 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
                                    samples_list_path=None, build_fasta=True)
         gratools.generate_fasta(suffix)
     elif samples_list is not None:
+        print(f"1 {samples_list}")
         gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                    samples_list_path=samples_list, build_fasta=True)
         gratools.generate_fasta(suffix)
     else:
-        print(samples_list)
+        print(f"2 {samples_list}")
         samples_list=gratools.gfa_path.parent.joinpath(f'sample.tmp').as_posix()
         with open(samples_list, 'a') as file_sample:
             file_sample.write(sample + '\n')
