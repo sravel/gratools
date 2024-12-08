@@ -152,7 +152,6 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
                                samples_list_path=samples_list, build_fasta=True)
     gratools.generate_fasta(suffix)
 
-
 @main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
