@@ -1,3 +1,5 @@
+from fileinput import close
+
 import click
 from subprocess import check_output
 from pathlib import Path
@@ -102,6 +104,7 @@ def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
               help='Path to file with samples list (one per line)')
 @click.option('--build_fasta/--no-build_fasta', is_flag=True, default=False, show_default=True,
               help='Build fasta file of sub graph')
+
 @click.pass_context
 @configure_logging
 def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, build_fasta):
@@ -116,21 +119,38 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
 @main_command.command("get_fasta", short_help="Extracts a spec sequence region (fasta format)", help="Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph",context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @apply_common_options
-@click.option('--sample', '-sn', type=str, required=True, help='Linear genome used to extract the nodes composing the sequence searched for')
+@click.option('--sample', '-sn', type=str, required=True, help='Linear genome used to locate the specific sequence on the graph (eg. the corresponding nodes)')
 @click.option('--chr', '-c', type=str, required=True, help='Chromosome name in the graph for the specified sample (walk)')
 @click.option('--start', '-s', type=int, default=0, show_default=True, help='Start position on the chromosome for the specified sample')
 @click.option('--end', '-e', type=int, help='End position on the chromosome for the specified sample. Defaults to the end of the chromosome')
 @click.option('--samples_list', '-l',
               type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
               help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all')
+@click.option('--all/--only', is_flag=True, default=False, show_default=True,
+              help='Use all samples in the graph. Mutually exclusive with --samples_list')
+
+
 @click.pass_context
 @configure_logging
-def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list):
+def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, all):
     gratools = Gratools(gfa_path=gfa, threads=threads, logger=ctx.obj['logger'])
-    gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+
+    if samples_list and all:
+        raise click.UsageError("Options --samples_list and --all are mutually exclusive. Please choose one.")
+
+    if all:
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+                                   samples_list_path=None, build_fasta=True)
+    elif samples_list is not None:
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
+                                   samples_list_path=samples_list, build_fasta=True)
+    else:
+        samples_list=Path(gratools.gfa_path.parent.joinpath(f'sample.tmp').as_posix())
+        with open(samples_list, 'w') as file_sample:
+            file_sample.write(sample + '\n')
+        gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=True)
     gratools.generate_fasta(suffix)
-
 
 @main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
