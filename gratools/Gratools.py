@@ -1,24 +1,24 @@
 import logging
 import subprocess
-import sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
-
-from docutils.nodes import header
-from rich import get_console
-from tqdm import tqdm
-import click
 from dataclasses import dataclass, field
 import gzip
 from .Graph import GFA, SubGraph, human_sort_key, GratoolsBam
 import pandas as pd
 from Bio import SeqIO
-import multiprocessing
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from rich.progress import Progress, BarColumn, TextColumn, SpinnerColumn
-from rich.console import Console
+from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from rich.console import Console, Group
 from rich.table import Table
+from rich.panel import Panel
+from rich.live import Live
+from time import sleep
 from shutil import rmtree
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
+from .logger_config import shared_console
+
+
 
 pd.set_option('display.max_rows', None)  # Display all rows
 pd.set_option('display.max_columns', None)  # Display all columns
@@ -91,7 +91,7 @@ class Gratools:
         # test if bedtools tools command line is avail on shell command
         process = subprocess.run("bedtools", shell=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if int(process.returncode) >= 1:
-            raise NotImplementedError("BEDtools is not installed or avail on PATH. Please install/load BEDtools and try again.")
+            self.logger.critical("BEDtools is not installed or avail on PATH. Please install/load BEDtools and try again.")
 
     def _check_gratools_files(self):
         """
@@ -109,16 +109,16 @@ class Gratools:
             # check if bam_segments_file file not exist, is file and is empty
             if not self.bam_segments_file.exists() or self.bam_segments_file.stat().st_size == 0:
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                raise FileNotFoundError(f"bam file {self.bam_segments_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+                self.logger.error(f"bam file {self.bam_segments_file.name} does not exist or is empty, Auto-clean up Gratools_files: {self.works_path} so try agai")
             elif not self.header_gfa_file.exists() or self.header_gfa_file.stat().st_size == 0:
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                raise FileNotFoundError(f"header file {self.header_gfa_file.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+                self.logger.error(f"header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools_files: {self.works_path} so try agai")
             elif not self.samples_chrom_path.exists() or self.samples_chrom_path.stat().st_size == 0:
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                raise FileNotFoundError(f"samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, please remove Gratools_files: {self.works_path} and try again")
+                self.logger.error(f"samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, Auto-clean up Gratools_files: {self.works_path} so try agai")
             elif not self.bed_path.exists():
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                raise FileNotFoundError(f"bed directory {self.bed_path} does not exist, please remove Gratools_files: {self.works_path} and try again")
+                self.logger.error(f"bed directory {self.bed_path} does not exist, Auto-clean up Gratools_files: {self.works_path} so try again")
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
@@ -137,12 +137,12 @@ class Gratools:
         for sample in self.dict_samples_chrom:
             bed_file = self.bed_path / f"{sample}.bed"
             if not bed_file.exists() or bed_file.stat().st_size == 0:
-                raise FileNotFoundError(f"BED file {bed_file} does not exist or is empty. Please check the BED files.")
+                self.logger.error(f"BED file {bed_file} does not exist or is empty. Please check the BED files.")
 
     def _check_sample_in_GFA(self, sample):
         """Check if the sample is in the GFA file."""
         if sample not in self.dict_samples_chrom:
-            raise ValueError(f"Sample {sample} not found in {self.gfa_path.name}. Avail:{list(self.dict_samples_chrom.keys())}")
+            self.logger.error(f"Sample '{sample}' not found in '{self.gfa_path.name}'. Avail:{self.get_sample_names}")
 
     def _check_samples_file(self, samples_list_path=None):
         """Read and check if sample on file_path exists on GFA file if file_path is not None. and return list of samples
@@ -159,8 +159,7 @@ class Gratools:
     def _check_chrom_in_GFA(self, sample, chrom):
         """"""
         if chrom not in self.dict_samples_chrom[sample]:
-            raise ValueError(
-                f"Chromosome {chrom} not found in sample {sample}.Avail: {list(self.dict_samples_chrom[sample].keys())}")
+            self.logger.error(f"Chromosome '{chrom}' not found in sample '{sample}'. Avail: {list(self.dict_samples_chrom[sample].keys())}")
 
     def get_chromosome_size(self, sample, chrom):
         df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
@@ -418,56 +417,130 @@ class Gratools:
         # return sub_graph to store value on self.dict_gfa_graph_object
         return sample, sub_graph
 
-
+    from threading import Lock
 
     def parallelize_samples(self, samples_list):
-        # Configuration du nombre de workers à utiliser
         n_workers = self.threads
+        progress_console = Console(record=True)
+        # Initialisation des barres de progression Rich
+        overall_progress = Progress(
+            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+            BarColumn(),  # Barre de progression
+            "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+            "{task.completed}/{task.total} samples",  # Lignes traitées
+            TimeElapsedColumn(),  # Temps écoulé
+            TimeRemainingColumn(),  # Temps restant estimé
+            refresh_per_second=10,  # Mises à jour moins fréquentes
+            transient=False,
+            console=progress_console
+        )
+        task_progress = Progress(
+            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+            BarColumn(),  # Barre de progression
+            "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+            "{task.completed}/{task.total} steps",  # Lignes traitées
+            TimeElapsedColumn(),  # Temps écoulé
+            TimeRemainingColumn(),  # Temps restant estimé
+            refresh_per_second=10,  # Mises à jour moins fréquentes
+            transient=False,
+            console = progress_console
+        )
 
-        with Progress(
-                TextColumn("[progress.description]{task.description}"), # Colonne pour afficher la description de la tâche
-                BarColumn(),  # Barre de progression
-                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),  # Affichage du pourcentage
-                TextColumn("[progress.completed]{task.completed}/{task.total}"), # Affichage du nombre d'étapes complétées
-                refresh_per_second=10,  # Mises à jour moins fréquentes
-                transient=False,
-        ) as shared_progress:
-            futures = []  # Liste pour suivre les futures tâches
-            with multiprocessing.Manager() as manager:
-                # Dictionnaire partagé pour garder trace de la progression des tâches
-                _progress = manager.dict()
-                # Tâche globale pour suivre le progrès de tous les jobs
-                overall_progress_task = shared_progress.add_task("[green]GLOBAL: Samples progression:", total=len(samples_list),visible=True)
+        # Groupement des progressions
+        progress_group = Group(
+            Panel(Group(overall_progress), title="Global Tracker"),
+            Panel(Group(task_progress), title="Samples Tracker")
+        )
 
-                with ProcessPoolExecutor(max_workers=n_workers) as executor:
-                    # Initialiser les tâches individuelles pour chaque sample
-                    for sample in samples_list:
-                        # Ajoute une tâche au gestionnaire de progression, initialement invisible
-                        task_id = shared_progress.add_task(f"[cyan]{sample}: Create processing", total=5, visible=True)
-                        futures.append(executor.submit(self.process_sample, sample, _progress, task_id))
+        with multiprocessing.Manager() as manager:
+            shared_progress = manager.dict()  # Dictionnaire partagé pour les progrès
+            futures = []
 
-                    # Boucle pour surveiller la progression des tâches
-                    while (n_finished := sum(future.done() for future in futures)) < len(futures):
-                        # Mise à jour du progrès global
-                        shared_progress.update(overall_progress_task, completed=n_finished, total=len(futures))
-                        for task_id, update_data in _progress.items():
-                            latest = update_data["progress"]
-                            total = update_data["total"]
-                            description = update_data["description"]
-                            # Mise à jour de la progression pour chaque tâche individuelle
-                            shared_progress.update(
+            with ProcessPoolExecutor(max_workers=n_workers) as executor:
+                for sample in samples_list:
+                    task_id = task_progress.add_task(f"{sample}: Processing", total=5)
+                    futures.append(
+                        executor.submit(self.process_sample, sample, shared_progress, task_id))
+                overall_task_id = overall_progress.add_task(
+                    "Overall Progress", total=len(samples_list)
+                )
+
+                sleep(1)
+                with Live(progress_group, refresh_per_second=2, transient=False, screen=False,console=shared_console,  redirect_stdout=False, redirect_stderr=False):
+                    # Suivi des tâches et mise à jour des barres de progression
+                    while (n_finished := sum(f.done() for f in futures)) < len(futures):
+                        overall_progress.update(overall_task_id, completed=n_finished)
+
+                        # Mise à jour des tâches individuelles
+                        for task_id, data in shared_progress.items():
+                            task_progress.update(
                                 task_id,
-                                completed=latest,
-                                total=total,
-                                description=description,
-                                visible=latest <= total,  # Rend visible uniquement si la tâche n'est pas terminée
+                                completed=data["progress"],
+                                total=data["total"],
+                                description=data["description"]
                             )
-                    shared_progress.update(overall_progress_task, completed=len(futures), total=len(futures))
-                    # # Vérifie et lève les erreurs potentielles
+
+                    overall_progress.update(overall_task_id, completed=len(futures))
+
+                    # Récupération des résultats et gestion des logs enfants
                     for future in futures:
-                        # recupere les objets sub_graph de chaque tâche pour les ajouter a self.dict_gfa_graph_object
                         sample, sub_graph = future.result()
-                        self.dict_gfa_graph_object.update({sample: sub_graph})
+                        self.dict_gfa_graph_object[sample] = sub_graph
+
+    # def parallelize_samples(self, samples_list):
+    #     # Configuration du nombre de workers à utiliser
+    #     n_workers = self.threads
+    #
+    #
+    #     with Progress(
+    #             TextColumn("[progress.description]{task.description}"), # Colonne pour afficher la description de la tâche
+    #             BarColumn(),  # Barre de progression
+    #             TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),  # Affichage du pourcentage
+    #             TextColumn("[progress.completed]{task.completed}/{task.total}"), # Affichage du nombre d'étapes complétées
+    #             refresh_per_second=10,  # Mises à jour moins fréquentes
+    #             transient=True,
+    #     ) as shared_progress:
+    #         futures = []  # Liste pour suivre les futures tâches
+    #         with multiprocessing.Manager() as manager:
+    #             # Dictionnaire partagé pour garder trace de la progression des tâches
+    #             _progress = manager.dict()
+    #             log_queue = manager.Queue()  # Queue partagée pour les logs enfants
+    #             # Tâche globale pour suivre le progrès de tous les jobs
+    #             overall_progress_task = shared_progress.add_task("[green]GLOBAL: Samples progression:", total=len(samples_list),visible=True)
+    #
+    #             with ProcessPoolExecutor(max_workers=n_workers) as executor:
+    #                 # Initialiser les tâches individuelles pour chaque sample
+    #                 for sample in samples_list:
+    #                     # Ajoute une tâche au gestionnaire de progression, initialement invisible
+    #                     task_id = shared_progress.add_task(f"[cyan]{sample}: Create processing", total=5, visible=True)
+    #                     futures.append(executor.submit(self.process_sample, sample, _progress, task_id, log_queue))
+    #
+    #                 # Boucle pour surveiller la progression des tâches
+    #                 while (n_finished := sum(future.done() for future in futures)) < len(futures):
+    #                     # Mise à jour du progrès global
+    #                     shared_progress.update(overall_progress_task, completed=n_finished, total=len(futures))
+    #                     for task_id, update_data in _progress.items():
+    #                         latest = update_data["progress"]
+    #                         total = update_data["total"]
+    #                         description = update_data["description"]
+    #                         # Mise à jour de la progression pour chaque tâche individuelle
+    #                         shared_progress.update(
+    #                             task_id,
+    #                             completed=latest,
+    #                             total=total,
+    #                             description=description,
+    #                             visible=latest <= total,  # Rend visible uniquement si la tâche n'est pas terminée
+    #                         )
+    #                 shared_progress.update(overall_progress_task, completed=len(futures), total=len(futures))
+    #                 # # Vérifie et lève les erreurs potentielles
+    #                 for future in futures:
+    #                     # recupere les objets sub_graph de chaque tâche pour les ajouter a self.dict_gfa_graph_object
+    #                     sample, sub_graph = future.result()
+    #                     self.dict_gfa_graph_object.update({sample: sub_graph})
+    #                 # Récupérer et intégrer les logs des enfants
+    #                 while not log_queue.empty():
+    #                     sample, log_content = log_queue.get()
+    #                     self.logger.info(f"Logs from {sample}:\n{log_content}")
 
     def concat_generate_sub_graph(self,suffix):
         """

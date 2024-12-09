@@ -64,7 +64,7 @@ class SubGraph:
         elif ".bed" in suffixes:
             self.sample_name = self.bed_path.stem
         else:
-            raise FileExistsError(f"The file {self.bed_path} is not a bed file")
+            self.logger.error(f"The file {self.bed_path} is not a bed file")
 
 
     def compute_intersection(self, list_chromosomes=None):
@@ -163,11 +163,11 @@ class SubGraph:
         #click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
         # check if segment_id_first and segment_id_last are not empty
         if not self.segment_id_first and not self.segment_id_last:
-            self.logger.warning(f"Sample {self.sample_name} not found in sub-graph")
+            self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
             self.progress[self.task_id] = {
                 "progress": 5,
                 "total": 5,
-                "description": f"[yellow]{self.sample_name}: not found in sub-graph"
+                "description": f"[yellow]WARNING: Sample {self.sample_name} not found in sub-graph"
             }
         else:
 

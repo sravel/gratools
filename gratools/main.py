@@ -5,7 +5,7 @@ from subprocess import check_output
 from pathlib import Path
 from gratools import description_tools, Gratools, __version__
 from .useful_function import validate_percentage_or_int, CustomGroup
-from .logger_config import configure_logger
+from .logger_config import configure_logger, shared_console
 
 LOG_LEVELS = ['DEBUG', 'INFO']
 # Thème pour le formatage d'aide

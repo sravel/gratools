@@ -1,12 +1,58 @@
 import logging
 import logging.config
+import queue
+import threading
+from dataclasses import dataclass
 from pathlib import Path
 from rich.logging import RichHandler
 from rich.traceback import install
+import sys
+from rich.console import Console
+
+# Create a shared console and use it in RichHandler
+shared_console = Console(record=True)
 
 # Définir des couleurs pour les différents niveaux de log
 available_colors = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
                     'bright_black', 'bright_red', 'bright_green', 'bright_yellow', 'bright_blue', 'bright_magenta', 'bright_cyan', 'bright_white']
+
+
+class MyRichLogHandler(RichHandler):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.running = True
+        self.queue = queue.Queue()
+        self.worker = threading.Thread(target=self.handle_records)
+        self.worker.daemon = True
+        self.worker.start()
+
+    def _handle_queue(self):
+        try:
+            record = self.queue.get(True, 0.05)
+            super().emit(record)
+            self.queue.task_done()
+            return True
+        except queue.Empty:
+            return False
+
+    def handle_records(self):
+        while self.running:
+            self._handle_queue()
+
+        while self._handle_queue():
+            pass
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.queue.put(record)
+        # Si le niveau de log est ERROR ou supérieur, arrêter le programme
+        if record.levelno >= logging.ERROR:
+            sys.exit(1)
+
+    def close(self) -> None:
+        self.running = False
+        self.worker.join()
+        return super().close()
+
 
 def configure_logger(name, log_path, verbosity):
     # Définir le chemin de base pour les fichiers de log
@@ -25,12 +71,13 @@ def configure_logger(name, log_path, verbosity):
     )
 
     # Créer un RichHandler personnalisé
-    rich_handler = RichHandler(
+    rich_handler = MyRichLogHandler(
         rich_tracebacks=True if debug else False,
         markup=True,
         show_time=False,
         show_level=False,
-        show_path=True if debug else False
+        show_path=True if debug else False,
+        console = shared_console
     )
     # Formatter minimal pour RichHandler (Rich gère le reste)
     rich_handler.setFormatter(standard_formatter)
