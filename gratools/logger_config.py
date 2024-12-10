@@ -2,7 +2,6 @@ import logging
 import logging.config
 import queue
 import threading
-from dataclasses import dataclass
 from pathlib import Path
 from rich.logging import RichHandler
 from rich.traceback import install

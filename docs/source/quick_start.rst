@@ -1,4 +1,4 @@
-This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently.
+This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. his quick start guide for Gratools will help you get up and running with Gratools in no time.
 
 Install GraTools
 ================
@@ -104,7 +104,14 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 .. code-block:: bash
 
-  $ gratools get_fasta -g data-GraTools-v0/Rice/Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
+  $ $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
+    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
+    Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+
 
 *For more details, see :ref:`get_fasta_doc` in the documentation.*
 
@@ -112,11 +119,10 @@ Extracts a specific sequence region across all individuals in a graph based on c
 Troubleshooting
 ===============
 
+Solutions to common issues users might encounter.
 If you encounter issues while using Gratools, here are some tips:
 
 - **Installation problems**: Make sure all dependencies are installed by running:
-
-
 
 - **Runtime errors**: Check the error log file (`error.log`) in your working directory for detailed information.
 

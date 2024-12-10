@@ -1,16 +1,19 @@
 from click_extra import Group, Command
 from click import style, BadParameter
-from gratools import description_tools
-
+from .__init__ import header_tool
+from rich.text import Text
+from rich.theme import Theme
+from rich.console import Console
 
 class CustomCommand(Command):
     """Commande personnalisée pour ajouter un en-tête à l'aide."""
 
     def get_help(self, ctx):
         # Ajout de l'en-tête spécifique aux sous-commandes
-        custom_header = style(description_tools, fg="bright_cyan")
+        console = Console()
+        console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
-        return f"{custom_header}\n{original_help}"
+        return f"{original_help}\n"
 
 class CustomGroup(Group):
     """Groupe personnalisé pour ajouter un en-tête et gérer les sous-commandes."""
@@ -22,9 +25,10 @@ class CustomGroup(Group):
 
     def get_help(self, ctx):
         # Ajout de l'en-tête pour le groupe principal
-        custom_header = style(description_tools, fg="bright_cyan")
+        console = Console()
+        console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
-        return f"{custom_header}\n{original_help}"
+        return f"{original_help}\n"
 
 def validate_percentage_or_int(ctx, param, value):
     try:
