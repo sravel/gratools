@@ -1,6 +1,6 @@
 import click
 from cloup import group, command, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
-from cloup.constraints import mutually_exclusive, ErrorFmt, AcceptAtMost
+from cloup.constraints import mutually_exclusive, ErrorFmt, RequireExactly
 from subprocess import check_output
 from pathlib import Path
 from .__init__ import header_tool, __version__
@@ -157,7 +157,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, ch
         gratools.generate_fasta()
 
 
-mutually_exclusive_fasta = AcceptAtMost(1).rephrased(
+mutually_exclusive_fasta = RequireExactly(1).rephrased(
     help='Cannot be used with both --samples_list and --all is implicit and should not be provided if you only want sequences from one sample.',
     error=f'the following parameters are mutually exclusive:\n'
           f'{ErrorFmt.param_list}'
@@ -175,18 +175,15 @@ mutually_exclusive_fasta = AcceptAtMost(1).rephrased(
 @option('--end', '-e', type=int, help='End position on the chromosome for the specified sample. Defaults to the end of the chromosome')
 @mutually_exclusive_fasta(
 option('--samples_list', '-l',
-              type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-              help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all'),
-option('--all', is_flag=True, default=False, show_default=True,
-              help='Use all samples in the graph.')
+                  type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
+                  help='Path to a file with a list of samples (one sample per line). Mutually exclusive with --all'),
+             option('--all', is_flag=True, default=False, show_default=True,
+                          help='Use all samples in the graph.')
 )
 @click.pass_context
 @configure_logging
-def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list):
+def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, all):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-
-    if samples_list and all:
-        raise click.UsageError("Options --samples_list and --all are mutually exclusive. Please choose one.")
 
     if all:
         gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
