@@ -46,7 +46,7 @@ Lists the chromosomes per sample in a GFA file in a short or full format
 .. code-block:: bash
 
     $ gratools list_chr -g Og_cactus.gfa.gz
-            2 Samples with 2 to 2 Chromosomes per sample in
+            5 Samples with 2 to 2 Chromosomes per sample in
                            Og_cactus.gfa.gz
     ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
     ┃ SAMPLES ┃ CHROMOSOMES LIST             ┃ CHROMOSOMES NUMBER ┃
