@@ -1,5 +1,5 @@
 import click
-from cloup import group, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
+from cloup import group, command, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
 from cloup.constraints import mutually_exclusive, ErrorFmt, AcceptAtMost
 from subprocess import check_output
 from pathlib import Path
@@ -99,7 +99,7 @@ def main_command(ctx):
     #     click.echo(ctx.get_help())
 
 
-@main_command.command("show_samples", short_help="Lists samples available in a GFA file ",
+@command("list_samples", short_help="Lists samples available in a GFA file ",
                       help="""Lists samples available in a GFA file. 
                       For more details, see the full documentation: 
                       https://gratools.readthedocs.io/en/latest/commands/show_samples.html""",
@@ -108,11 +108,11 @@ def main_command(ctx):
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
+def list_samples(ctx, gfa, verbosity, threads, log_path, suffix):
     Gratools(gfa_path=gfa, threads=threads).display_sample_names()
 
 
-@main_command.command("show_chr", short_help="Lists chromosomes (and samples) in a GFA file",
+@command("list_chr", short_help="Lists chromosomes (and samples) in a GFA file",
                       help="Lists the chromosomes per samples in a GFA file",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @common_options_decorator
@@ -122,7 +122,7 @@ def show_samples(ctx, gfa, verbosity, threads, log_path, suffix):
               help='save to file')
 @click.pass_context
 @configure_logging
-def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
+def list_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
     gratools = Gratools(gfa_path=gfa, threads=threads)
     if full:
         gratools.display_full_chromosome_data()
@@ -134,7 +134,7 @@ def show_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
             gratools.save_chromosome_by_sample()
 
 
-@main_command.command("extract_sub_graph", short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS,
+@command("extract_sub_graph", short_help="Extract sub GFA files", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @common_options_decorator
 @option('--sample', '-sn', type=str, required=True, help='Sample')
@@ -164,7 +164,7 @@ mutually_exclusive_fasta = AcceptAtMost(1).rephrased(
           f'{ErrorFmt.param_list}'
 )
 
-@main_command.command("get_fasta", short_help="Extracts a specific sequence region (fasta format)",
+@command("get_fasta", short_help="Extracts a specific sequence region (fasta format)",
                       help="Extracts a specific sequence region across all individuals in a graph based on coordinates provided for a linear genome (included in the graph)",
                       context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True,
@@ -204,7 +204,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
     gratools.generate_fasta(suffix)
 
 
-@main_command.command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
+@command("segments_info", short_help="Shared and specific nodes", context_settings=CONTEXT_SETTINGS,
                       no_args_is_help=True)
 @common_options_decorator
 @option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
@@ -220,7 +220,7 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, suffix, shared_samples
                            filter_len=filter_len)
 
 
-@main_command.command("specific_and_shared_segments", short_help="Shared and specific nodes",
+@command("specific_and_shared_segments", short_help="Shared and specific nodes",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @common_options_decorator
 @option('--sample_list_a_path', '-s',
@@ -240,7 +240,7 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix,
                                           filter_len=filter_len)
 
 
-@main_command.command("shell_completion", short_help="Generate shell completion scripts.",
+@command("shell_completion", short_help="Generate shell completion scripts.",
                       help="Generate shell completion scripts for Bash, Zsh, or Fish.")
 @option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True,
               help='The shell to generate completion for.')
@@ -276,6 +276,26 @@ Then re-source your .bashrc or .zshrc
         The completion script has been saved to {fish_completion_path}
         """)
 
+
+main_command.section(
+    'GFA content info',
+list_samples,
+    list_chr
+)
+main_command.section(
+    'GFA extract',
+    extract_sub_graph,
+    get_fasta
+)
+main_command.section(
+    'GFA analysis',
+    segments_info,
+    specific_and_shared_segments
+)
+
+# Subcommands that are not assigned to a specific section
+# populate the "default section"
+main_command.add_command(shell_completion)
 
 if __name__ == "__main__":
     main_command()
