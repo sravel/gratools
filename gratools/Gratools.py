@@ -200,10 +200,6 @@ class Gratools:
         Returns:
             None: This function only prints the table to the console; it does not return any value.
         """
-
-        # Initialize the console from the rich library
-        console = Console()
-
         # get sample name list
         sample_names = self.get_sample_names
 
@@ -218,7 +214,7 @@ class Gratools:
             table.add_row(sample)
 
         # Print the table to the console
-        console.print(table)
+        shared_console.print(table)
 
     @property
     def get_chromosome_data(self):
@@ -297,7 +293,6 @@ class Gratools:
         """Display the full chromosome data (SAMPLES, CHROMOSOMES_LIST, START, END) using rich."""
         df = self.get_chromosome_data
         grouped_df = self.get_chromosomes_by_sample()
-        console = Console()
 
         # Create the table object with appropriate columns
         table = Table(title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}", show_lines=True)
@@ -325,7 +320,7 @@ class Gratools:
             )
 
         # Print the table using rich's console
-        console.print(table)
+        shared_console.print(table)
 
     def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False):
         """

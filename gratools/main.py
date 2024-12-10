@@ -73,16 +73,15 @@ def common_options_decorator(func):
 # Décorateur pour appliquer la configuration du logger
 def configure_logging(func):
     def wrapper(ctx, *args, **kwargs):
-        if ctx.invoked_subcommand:
-            verbosity = ctx.params.get('verbosity', 'INFO').upper()
-            log_path = ctx.params.get('log_path', Path(".").resolve())
-            threads = ctx.params.get('threads', 1)
-            logger = configure_logger('GraTools', log_path, verbosity)
-            logger.info(f'\n{header_tool}\n\n')
-            logger.info(f'Verbosity: {verbosity}')
-            logger.info(f'Number of threads: {threads}')
-            logger.info(f'Log file path: {log_path}')
-            return func(ctx, *args, **kwargs)
+        verbosity = ctx.params.get('verbosity', 'INFO').upper()
+        log_path = ctx.params.get('log_path', Path(".").resolve())
+        threads = ctx.params.get('threads', 1)
+        logger = configure_logger('GraTools', log_path, verbosity)
+        logger.info(f'\n{header_tool}\n\n')
+        logger.info(f'Verbosity: {verbosity}')
+        logger.info(f'Number of threads: {threads}')
+        logger.info(f'Log file path: {log_path}')
+        return func(ctx, *args, **kwargs)
 
     return wrapper
 
@@ -241,7 +240,8 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix,
 
 
 @command("shell_completion", short_help="Generate shell completion scripts.",
-                      help="Generate shell completion scripts for Bash, Zsh, or Fish.")
+                      help="Generate shell completion scripts for Bash, Zsh, or Fish.",
+                      context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True,
               help='The shell to generate completion for.')
 @option('--output', type=click.Path(writable=True, resolve_path=True),
