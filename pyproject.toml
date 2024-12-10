@@ -35,7 +35,7 @@ authors = [
     { name = "François SABOT (DIADE, IRD)", email = "francois.sabot@ird.fr"},
 
 ]
-dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","tqdm", "rich", "biopython", "pandas"]
+dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","rich", "biopython", "pandas"]
 requires-python = ">=3.10"
 readme = "README.rst"
 license = { file = "LICENSE" }

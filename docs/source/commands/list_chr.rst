@@ -1,8 +1,13 @@
-.. _show_chr_doc:
+.. _list_chr_doc:
 
-.. click:: gratools.main:show_chr
-   :prog: gratools show_chr
+.. click:: gratools.main:list_chr
+   :prog: gratools list_chr
    :nested: full
+
+
+.. click:run::
+    from gratools.main import main_command as gratools_cmd
+    invoke(gratools_cmd, args=["list_chr"])
 
 .. raw:: html
 
@@ -12,7 +17,7 @@
 
 .. code-block:: bash
 
-    $ gratools show_chr -g Og_cactus.gfa.gz
+    $ gratools list_chr -g Og_cactus.gfa.gz
             5 Samples with 2 to 2 Chromosomes per sample in
                            Og_cactus.gfa.gz
     ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
@@ -33,7 +38,7 @@
 
 .. code-block:: bash
 
-    $ gratools show_chr -g Og_cactus.gfa.gz --full
+    $ gratools list_chr -g Og_cactus.gfa.gz --full
      5 Samples with 2 to 2 Chromosomes per sample in Og_cactus.gfa.gz
     ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┓
     ┃ SAMPLES ┃ CHROMOSOMES (can be fragmented) ┃ START    ┃ END      ┃
@@ -71,6 +76,6 @@
 
 .. code-block:: bash
 
-    $ gratools show_chr -g Og_cactus.gfa.gz --full --save
+    $ gratools list_chr -g Og_cactus.gfa.gz --full --save
 
 

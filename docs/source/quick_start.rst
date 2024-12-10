@@ -1,61 +1,51 @@
-This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. his quick start guide for Gratools will help you get up and running with Gratools in no time.
+Welcome to the Quick Start Guide for Gratools! This comprehensive guide is designed to help you get up and running with Gratools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using Gratools for your projects.
+
+This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
+
 
 Install GraTools
 ================
 
 To install Gratools, follow these steps:
 
-1. Ensure you have Python 3.8 (or higher) and `Bedtools  <https://bedtools.readthedocs.io>`_ installed on your system.
+1. Ensure you have Python 3.10 (or higher) and `Bedtools  <https://bedtools.readthedocs.io>`_ installed on your system.
 2. Install Gratools using pip:
 
    .. code-block:: bash
 
-      python3 -m pip install -U pip setuptools build
-        python3 -m pip install GraTools # not yet on Pypi
+    python3 -m pip install -U pip setuptools build
+    python3 -m pip install gratools # not yet on Pypi
 
 3. Verify the installation by running:
 
    .. code-block:: bash
 
-      gratools --version
+    gratools --version
 
 
 Getting commands list and help
 ==============================
 
-Just type `gratools`
+To get a list of available commands and their descriptions, simply type `gratools` in your terminal. This will display all the commands you can use with Gratools.
 
-.. code-block:: bash
+.. click:run::
+    from gratools.main import main_command as gratools_cmd
+    invoke(gratools_cmd)
 
-    Usage: gratools [OPTIONS] COMMAND [ARGS]...
+Quick start guide
+=================
 
-      A tool for analyzing and manipulating pangenome graphs
+This section provides a quick overview of some of the key functionalities of Gratools.
+Each subsection includes a brief description and an example command to help you get started.
 
-    Options:
-      -v, --version  Show the version and exit.
-      -h, --help     Show this message and exit.
-
-    Commands:
-      extract_sub_graph             Extract sub GFA files
-      get_fasta                     Extracts a specific sequence region (fasta
-                                    format)
-      segments_info                 Shared and specific nodes
-      shell_completion              Generate shell completion scripts.
-      show_chr                      Lists chromosomes (and samples) in a GFA file
-      show_samples                  Lists samples available in a GFA file
-      specific_and_shared_segments  Shared and specific nodes
-
-
-Using GraTools
-==============
-
-**show_chr**
+list_chr
+--------
 
 Lists the chromosomes per sample in a GFA file in a short or full format
 
 .. code-block:: bash
 
-    $ gratools show_chr -g Og_cactus.gfa.gz
+    $ gratools list_chr -g Og_cactus.gfa.gz
             2 Samples with 2 to 2 Chromosomes per sample in
                            Og_cactus.gfa.gz
     ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
@@ -72,17 +62,17 @@ Lists the chromosomes per sample in a GFA file in a short or full format
     │ Tog5681 │ Tog5681_Chr08, Tog5681_Chr07 │ 2                  │
     └─────────┴──────────────────────────────┴────────────────────┘
 
-*For more details, see :ref:`show_chr_doc` in the documentation.*
+* For more details, see :ref:`list_chr_doc` in the documentation.
 
 
-**show_samples**
-
+list_samples
+------------
 
 Lists samples available in a GFA file
 
 .. code-block:: bash
 
-    $ gratools show_samples -g Og_cactus.gfa.gz
+    $ gratools list_samples -g Og_cactus.gfa.gz
       List of
     Samples in
     Og_cactus.g
@@ -96,15 +86,17 @@ Lists samples available in a GFA file
     │ Og182   │
     │ Tog5681 │
     └─────────┘
-*For more details, see :ref:`show_samples_doc` in the documentation.*
 
-**get_fasta**
+* For more details, see :ref:`list_samples_doc` in the documentation.
+
+get_fasta
+---------
 
 Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph
 
 .. code-block:: bash
 
-  $ $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
+    $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
     GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
     Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
@@ -112,9 +104,7 @@ Extracts a specific sequence region across all individuals in a graph based on c
     Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-
-*For more details, see :ref:`get_fasta_doc` in the documentation.*
-
+* For more details, see :ref:`get_fasta_doc` in the documentation.
 
 Troubleshooting
 ===============
@@ -129,5 +119,5 @@ If you encounter issues while using Gratools, here are some tips:
 Further Assistance
 ==================
 
-For more help, refer to the [official documentation](https://..;) or contact support at `...`.
+* For more help, refer to the [official documentation](https://..;) or contact support at `...`.
 

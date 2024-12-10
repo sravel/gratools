@@ -1,51 +1,38 @@
-Gratools functions
-==================
+gratools Package
+=================
 
-.. automodapi:: gratools.Graph
-    :include-all-objects:
-    :inherited-members:
-    :inheritance-diagram:
-    :skip: tqdm
-    :skip: Path
-    :skip: defaultdict
-    :skip: Seq
-    :skip: OrderedDict
-    :skip: SeqRecord
-    :skip: AlignedSegment
+gratools.Graph Module
+---------------------
 
+.. automodule:: gratools.Graph
+   :members:
+   :undoc-members:
+   :inherited-members: False
+   :no-index:
 
-.. automodapi:: gratools.Gratools
-    :include-all-objects:
-    :inherited-members:
-    :inheritance-diagram:
-    :skip: tqdm
-    :skip: Path
-    :skip: defaultdict
-    :skip: Seq
-    :skip: OrderedDict
-    :skip: SeqRecord
-    :skip: AlignedSegment
+gratools.gratools Module
+------------------------
 
-.. automodapi:: gratools.logger_config
-    :include-all-objects:
-    :inherited-members:
-    :inheritance-diagram:
-    :skip: tqdm
-    :skip: Path
-    :skip: defaultdict
-    :skip: Seq
-    :skip: OrderedDict
-    :skip: SeqRecord
-    :skip: AlignedSegment
+.. automodule:: gratools.Gratools
+   :members:
+   :undoc-members:
+   :inherited-members: False
+   :no-index:
 
-.. automodapi:: gratools.main
-    :include-all-objects:
-    :inherited-members:
-    :inheritance-diagram:
-    :skip: tqdm
-    :skip: Path
-    :skip: defaultdict
-    :skip: Seq
-    :skip: OrderedDict
-    :skip: SeqRecord
-    :skip: AlignedSegment
+gratools.logger_config Module
+-----------------------------
+
+.. automodule:: gratools.logger_config
+   :members:
+   :undoc-members:
+   :inherited-members: False
+   :no-index:
+
+gratools.main Module
+--------------------
+
+.. automodule:: gratools.main
+   :members:
+   :undoc-members:
+   :inherited-members: False
+   :no-index:

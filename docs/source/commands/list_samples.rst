@@ -1,9 +1,13 @@
-.. _show_samples_doc:
+.. _list_samples_doc:
 
-.. click:: gratools.main:show_samples
-   :prog: gratools show_samples
+.. click:: gratools.main:list_samples
+   :prog: gratools list_samples
    :nested: full
 
+
+.. click:run::
+    from gratools.main import main_command as gratools_cmd
+    invoke(gratools_cmd, args=["list_samples"])
 
 .. raw:: html
 
@@ -11,7 +15,7 @@
 
 .. code-block:: bash
 
-    $ gratools show_samples -g Og_cactus.gfa.gz
+    $ gratools list_samples -g Og_cactus.gfa.gz
       List of
     Samples in
     Og_cactus.g

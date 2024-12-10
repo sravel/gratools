@@ -29,46 +29,27 @@ copyright = "2024-{year}, S Ravel (CIRAD)".format(year=date.timetuple()[0])
 
 extensions = ['sphinx.ext.intersphinx',
               'sphinx.ext.viewcode',
-              # 'sphinx.ext.autodoc',
-              'sphinx.ext.autosectionlabel',
+              'sphinx.ext.autodoc',
               'sphinx_design',
               'sphinx_copybutton',
               'sphinx_rtd_theme',
-              'sphinx_automodapi.automodapi',
-              'sphinx_automodapi.smart_resolver',
               'sphinx.ext.napoleon',
               'sphinx_click',
-              'sphinx.ext.graphviz',
-              'sphinx.ext.inheritance_diagram',
+              "click_extra.sphinx"
               ]
-autosectionlabel_prefix_document = True
-autosectionlabel_maxdepth = 4
-autosummary_generate = True
-autosummary_generate_overwrite = True
-# numpydoc settings
-numpydoc_show_class_members = True
-numpydoc_show_inherited_class_members = True
-numpydoc_attributes_as_param_list = True
-numpydoc_class_members_toctree = True
 
-# Napoleon settings
-napoleon_google_docstring = True
-# napoleon_numpy_docstring = False
-# napoleon_include_init_with_doc = True
-napoleon_include_private_with_doc = True
-napoleon_include_special_with_doc = True
-napoleon_use_admonition_for_examples = True
-napoleon_use_admonition_for_notes = True
-napoleon_use_admonition_for_references = True
-napoleon_use_ivar = False
-napoleon_use_param = True
-napoleon_use_rtype = True
-
+# Options pour autodoc
+autodoc_default_options = {
+    'members': True,
+    'undoc-members': False,  # N'inclut pas les membres non documentés
+    'inherited-members': False,  # Exclut les membres hérités
+    'show-inheritance': False  # N'affiche pas les informations d'héritage
+}
 
 gitlab_url = 'forge.ird.fr'
 gitlab_user = 'gratools'
 gitlab_repo = 'forge.ird.fr'
-gitlab_version = 'master'
+gitlab_version = 'main'
 display_gitlab = True
 
 
@@ -86,7 +67,7 @@ source_suffix = ['.rst', "md"]
 exclude_patterns = ['_build']
 
 # The name of the Pygments (syntax highlighting) style to use.
-pygments_style = 'sphinx'
+pygments_style = 'native'
 
 master_doc = 'index'
 
@@ -95,7 +76,7 @@ master_doc = 'index'
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 html_theme = 'sphinx_rtd_theme'
-html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
+#html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 
 
 # Theme options are theme-specific and customize the look and feel of a theme
@@ -104,7 +85,6 @@ html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 html_theme_options = {
     'analytics_anonymize_ip': False,
     'logo_only': False,
-    'display_version': True,
     'prev_next_buttons_location': 'bottom',
     'style_external_links': False,
     'vcs_pageview_mode': '',
