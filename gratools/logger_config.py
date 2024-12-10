@@ -1,121 +1,106 @@
 import logging
 import logging.config
-import click
+import queue
+import threading
 from pathlib import Path
+from rich.logging import RichHandler
+from rich.traceback import install
 import sys
-
-from rich import get_console
-from rich.traceback import install, Traceback
 from rich.console import Console
+
+# Create a shared console and use it in RichHandler
+shared_console = Console(record=True)
 
 # Définir des couleurs pour les différents niveaux de log
 available_colors = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
                     'bright_black', 'bright_red', 'bright_green', 'bright_yellow', 'bright_blue', 'bright_magenta', 'bright_cyan', 'bright_white']
 
-# https://click.palletsprojects.com/en/8.1.x/api/#click.style
-LOG_COLORS = {
-    'DEBUG': 'blue',
-    'INFO': 'cyan',
-    'WARNING': 'yellow',
-    'ERROR': 'red',
-    'CRITICAL': 'bright_red',
-    'FATAL': 'bright_red',
-}
 
-# Classe personnalisée pour ajouter des couleurs aux messages de log
-class ColoredFormatter(logging.Formatter):
-    def __init__(self, fmt, datefmt, debug, verbosity):
-        super().__init__(fmt, datefmt)
-        self.debug = debug
-        self.verbosity = verbosity
+class MyRichLogHandler(RichHandler):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.running = True
+        self.queue = queue.Queue()
+        self.worker = threading.Thread(target=self.handle_records)
+        self.worker.daemon = True
+        self.worker.start()
 
-    def format(self, record):
-        # Formatage de l'exception si présente
-        traceback_message = None
-        log_message = super().format(record)
-        colored_log_message = click.style(log_message, fg=LOG_COLORS.get(record.levelname, 'white'))
+    def _handle_queue(self):
+        try:
+            record = self.queue.get(True, 0.05)
+            super().emit(record)
+            self.queue.task_done()
+            return True
+        except queue.Empty:
+            return False
 
-        # Ajouter le texte de l'exception formatée uniquement pour le mode DEBUG
-        if self.verbosity == 'DEBUG' and record.exc_info:
-            # Utiliser rich.Traceback pour formater l'exception
-            traceback = Traceback.from_exception(*record.exc_info)
-            console = get_console() or Console()
-            with console.capture() as capture:
-                console.print(traceback)
-            traceback_message = capture.get()
-        log_message = colored_log_message
-        if traceback_message:
-            log_message = traceback_message + "\n" + colored_log_message
+    def handle_records(self):
+        while self.running:
+            self._handle_queue()
 
-        # Interrompre le programme en cas d'erreur critique ou fatale
+        while self._handle_queue():
+            pass
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.queue.put(record)
+        # Si le niveau de log est ERROR ou supérieur, arrêter le programme
         if record.levelno >= logging.ERROR:
-            sys.exit(f"{log_message}\n")
+            sys.exit(1)
 
-        return log_message
+    def close(self) -> None:
+        self.running = False
+        self.worker.join()
+        return super().close()
 
-    def formatException(self, exc_info):
-        return ""
 
 def configure_logger(name, log_path, verbosity):
+    # Définir le chemin de base pour les fichiers de log
     basenameLog = Path(log_path).joinpath(f"{name}_log")
-    debug = False
     verbosity = verbosity.upper()
+    debug = False
     if verbosity == 'DEBUG':
         debug = True
-        install(show_locals=True)  # Installer rich.traceback
-    elif verbosity == 'INFO':
-        verbosity = "CRITICAL"
+        # Installer rich.traceback pour enrichir les exceptions si nécessaire
+        install(show_locals=True)
 
-    logging.config.dictConfig({
-        'version': 1,
-        'disable_existing_loggers': False,
-        'formatters': {
-            'standard': {
-                'format': f'%(asctime)s | {"%(name)-8s | %(funcName)-22s |" if debug else ""} %(levelname)-8s | %(message)s',
-                'datefmt': '%m-%d %H:%M',
-            },
-            'colored': {
-                '()': lambda: ColoredFormatter(
-                    f'%(asctime)s | {"%(name)-8s | %(funcName)-22s |" if debug else ""} %(levelname)-8s | %(message)s',
-                    '%m-%d %H:%M',
-                    debug,
-                    verbosity
-                ),
-            },
-        },
-        'handlers': {
-            'stdout_handler': {
-                'level': verbosity,
-                'class': 'logging.StreamHandler',
-                'formatter': 'colored',
-                'stream': 'ext://sys.stdout',
-            },
-            'logHandler': {
-                'level': verbosity,
-                'filename': f"{basenameLog}.o",
-                'class': 'logging.FileHandler',
-                'formatter': 'standard',
-                'mode': 'w',
-            },
-            'errorLogHandler': {
-                'level': 'WARNING',
-                'filename': f"{basenameLog}.e",
-                'class': 'logging.FileHandler',
-                'formatter': 'standard',
-                'mode': 'w',
-            },
-        },
-        'loggers': {
-            "": {
-                'handlers': ['stdout_handler', 'logHandler', 'errorLogHandler'],
-                'level': verbosity,
-                'propagate': True,
-            },
-        }
-    })
-    return logging.getLogger(name)
+    # Formatter standard pour les fichiers de log
+    standard_formatter = logging.Formatter(
+        fmt=f'%(asctime)s | {"%(name)-8s | %(funcName)-22s |" if debug else ""} %(levelname)-8s | %(message)s',
+        datefmt='%m-%d %H:%M'
+    )
 
-def update_logger_file_paths(logger, new_log_path, name):
+    # Créer un RichHandler personnalisé
+    rich_handler = MyRichLogHandler(
+        rich_tracebacks=True if debug else False,
+        markup=True,
+        show_time=False,
+        show_level=False,
+        show_path=True if debug else False,
+        console = shared_console
+    )
+    # Formatter minimal pour RichHandler (Rich gère le reste)
+    rich_handler.setFormatter(standard_formatter)
+
+    # Configurer les autres gestionnaires
+    log_file_handler = logging.FileHandler(f"{basenameLog}.o", mode='w')
+    log_file_handler.setFormatter(standard_formatter)
+    log_file_handler.setLevel(verbosity)
+
+    error_file_handler = logging.FileHandler(f"{basenameLog}.e", mode='w')
+    error_file_handler.setFormatter(standard_formatter)
+    error_file_handler.setLevel('WARNING')
+
+    # Configurer le logger principal
+    logger = logging.getLogger(name)
+    logger.setLevel(verbosity)
+    logger.addHandler(rich_handler)
+    logger.addHandler(log_file_handler)
+    logger.addHandler(error_file_handler)
+
+    return logger
+
+
+def update_logger_file_paths(lqogger, new_log_path, name):
     basenameLog = Path(new_log_path).joinpath(f"{name}_log")
 
     # Remplacer les gestionnaires de fichiers existants par de nouveaux gestionnaires
@@ -130,9 +115,12 @@ def update_logger_file_paths(logger, new_log_path, name):
             logger.removeHandler(handler)
             logger.addHandler(new_handler)
 
+
 # Exemple d'utilisation
 if __name__ == "__main__":
     logger = configure_logger('my_logger', '.', 'DEBUG')
+    logger.info("Hello, world!")
+    logger.debug("This is a debug message")
     try:
         # Code qui peut générer une exception
         1 / 0

@@ -1,18 +1,21 @@
-import click
-from gratools import description_tools
+from click_extra import Group, Command
+from click import style, BadParameter
+from .__init__ import header_tool
+from rich.text import Text
+from rich.theme import Theme
+from rich.console import Console
 
-
-class CustomCommand(click.Command):
+class CustomCommand(Command):
     """Commande personnalisée pour ajouter un en-tête à l'aide."""
 
     def get_help(self, ctx):
         # Ajout de l'en-tête spécifique aux sous-commandes
-        custom_header = click.style(description_tools, fg="cyan")
+        console = Console()
+        console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
-        return f"{custom_header}\n{original_help}"
+        return f"{original_help}\n"
 
-
-class CustomGroup(click.Group):
+class CustomGroup(Group):
     """Groupe personnalisé pour ajouter un en-tête et gérer les sous-commandes."""
 
     def command(self, *args, **kwargs):
@@ -22,10 +25,10 @@ class CustomGroup(click.Group):
 
     def get_help(self, ctx):
         # Ajout de l'en-tête pour le groupe principal
-        custom_header = click.style(description_tools, fg="cyan")
+        console = Console()
+        console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
-        return f"{custom_header}\n{original_help}"
-
+        return f"{original_help}\n"
 
 def validate_percentage_or_int(ctx, param, value):
     try:
@@ -38,6 +41,7 @@ def validate_percentage_or_int(ctx, param, value):
             # If the float is a valid percentage, return it as a float
             return float_value
         else:
-            raise click.BadParameter(f"{value} is not a valid percentage (0-1).")
+            raise BadParameter(f"{value} is not a valid percentage (0-1).")
     except ValueError:
-        raise click.BadParameter(f"{value} is not a valid integer or percentage.")
+        raise BadParameter(f"{value} is not a valid integer or percentage.")
+

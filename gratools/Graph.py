@@ -4,32 +4,26 @@ from collections import defaultdict, OrderedDict, Counter
 from pathlib import Path
 from tqdm import tqdm
 from dataclasses import dataclass, field
-import pysam
 import gzip
 from rich import print, get_console
-from pysam import AlignedSegment
+from pysam import AlignmentFile, AlignedSegment, qualitystring_to_array, index, view
 import tempfile
-import re
-import pybedtools
-import pandas as pd
+from  pybedtools import BedTool
+from pandas import read_csv, set_option, concat, DataFrame
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
 from collections import Counter
 
-
-# Enable tqdm for pandas
-tqdm.pandas()
-# configure display precision of floats
-pd.set_option('display.precision', 2)
-
-
-
 def human_sort_key(s):
     """
     Generate a sorting key for human-like sorting.
     """
+    import re
     return [int(text) if text.isdigit() else text.lower() for text in re.split('([0-9]+)', s)]
+
+# configure display precision of floats
+set_option('display.precision', 2)
 
 @dataclass
 class LinkInfo:
@@ -44,12 +38,12 @@ class LinkInfo:
 class SubGraph:
     bam_path: Path
     bed_path: Path
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("SubGraph"))
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     sample_name: str = None
     chromosome: str = None
     start: int = None
     stop: int = None
-    intersect_bed: pybedtools.BedTool = None
+    intersect_bed: BedTool = None
     segment_id_set: set = field(default_factory=set, repr=False)
     segment_id_first: str = None
     segment_id_last: str = None
@@ -70,14 +64,14 @@ class SubGraph:
         elif ".bed" in suffixes:
             self.sample_name = self.bed_path.stem
         else:
-            raise FileExistsError(f"The file {self.bed_path} is not a bed file")
+            self.logger.error(f"The file {self.bed_path} is not a bed file")
 
 
     def compute_intersection(self, list_chromosomes=None):
         """Compute the intersection of BED regions."""
         # TODO: use list of chromosomes
-        sample_bed = pybedtools.BedTool(self.bed_path)
-        extract_bed = pybedtools.BedTool(f'{self.chromosome} {self.start} {self.stop}', from_string=True)
+        sample_bed = BedTool(self.bed_path)
+        extract_bed = BedTool(f'{self.chromosome} {self.start} {self.stop}', from_string=True)
         self.intersect_bed = sample_bed.intersect(extract_bed, wa=True)
 
     def build_walks(self):
@@ -91,7 +85,6 @@ class SubGraph:
                 "total": 5,
                 "description": f"[cyan]{self.sample_name}: Building walks and links"
             }
-        # for line in tqdm(self.intersect_bed, total=self.intersect_bed.count(), desc="Walks progress", unit="lines", disable=True, file=sys.stdout):
         for i, line in enumerate(self.intersect_bed):
             chromosome_name = line.chrom
             segment_start = line.start
@@ -100,7 +93,6 @@ class SubGraph:
             chromosome_fragment = line.fields[4]
             haplotype_index = line.fields[5]
 
-            # self.segment_id_set.add(segment_id[1:])
             self.segment_id_set[segment_id[1:]] = ""
 
             key = f"{chromosome_name}:{haplotype_index}"
@@ -145,7 +137,7 @@ class SubGraph:
             }
         """Build the GFA segments from BAM file segments."""
         self.logger.debug(f"{self.sample_name}: Building subgraph GFA segments")
-        bam = GratoolsBam(bam_path=self.bam_path, logger=self.logger)
+        bam = GratoolsBam(bam_path=self.bam_path)
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(list_segments=list(self.segment_id_set))
 
     def get_chr_pos(self,progress, task_id):
@@ -171,12 +163,12 @@ class SubGraph:
         #click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
         # check if segment_id_first and segment_id_last are not empty
         if not self.segment_id_first and not self.segment_id_last:
+            self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
             self.progress[self.task_id] = {
-                "progress": 1,
-                "total": 1,
-                "description": f"[yellow]{self.sample_name}: not found in sub-graph"
+                "progress": 5,
+                "total": 5,
+                "description": f"[yellow]WARNING: Sample {self.sample_name} not found in sub-graph"
             }
-            self.logger.warning(f"Sample {self.sample_name} not found in sub-graph")
         else:
 
             #print(self.bed_path)
@@ -192,7 +184,7 @@ class SubGraph:
                 "description": f"[cyan]{self.sample_name}: read bed to search chr pos of first and end segment"
             }
             # Lecture itérative du fichier CSV par morceaux
-            df_iter = pd.read_csv(self.bed_path, sep="\t", header=None,
+            df_iter = read_csv(self.bed_path, sep="\t", header=None,
                                   names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
                                   dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str,
                                          "fragment": str, "haplotype_index": str},
@@ -214,8 +206,8 @@ class SubGraph:
                     df_last_list.append(df_last_chunk)
 
             # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
-            df_first = pd.concat(df_first_list, ignore_index=True) if df_first_list else pd.DataFrame()
-            df_last = pd.concat(df_last_list, ignore_index=True) if df_last_list else pd.DataFrame()
+            df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
+            df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
             #print(df_first)
             # df_last = df[df["segment_id"] == self.segment_id_last]
             #print(df_last)
@@ -302,7 +294,8 @@ class GFA:
         bam_path (Path): The path to the BAM files directory.
     """
     gfa_path: Path
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GFA"))
+    threads: int = 1
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     gfa_name: str = None
     version: float = None
     header_gfa: list = field(default_factory=list, repr=True)
@@ -337,7 +330,18 @@ class GFA:
         self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
 
         # Initialisation spécifique pour dict_link_SA_SB avec des structures par défaut
-        self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
+        #self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
+
+        self.progress =  Progress(
+            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+                    BarColumn(),  # Barre de progression
+                    "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+                    "{task.completed}/{task.total} lines",  # Lignes traitées
+                    TimeElapsedColumn(),  # Temps écoulé
+                    TimeRemainingColumn(),  # Temps restant estimé
+                    refresh_per_second=10,  # Mises à jour moins fréquentes
+                    transient=True
+                )
 
         self.parse_gfa()
         self.tag_bam()
@@ -367,18 +371,22 @@ class GFA:
 
     def save_samples_bed(self):
         """Sauvegarde et trie les segments des échantillons dans un fichier BED."""
-        self.logger.info(f"Sorting samples chromosomes, and segments in a BED file")
-
-        for sample, bed_file in self.dict_samples_bed.items():
-            # Ferme le fichier avant de procéder avec le tri
-            bed_file.close()
-
-            # Trie le fichier BED en utilisant pybedtools
-            sample_bed = pybedtools.BedTool(bed_file.name)  # On donne le chemin du fichier
-            sorted_bed = sample_bed.sort()  # Trie le fichier
-
-            # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
-            sorted_bed.saveas(bed_file.name)  # Remplace le fichier original
+        nb_bed = len(self.dict_samples_bed)
+        self.logger.info(f"Sorting samples chromosomes, and segments in {nb_bed} BED file")
+        # Initialiser la barre de progression
+        task_id = self.progress.add_task(f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed, visible=True)
+        with self.progress:
+            for sample, bed_file in self.dict_samples_bed.items():
+                # Ferme le fichier avant de procéder avec le tri
+                bed_file.close()
+                bed_path = bed_file.name
+                sample_bed = BedTool(bed_path)
+                # Trie le fichier BED en utilisant pybedtools avec des options de tri spécifiques si nécessaire
+                sorted_bed = sample_bed.sort()
+                # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
+                sorted_bed.saveas(bed_path)
+                # Mettre à jour la barre de progression
+                self.progress.update(task_id, advance=1)
 
 
     def parse_gfa(self):
@@ -398,25 +406,15 @@ class GFA:
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
         # Initialisation du compteur pour les types de lignes
         line_type_counts = Counter()
-
+        # Création de la tâche de progression
+        task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
         with (open_fn(self.gfa_path, "rt") as gfa_file_in,
-        pysam.AlignmentFile(self.bam_segments_file, "wb", header=header) as bam_file_out,
-        Progress(
-            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
-                    BarColumn(),  # Barre de progression
-                    "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
-                    "{task.completed}/{task.total} lines",  # Lignes traitées
-                    TimeElapsedColumn(),  # Temps écoulé
-                    TimeRemainingColumn(),  # Temps restant estimé
-                    refresh_per_second=10,  # Mises à jour moins fréquentes
-                ) as self.progress
-            ):
-            # Création de la tâche de progression
-            task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
+        AlignmentFile(self.bam_segments_file, "wb", header=header, threads=self.threads) as bam_file_out,
+        self.progress):
             current_type = None
             for line in gfa_file_in:
                 # Mise à jour de la barre de progression
-                self.progress.advance(task_id)
+                self.progress.advance(task_id, 1)
                 line = line.strip("\n")
 
                 line_type = line[0]  # Premier caractère pour identifier le type
@@ -442,10 +440,11 @@ class GFA:
                 # Select Walk line
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
+        self.progress.remove_task(task_id)
         # Affichage des statistiques finales
-        print("Summary of line types:")
-        for line_type, count in line_type_counts.items():
-            print(f"{line_type}: {count} lines")
+        # print("Summary of line types:")
+        # for line_type, count in line_type_counts.items():
+        #     print(f"{line_type}: {count} lines")
 
     def _parse_walk_line(self, line):
         """Parse a walk line from a GFA file to extract relevant information."""
@@ -553,7 +552,7 @@ class GFA:
         segment.next_reference_start = 0
         segment.template_length = 0
         segment.query_sequence = sequence
-        segment.query_qualities = pysam.qualitystring_to_array("*" * self.dict_segments_size[seg_id])
+        segment.query_qualities = qualitystring_to_array("*" * self.dict_segments_size[seg_id])
         segment.tags = (("SU", ','.join(supp)),)
 
         bam_file_out.write(segment)
@@ -572,7 +571,7 @@ class GFA:
         Returns:
             None
         """
-        bam = GratoolsBam(bam_path=self.bam_segments_file, logger=self.logger)
+        bam = GratoolsBam(bam_path=self.bam_segments_file)
         self.bam_segments_file = bam.tag(self.dict_link_SA_SB, self.dict_segments_samples)
 
 
@@ -581,9 +580,19 @@ class GratoolsBam:
     """Class for handling BAM files."""
     bam_path: Path
     threads: int = 1
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GratoolsBam"))
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
 
     def __post_init__(self):
+        self.progress =  Progress(
+            TextColumn("[bold blue]{task.description}"),  # Description de la tâche
+                    BarColumn(),  # Barre de progression
+                    "[progress.percentage]{task.percentage:>3.1f}%",  # Pourcentage complété
+                    "{task.completed}/{task.total} lines",  # Lignes traitées
+                    TimeElapsedColumn(),  # Temps écoulé
+                    TimeRemainingColumn(),  # Temps restant estimé
+                    refresh_per_second=10,  # Mises à jour moins fréquentes
+                    transient=True
+                )
         self.index_bam()
 
     def index_bam(self):
@@ -597,9 +606,13 @@ class GratoolsBam:
             None
         """
         bam_index_path = self.bam_path.with_suffix('.bam.bai')
-        if self.bam_path.exists() and not bam_index_path.exists():
-            self.logger.info(f"Indexing BAM file {self.bam_path.name}")
-            pysam.index(self.bam_path.as_posix())
+        # test if indes exist or time of index is older than bam
+        if self.bam_path.exists() and not bam_index_path.exists() or self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
+            if  bam_index_path.exists() and self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
+                self.logger.info(f"Re-indexing BAM file {self.bam_path.name} because index is older than {bam_index_path.name} bam")
+            else:
+                self.logger.info(f"Indexing BAM file {self.bam_path.name}")
+            index(self.bam_path.as_posix())
 
     def _nb_segments_total(self) -> int:
         """
@@ -611,7 +624,7 @@ class GratoolsBam:
         Returns:
             int: The number of segments in the BAM file.
         """
-        with pysam.AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file:
+        with AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file:
             total_segments = sum(1 for _ in bam_file)
             return total_segments
 
@@ -637,13 +650,13 @@ class GratoolsBam:
             list_seg_file.flush()
 
             # run pysam view to extract list of segments write on temporary file list_seg_file
-            bam = pysam.view('-hbN', list_seg_file.name, self.bam_path.as_posix())
+            bam = view('-hbN', list_seg_file.name, self.bam_path.as_posix())
             bam_temp.write(bam)
             bam_temp.flush()  # save to file
 
             # read bam as AlignmentFile
-            total_segments = sum(1 for _ in pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads))
-            with (pysam.AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter,
+            total_segments = sum(1 for _ in AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads))
+            with (AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter,
                 ):
                 #task_id = progress.add_task("Processing segments progress...", total=total_segments, visible=True)
                 for segment in bam_file_filter.fetch(until_eof=True):
@@ -673,8 +686,8 @@ class GratoolsBam:
         nb_segments = len(dict_segments_samples)
         self.logger.info(f"Tagging {nb_segments} segments in BAM file: {self.bam_path.name}")
 
-        with (pysam.AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
-              pysam.AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
+        with (AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
+              AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
               ):
             #task_id = progress.add_task("BAM tagging progress...", total=nb_segments, visible=True)
             for segment in bam_file_in.fetch(until_eof=True):
@@ -725,9 +738,10 @@ class GratoolsBam:
 
         # Read BAM file
         total_segments = self._nb_segments_total()
-        with pysam.AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
-            for segment in tqdm(bam_file.fetch(until_eof=True), total=total_segments, desc="Processing segments",
-                                disable=False, file=sys.stdout):
+        task_id = self.progress.add_task(f"Processing segments progress...", total=total_segments, visible=True)
+        with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,
+            self.progress):
+            for segment in bam_file.fetch(until_eof=True):
                 seg_id = segment.query_name
                 seg_length = len(segment.query_sequence)
                 txt_samples = segment.get_tag('SW')
@@ -748,6 +762,8 @@ class GratoolsBam:
                 else:
                     dico_count_samples_filtered[nb_samples_seg] += 1
 
+                self.progress.advance(task_id, advance=1)
+
         # Calculate percentages
         filtered_segments = total_segments - counter['filtered']
         percent_shared = (counter['shared'] / total_segments) * 100
@@ -765,17 +781,17 @@ class GratoolsBam:
             "Percentage": [percent_shared, percent_specific, percent_filtered, percent_shared_filtered,
                            percent_specific_filtered]
         }
-        df_segments = pd.DataFrame(data)
+        df_segments = DataFrame(data)
         segments_info_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_segments_info.csv")
         self.logger.info(f"Saving segments info to {segments_info_file}")
         df_segments.to_csv(segments_info_file, index=False)
         print(df_segments.to_string(index=False))
 
         # Create and save DataFrame for sample count info
-        df_samples = pd.DataFrame(list(dico_count_samples.items()), columns=['Sample_number', 'Segments'])
+        df_samples = DataFrame(list(dico_count_samples.items()), columns=['Sample_number', 'Segments'])
         df_samples['Percentage'] = (df_samples['Segments'] / df_samples['Segments'].sum()) * 100
 
-        df_samples_filtered = pd.DataFrame(list(dico_count_samples_filtered.items()),
+        df_samples_filtered = DataFrame(list(dico_count_samples_filtered.items()),
                                            columns=['Sample_number', 'Filtered_Segments'])
         df_samples = df_samples.merge(df_samples_filtered, on='Sample_number', how='outer').fillna(0)
         df_samples['Filtered_Percentage'] = (df_samples['Filtered_Segments'] / df_samples[
@@ -802,10 +818,10 @@ class GratoolsBam:
 
         # Read the BAM file and count total segments
         total_segments = self._nb_segments_total()
-        # Read BAM file again with multiple threads for processing
-        with pysam.AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
-            for segment in tqdm(bam_file.fetch(until_eof=True), total=total_segments, desc="Processing segments",
-                                disable=False, file=sys.stdout):
+        task_id = self.progress.add_task(f"Processing segments progress...", total=total_segments, visible=True)
+        with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,
+            self.progress):
+            for segment in bam_file.fetch(until_eof=True):
                 # Get segment information
                 seg_length = len(segment.query_sequence)
                 if seg_length <= filter_len:
@@ -823,6 +839,7 @@ class GratoolsBam:
                     if samples_list_B and samples_set_B.isdisjoint(samples_set_GFA_seg):
                         counter['counter_specific'] += 1
                         counter['counter_specific_length'] += seg_length
+            self.progress.advance(task_id, advance=1)
 
         # Calculate percentages
         percent_shared_A = (counter['counter_shared_A'] / total_segments) * 100
