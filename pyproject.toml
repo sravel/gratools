@@ -75,7 +75,8 @@ docs = [
     "sphinxcontrib-autoprogram",
     "pandas",
     "sphinx_design",
-    "toml"
+    "toml",
+    "pygments_ansi_color"
 ]
 
 # setup scripts links
