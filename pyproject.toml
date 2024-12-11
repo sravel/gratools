@@ -76,7 +76,7 @@ docs = [
     "pandas",
     "sphinx_design",
     "toml",
-    "pygments_ansi_color"
+    "click_extra[sphinx]"
 ]
 
 # setup scripts links
