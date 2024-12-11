@@ -2,7 +2,6 @@ import logging
 import sys
 from collections import defaultdict, OrderedDict, Counter
 from pathlib import Path
-from tqdm import tqdm
 from dataclasses import dataclass, field
 import gzip
 from rich import print, get_console
