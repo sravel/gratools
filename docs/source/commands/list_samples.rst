@@ -1,17 +1,22 @@
 .. _list_samples_doc:
 
-.. click:: gratools.main:list_samples
-   :prog: gratools list_samples
-   :nested: full
+gratools list_samples
+=====================
 
+.. contents:: Table of Contents
+   :depth: 2
+   :backlinks: entry
+
+Options
+-------
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd, args=["list_samples"])
 
-.. raw:: html
 
-    <h2>Example of Usage</h2>
+Usage Examples
+--------------
 
 .. code-block:: bash
 

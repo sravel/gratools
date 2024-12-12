@@ -1,17 +1,22 @@
 .. _list_chr_doc:
 
-.. click:: gratools.main:list_chr
-   :prog: gratools list_chr
-   :nested: full
+gratools list_chr
+=================
 
+.. contents:: Table of Contents
+   :depth: 2
+   :backlinks: entry
+
+Options
+-------
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd, args=["list_chr"])
 
-.. raw:: html
 
-    <h2>Example of Usage</h2>
+Usage Examples
+--------------
 
 * in a short format
 

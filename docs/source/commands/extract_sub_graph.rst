@@ -1,7 +1,14 @@
-.. click:: gratools.main:extract_sub_graph
-   :prog: gratools extract_sub_graph
-   :nested: full
+.. _extract_sub_graph_doc:
 
+gratools extract_sub_graph
+==========================
+
+.. contents:: Table of Contents
+   :depth: 2
+   :backlinks: entry
+
+Options
+-------
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
