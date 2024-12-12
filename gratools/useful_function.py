@@ -3,15 +3,14 @@ from click import style, BadParameter
 from .__init__ import header_tool
 from rich.text import Text
 from rich.theme import Theme
-from rich.console import Console
+from .logger_config import shared_console
 
 class CustomCommand(Command):
     """Commande personnalisée pour ajouter un en-tête à l'aide."""
 
     def get_help(self, ctx):
         # Ajout de l'en-tête spécifique aux sous-commandes
-        console = Console()
-        console.print(f"{header_tool}")
+        shared_console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
@@ -25,8 +24,7 @@ class CustomGroup(Group):
 
     def get_help(self, ctx):
         # Ajout de l'en-tête pour le groupe principal
-        console = Console()
-        console.print(f"{header_tool}")
+        shared_console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
