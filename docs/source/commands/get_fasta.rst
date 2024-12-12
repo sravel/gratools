@@ -18,7 +18,8 @@ Options
 Usage Examples
 --------------
 
-.. admonition:: Extracting a sequence for a specific sample and region
+Extracting a sequence for a specific sample and region
+......................................................
 
     .. code-block:: bash
 
@@ -28,7 +29,8 @@ Usage Examples
         CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
         Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-.. admonition:: Extracting sequences for all samples included in the graph
+Extracting sequences for all samples included in the graph
+..........................................................
 
     .. code-block:: bash
 
@@ -41,7 +43,8 @@ Usage Examples
         Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
         Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-.. admonition:: Extracting sequence for a list of samples provided in a file
+Extracting sequence for a list of samples provided in a file
+............................................................
 
     .. code-block:: bash
 
@@ -55,9 +58,6 @@ Usage Examples
             Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
             Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
             Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
-
-
-
 
 
 Illustrated Example
