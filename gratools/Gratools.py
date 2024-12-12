@@ -614,7 +614,7 @@ class Gratools:
         # Get dict infos of segments and percent shared nodes
         segments = bam.recovery_by_depth(total_samples, min_percent, max_percent)
 
-        self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}% 😁")
+        self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}%")
         return segments
 
     def display_recovery_by_depth(self, min_percent, max_percent, output_dir):
@@ -626,7 +626,7 @@ class Gratools:
             self.logger.info(f"Generate csv file {csv_path}")
             with open(csv_path, "wt") as f:
                 f.write("SEGMENT\tPERCENT (%)\n")
-                for _segment in tqdm(segments, total=len(segments), desc="writing csv out file", unit="segments"):
+                for _segment in segments:
                     f.write(f"{_segment}\t{segments[_segment]}\n")
 
         console = Console()

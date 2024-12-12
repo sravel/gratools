@@ -854,13 +854,8 @@ class GratoolsBam:
         segments = {}
 
         # read bam to get segments
-        with pysam.AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
-            for segment in tqdm(bam_file.fetch(until_eof=True), 
-                                total=total_segments, 
-                                desc="Processing segments", 
-                                disable=False, 
-                                file=sys.stdout
-                                ):
+        with AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
+            for segment in bam_file.fetch(until_eof=True):
                 
                 segment_field_sw_sample_chr = segment.get_tag('SW')# in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
                 samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))

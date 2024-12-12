@@ -242,6 +242,16 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix,
                                           sample_list_b_path=sample_list_b_path,
                                           filter_len=filter_len)
 
+@main_command.command("recovery_by_depth", short_help="List nodes shared by a percentage of individuals", context_settings=CONTEXT_SETTINGS)
+@common_options_decorator
+@click.option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage')
+@click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
+@click.option('--output_dir', '-o', callback=validate_boolean, default=False, required=False, show_default=True, help='set to True if a output file is wanted')
+@click.pass_context
+def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, suffix, percent_min, percent_max, output_dir):
+    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_dir=output_dir)
+
 @command("shell_completion", short_help="Generate shell completion scripts.",
                       help="Generate shell completion scripts for Bash, Zsh, or Fish.",
                       context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
@@ -293,32 +303,13 @@ main_command.section(
 main_command.section(
     'GFA analysis',
     segments_info,
-    specific_and_shared_segments
+    specific_and_shared_segments,
+    recovery_by_depth
 )
 
 # Subcommands that are not assigned to a specific section
 # populate the "default section"
 main_command.add_command(shell_completion)
-
-@main_command.command("recovery_by_depth", short_help="I d'ont know how to help you ? Just give good parameters 😁", context_settings=CONTEXT_SETTINGS)
-@common_options_decorator
-@click.option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage')
-@click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
-@click.option('--output_dir', '-o', callback=validate_boolean, default=False, required=False, show_default=True, help='set to True if a output file is wanted')
-@click.pass_context
-def recovery_by_depth(ctx, gfa, percent_min, percent_max, output_dir):
-    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_recovery_by_depth(percent_min, percent_max, output_dir))
-
-
-@main_command.command("recovery_by_depth", short_help="I d'ont know how to help you ? Just give good parameters 😁", context_settings=CONTEXT_SETTINGS)
-@common_options
-@click.option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage')
-@click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
-@click.option('--output_dir', '-o', callback=validate_boolean, default=False, required=False, show_default=True, help='set to True if a output file is wanted')
-@click.pass_context
-def recovery_by_depth(ctx, gfa, percent_min, percent_max, output_dir):
-    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_recovery_by_depth(percent_min, percent_max, output_dir))
-
 
 def gratools_command(ctx, func):
     try:
