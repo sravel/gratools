@@ -66,9 +66,15 @@ def common_options_decorator(func):
             )
         )
     )
-
-
-
+def validate_boolean(ctx, param, value):
+    if isinstance(value, bool):
+        return value
+    if value.lower() in ['true', 't', 'yes', 'y', '1']:
+        return True
+    elif value.lower() in ['false', 'f', 'no', 'n', '0']:
+        return False
+    else:
+        raise click.BadParameter('Must be a boolean value (true/false, yes/no, 1/0)')
 
 # Décorateur pour appliquer la configuration du logger
 def configure_logging(func):
@@ -297,9 +303,10 @@ main_command.add_command(shell_completion)
 @common_options_decorator
 @click.option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage')
 @click.option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage')
+@click.option('--output_dir', '-o', callback=validate_boolean, default=None, required=False, show_default=True, help='set to True if a output file is wanted')
 @click.pass_context
-def recovery_by_depth(ctx, gfa, percent_min, percent_max):
-    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_recovery_by_depth(percent_min, percent_max))
+def recovery_by_depth(ctx, gfa, percent_min, percent_max, output_dir):
+    gratools_command(ctx, Gratools(gfa_path=gfa, threads=ctx.obj['threads'], logger=ctx.obj['logger']).display_recovery_by_depth(percent_min, percent_max, output_dir))
 
 
 def gratools_command(ctx, func):
