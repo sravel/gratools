@@ -8,7 +8,8 @@ gratools get_fasta
     invoke(gratools_cmd, args=["get_fasta"])
 
 
-.. rubric:: Usage Examples
+Usage Examples
+--------------
 
 .. admonition:: Extracting a sequence for a specific sample and region
 
@@ -52,7 +53,8 @@ gratools get_fasta
 
 
 
-.. rubric:: Illustrated Example
+Illustrated Example
+-------------------
 
 .. admonition::  Understanding the Process
 
