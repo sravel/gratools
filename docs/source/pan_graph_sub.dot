@@ -1,0 +1,34 @@
+// Pangenome Representation
+digraph PangenomeGraph {
+    rankdir=LR; // Set graph direction to left-to-right
+
+    // Define nodes with labels representing the genome structure
+    AC [label="AC"];
+    C1 [label="C"];
+    G1 [label="G"];
+    GTTAA [label="GTTAA", style="filled,rounded"];
+    G2 [label="G", style="filled,rounded"];
+    GG [label="GG", style="filled,rounded"];
+    C2 [label="C", style="filled,rounded"];
+    GATCG [label="GATCG", style="filled,rounded"];
+    CTCG [label="CTCG"];
+    AA [label="AA"];
+    TTTT [label="TTTT"];
+
+    // Define edges showing relationships or paths between nodes
+    AC -> G1 [color="blue"];
+    AC -> C1 [color="red"];
+    G1 -> GTTAA [color="blue"];
+    C1 -> GTTAA [color="red"];
+    GTTAA -> G2 [color="blue"];
+    GTTAA -> GATCG [color="red"];
+    G2 -> C2 [color="red"];
+    G2 -> GG [color="blue"];
+    GG -> C2 [color="blue"];
+    C2 -> GATCG [color="blue"];
+    GATCG -> CTCG [color="blue"];
+    GATCG -> AA [color="red"];
+    AA -> CTCG [color="red"];
+    CTCG -> TTTT [color="blue"];
+    AA -> TTTT [color="red"];
+}

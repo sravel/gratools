@@ -1,65 +1,74 @@
 .. _get_fasta_doc:
 
-.. click:: gratools.main:get_fasta
-   :prog: gratools get_fasta
-   :nested: full
+gratools get_fasta
+==================
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd, args=["get_fasta"])
 
-.. note::
 
-    1. The `--sample` option specifies the linear genome used to locate the desired region within the graph.
-    2. The `--chr` option identifies the chromosome (or walk) within the graph for the provided sample.
-    3. If `--end` is omitted, the region will extend to the end of the chromosome.
-    4. If `--start` and `--end` are omitted, the entire chromosome will be extracted.
-    5. The output is saved as a FASTA file. If multiple samples are specified, a multi-FASTA file will be created.
-    6. Use `--suffix` to append a prefix to output filenames, helping to avoid overwriting files.
-    7. The `--all` option  extract all samples in the graph. **Mutually exclusive** with `--samples_list`.
+.. rubric:: Usage Examples
 
-        * If `--samples_list` is not provided, this option is implied by default, and the tool will extract sequences for all the samples in the graph.
-        * **Default**: `False` (or equivalent to `--only`).
-        * The `--only` option is by default. It means extracting sequences only for the sample specified with `--sample`.
+.. admonition:: Extracting a sequence for a specific sample and region
 
-      This option is **implicit** and **should not be provided** if you only want sequences from one sample.
+    .. code-block:: bash
 
-.. raw:: html
+        $ gratools get_fasta -g Og_cactus.gfa.gz \
+            --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
+        GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1/1
+        CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-    <h2>Example of Usage</h2>
+.. admonition:: Extracting sequences for all samples included in the graph
+
+    .. code-block:: bash
+
+        $ gratools get_fasta -g Og_cactus.gfa.gz \
+            --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
+        GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
+        Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+
+.. admonition:: Extracting sequence for a list of samples provided in a file
+
+    .. code-block:: bash
+
+            $ cat list_samples2extract.txt
+            Og20
+            Og103
+
+            $ gratools get_fasta -g Og_cactus.gfa.gz \
+                --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000  -l list_samples2extract.txt
+            GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 2/2
+            Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+            Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+            Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
 
-* Extract a sequence for a specific sample and chromosome
 
-.. code-block:: bash
 
-    $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
-    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1/1
-    CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-* Extract a sequence from all samples included in the graph
+.. rubric:: Illustrated Example
 
-.. code-block:: bash
+.. admonition::  Understanding the Process
 
-    $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
-    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
-    Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+   1. **Linear Reference:**  The ``--sample`` and ``--chr`` options specify the linear reference genome and chromosome.  ``--start`` and ``--end`` define the region of interest.
 
-* Extract a sequence for a list of samples provided in a file
+      .. graphviz:: ../sequences.dot
 
-.. code-block:: bash
+   2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph. Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
 
-    $ cat list_samples2extract.txt
-    Og20
-    Og103
+      .. graphviz:: ../pan_graph.dot
 
-    $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000  -l list_samples2extract.txt
-    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 2/2
-    Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+   3. **Extracted Sequence:** ``get_fasta`` follows the paths in the graph corresponding to the specified region, generating a FASTA sequence for each selected sample.  The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=4`, and `end=18`.
+
+      .. graphviz:: ../pan_graph_sub.dot
+
+
+   The following diagram illustrates how the linear reference guides sequence extraction from the pangenome graph:
+
+      .. graphviz:: ../sub_sequences.dot
