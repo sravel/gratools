@@ -106,11 +106,48 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 * For more details, see :ref:`get_fasta_doc` in the documentation.
 
+Testing GraTools
+================
+
+To test GraTools, a test dataset is available for download.
+
+.. code-block:: bash
+
+    # Go to the directory where you want to download data
+    # and download the dataset
+    wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+    # Extract the dataset
+    tar -zxvf data-gratools.tar.gz
+
+Once extracted, the following graphs can be used to explore GraTools functionalities.
+
+.. code-block:: bash
+
+    $ tree data-gratools/ -h
+    data-gratools/
+    ├── [ 4.0K]  Bacteria
+    │   └── [ 113M]  ecoli_MGC_graph.full.gfa
+    ├── [ 4.0K]  Bathyprasinos
+    │   └── [ 188M]  Bathyprasinos_graph.full.gfa.gz
+    ├── [ 4.0K]  Human
+    │   └── [ 966M]  chr1_renamePaths.gfa.gz
+    ├── [  490]  README
+    ├── [ 4.0K]  Rice
+    │   ├── [  528]  inversion_duplications_nipponbare.bed
+    │   ├── [  82M]  MGC_RiceGraph_Chr8.gfa.gz
+    │   ├── [ 933M]  NewRiceGraph_MGC.gfa.gz
+    │   └── [  49M]  Og_cactus.gfa.gz
+    └── [ 4.0K]  SimulatedGraph
+        └── [ 1.2K]  SimulatedGraphWSV.gfa
+
+    5 directories, 9 files
+
+
 Troubleshooting
 ===============
 
 Solutions to common issues users might encounter.
-If you encounter issues while using Gratools, here are some tips:
+If you encounter issues while using GraTools, here are some tips:
 
 - **Installation problems**: Make sure all dependencies are installed by running:
 
