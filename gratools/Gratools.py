@@ -628,26 +628,27 @@ class Gratools:
                 f.write("SEGMENT\tPERCENT (%)\n")
                 for _segment in segments:
                     f.write(f"{_segment}\t{segments[_segment]}\n")
+        else:
+            console = Console()
+            # Create a rich Table object with a title
+            table = Table(title=f"List of segments")
 
-        console = Console()
-        # Create a rich Table object with a title
-        table = Table(title=f"List of segments")
+            # Add one column labeled 'SEGMENT' color green, and justify center
+            table.add_column("SEGMENT", style="green", justify='center', no_wrap=True)
+            table.add_column("PERCENT (%)", style="green", justify='center', no_wrap=True)
 
-        # Add one column labeled 'SEGMENT' color green, and justify center
-        table.add_column("SEGMENT", style="green", justify='center', no_wrap=True)
-        table.add_column("PERCENT (%)", style="green", justify='center', no_wrap=True)
+            # Add each sample name and percent to the table as a row
+            for _segment in segments:
+                # segment, percent of shared in the samples
+                # ex: 1, 25%
+                table.add_row(_segment, f"{segments[_segment]}%")
 
-        # Add each sample name and percent to the table as a row
-        for _segment in segments:
-            # segment, percent of shared in the samples
-            # ex: 1, 25%
-            table.add_row(_segment, f"{segments[_segment]}%")
+            # Align center table in screen
+            table = Align.center(table, vertical="middle")
 
-        # Align center table in screen
-        table = Align.center(table, vertical="middle")
+            console.print(table)
 
-        console.print(table)
-        self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}% 😁")
+        self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}%")
 
 
 if __name__ == "__main__":

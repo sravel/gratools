@@ -854,7 +854,8 @@ class GratoolsBam:
         segments = {}
 
         # read bam to get segments
-        with AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file:
+        task_id = self.progress.add_task(f"Reading bam to get segments...", total=total_segments, visible=True)
+        with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,self.progress):
             for segment in bam_file.fetch(until_eof=True):
                 
                 segment_field_sw_sample_chr = segment.get_tag('SW')# in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
@@ -864,7 +865,10 @@ class GratoolsBam:
                 # check percent of shared segment in [min_percent%, max_percent%]
                 if min_percent <= percent_sample_shared_segment and percent_sample_shared_segment <= max_percent:
                     segments[segment.query_name] = percent_sample_shared_segment
+                self.progress.advance(task_id, advance=1)
+                
         # self.logger.info(f"SEGMENTS : {segments} : {total_samples}")
+        
         return segments
 
 
