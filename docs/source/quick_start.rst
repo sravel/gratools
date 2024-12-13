@@ -32,8 +32,8 @@ To get a list of available commands and their descriptions, simply type `gratool
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd)
 
-Quick start guide
-=================
+Using GraTools
+==============
 
 This section provides a quick overview of some of the key functionalities of Gratools.
 Each subsection includes a brief description and an example command to help you get started.

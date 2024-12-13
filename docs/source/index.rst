@@ -22,7 +22,7 @@ With multi-threading support and flexible logging capabilities, Gratools is an e
 Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
 .. toctree::
-   :caption: Getting Started with GraTools
+   :caption: Quick Start Guide
    :name: Quick Start Guide
    :maxdepth: 3
 
