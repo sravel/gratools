@@ -123,24 +123,42 @@ Once extracted, the following graphs can be used to explore GraTools functionali
 
 .. code-block:: bash
 
-    $ tree data-gratools/ -h
     data-gratools/
-    ├── [ 4.0K]  Bacteria
-    │   └── [ 113M]  ecoli_MGC_graph.full.gfa
-    ├── [ 4.0K]  Bathyprasinos
-    │   └── [ 188M]  Bathyprasinos_graph.full.gfa.gz
-    ├── [ 4.0K]  Human
-    │   └── [ 966M]  chr1_renamePaths.gfa.gz
-    ├── [  490]  README
-    ├── [ 4.0K]  Rice
-    │   ├── [  528]  inversion_duplications_nipponbare.bed
-    │   ├── [  82M]  MGC_RiceGraph_Chr8.gfa.gz
-    │   ├── [ 933M]  NewRiceGraph_MGC.gfa.gz
-    │   └── [  49M]  Og_cactus.gfa.gz
-    └── [ 4.0K]  SimulatedGraph
-        └── [ 1.2K]  SimulatedGraphWSV.gfa
+    ├── Bacteria
+    │   └── ecoli_MGC_graph.full.gfa
+    ├── Bathyprasinos
+    │   └── Bathyprasinos_graph.full.gfa.gz
+    ├── Human
+    │   └── chr1_renamePaths.gfa.gz
+    ├── README
+    ├── Rice
+    │   ├── inversion_duplications_nipponbare.bed
+    │   ├── MGC_RiceGraph_Chr8.gfa.gz
+    │   ├── NewRiceGraph_MGC.gfa.gz
+    │   └── Og_cactus.gfa.gz
+    └── SimulatedGraph
+        └── SimulatedGraphWSV.gfa
 
     5 directories, 9 files
+
+
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| GFA filename                     | Model              | #samples             | #chromosomes         | #ref                 |
++==================================+====================+======================+======================+======================+
+| ecoli_MGC_graph.full.gfa         | Bacteria           | 13                   | 1/sample             | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| Bathyprasinos_graph.full.gfa.gz  | Bathyprasinos      | ?                    | ?                    | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| chr1_renamePaths.gfa.gz          | Human              | ?                    | ?                    | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| NewRiceGraph_MGC.gfa.gz          | Asian Rice         | 13 ()                | min 12/sample        | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| MGC_RiceGraph_Chr8.gfa.gz        | Asian Rice         | 13                   |  1/sample            | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| Og_cactus.gfa.gz                 | African Rice       | 5                    | min 12/sample        | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| SimulatedGraphWSV.gfa            | Data Simulation    | 3                    | 1/sample             | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
 
 
 Troubleshooting
