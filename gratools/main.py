@@ -13,11 +13,11 @@ LOG_LEVELS = ['DEBUG', 'INFO']
 
 CONTEXT_SETTINGS = Context.settings(
     help_option_names=('-h', '--help'),
-    ignore_unknown_options=True,
+    ignore_unknown_options=False,
     # parameters of Command:
     align_option_groups=True,
     align_sections=True,
-    show_constraints=False,
+    show_constraints=True,
     # parameters of HelpFormatter:
     formatter_settings=HelpFormatter.settings(
         max_width=100,
@@ -76,7 +76,7 @@ def configure_logging(func):
         log_path = ctx.params.get('log_path', Path(".").resolve())
         threads = ctx.params.get('threads', 1)
         logger = configure_logger('GraTools', log_path, verbosity)
-        logger.info(f'\n{header_tool}\n\n')
+        shared_console.print(f'\n{header_tool}\n')
         logger.info(f'Verbosity: {verbosity}')
         logger.info(f'Number of threads: {threads}')
         logger.info(f'Log file path: {log_path}')
@@ -107,7 +107,7 @@ def main_command(ctx):
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def list_samples(ctx, gfa, verbosity, threads, log_path, suffix):
+def list_samples(ctx, gfa, verbosity, threads, log_path, prefix):
     Gratools(gfa_path=gfa, threads=threads).display_sample_names()
 
 
@@ -117,7 +117,8 @@ def list_samples(ctx, gfa, verbosity, threads, log_path, suffix):
          optionally with details about their start and end positions within the graph.
          For more details, see the full documentation: 
          https://gratools.readthedocs.io/en/latest/commands/list_chr.html""",
-         context_settings=CONTEXT_SETTINGS)
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
 @option_group("Chromosome Listing Options",
               option('--full/--no-full', is_flag=True, default=False, show_default=True,
                      help="Display detailed chromosome information (start/end positions)."),
@@ -126,7 +127,7 @@ def list_samples(ctx, gfa, verbosity, threads, log_path, suffix):
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def list_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
+def list_chr(ctx, gfa, verbosity, threads, log_path, prefix, full, save):
     gratools = Gratools(gfa_path=gfa, threads=threads)
     if full:
         gratools.display_full_chromosome_data()
@@ -158,12 +159,12 @@ def list_chr(ctx, gfa, verbosity, threads, log_path, suffix, full, save):
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list,
+def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start, end, samples_list,
                       build_fasta):
     gratools = Gratools(gfa_path=gfa, threads=threads)
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta)
-    gratools.concat_generate_sub_graph(suffix=suffix)
+    gratools.concat_generate_sub_graph(prefix=prefix)
     if build_fasta:
         gratools.generate_fasta()
 
@@ -203,7 +204,7 @@ mutually_exclusive_fasta = RequireExactly(1).rephrased(
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start, end, samples_list, all):
+def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start, end, samples_list, all):
     gratools = Gratools(gfa_path=gfa, threads=threads)
 
     if all:
@@ -218,7 +219,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
             file_sample.write(sample + '\n')
         gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                    samples_list_path=samples_list, build_fasta=True)
-    gratools.generate_fasta(suffix)
+    gratools.generate_fasta(prefix)
 
 
 @command("segments_info", cls=CustomCommand,
@@ -238,7 +239,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, suffix, sample, chr, start
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def segments_info(ctx, gfa, verbosity, threads, log_path, suffix, shared_samples_min, specific_samples_max, filter_len):
+def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples_min, specific_samples_max, filter_len):
     gratools = Gratools(gfa_path=gfa, threads=threads)
     gratools.segments_info(shared_min=shared_samples_min, specific_max=specific_samples_max,
                            filter_len=filter_len)
@@ -262,7 +263,7 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, suffix, shared_samples
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, suffix, sample_list_a_path, sample_list_b_path,
+def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix, sample_list_a_path, sample_list_b_path,
                                  filter_len):
     gratools = Gratools(gfa_path=gfa, threads=ctx.obj['threads'])
     gratools.specific_and_shared_segments(sample_list_a_path=sample_list_a_path,
