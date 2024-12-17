@@ -272,16 +272,17 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 
 
 @command("shell_completion", cls=CustomCommand,
-         short_help="Generate shell completion scripts.",
-         help="""Generate shell completion scripts for Bash, Zsh, or Fish. 
-              This allows you to use tab completion for gratools commands and options in your shell.
+         short_help="Generate shell completion scripts",
+         help="""Generate shell completion scripts to enable autocompletion for gratools commands and options in your 
+         terminal (Bash, Zsh, or Fish). Autocompletion allows you to type part of a command and press Tab to complete or 
+         display suggestions.
               For more details, see the full documentation: 
               https://gratools.readthedocs.io/en/latest/commands/shell_completion.html""",
          context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True,
-        help='The type of shell for which to generate the completion script (bash, zsh, or fish).')
+        help='Specify the shell type you are using (bash, zsh, or fish)')
 @option('--output', type=click.Path(writable=True, resolve_path=True),
-        help='The output path to save the completion script. If not specified, the script will use current directory.')
+        help='Set the path to save the generated completion script. If not specified, the script will be saved in the current directory')
 def shell_completion(shell, output):
     """Generate shell completion scripts."""
     filename = Path(f'gratools-completion.{shell}')
@@ -293,14 +294,14 @@ def shell_completion(shell, output):
         f.write(completion_script)
 
     click.echo(f"Completion script for {shell} generated: {filename}")
-    click.echo(f"To enable completion, add the following line to your {shell} configuration file:")
+    click.echo(f"To enable completion, add the following line to your {shell} configuration file (e.g., ~/.bashrc):")
     if shell in ['bash', 'zsh']:
         click.echo(fr"""
 # Add completion for gratools
 if [ -f "{filename.resolve()}" ]; then
     . "{filename.resolve()}"
 fi
-Then re-source your .bashrc or .zshrc
+Then reload your .bashrc or .zshrc
         """)
     elif shell == 'fish':
         fish_completion_path = Path.home() / '.config/fish/completions/gratools.fish'
