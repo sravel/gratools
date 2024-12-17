@@ -144,17 +144,20 @@ class Gratools:
         if sample not in self.dict_samples_chrom:
             self.logger.error(f"Sample '{sample}' not found in '{self.gfa_path.name}'. Avail:{self.get_sample_names}")
 
-    def _check_samples_file(self, samples_list_path=None):
+    def _check_samples_file(self, samples_list_path=None, all=False):
         """Read and check if sample on file_path exists on GFA file if file_path is not None. and return list of samples
-           Else return list of samples in GFA file."""
-        if not samples_list_path:
-            samples_list = list(self.dict_samples_chrom.keys())
-            samples_list.remove(self.sample_name)
-        else:
+           Else return list of samples in GFA file if all ."""
+        if samples_list_path:
             samples_list = samples_list_path.open("r").read().splitlines()
             for smp in samples_list:
                 self._check_sample_in_GFA(sample=smp)
+        elif not samples_list_path and all:
+            samples_list = list(self.dict_samples_chrom.keys())
+            samples_list.remove(self.sample_name)
+        elif not samples_list_path and not all:
+            samples_list = None
         return samples_list
+
 
     def _check_chrom_in_GFA(self, sample, chrom):
         """"""
@@ -318,7 +321,7 @@ class Gratools:
         # Print the table using rich's console
         shared_console.print(table)
 
-    def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False):
+    def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False, all=False):
         """
         Extract a subgraph from the GFA file.
 
@@ -341,8 +344,11 @@ class Gratools:
         self._check_sample_in_GFA(sample=sample_name)
         # test if chromosome in dict_samples_chrom
         self._check_chrom_in_GFA(sample=sample_name, chrom=chromosome)
+
         # test samples_list_path
-        samples_list = self._check_samples_file(samples_list_path=samples_list_path)
+        samples_list = self._check_samples_file(samples_list_path=samples_list_path, all=all)
+
+
         # chech if stop is not greater than chromosome size
         chrom_size = self.get_chromosome_size(sample=sample_name, chrom=chromosome)
         if not self.stop:
@@ -372,8 +378,8 @@ class Gratools:
         if self.build_fasta:
             self.sub_graph_ref.build_fasta()
         self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
-
-        self.parallelize_samples(samples_list)
+        if samples_list:
+            self.parallelize_samples(samples_list)
 
     def process_sample(self, sample, shared_progress, task_id):
         """Traite un échantillon en plusieurs étapes avec mise à jour de la progression via un dictionnaire partagé."""
@@ -389,11 +395,13 @@ class Gratools:
             bed_path=bed_file,
             sample_name=sample,
             segment_id_set=self.sub_graph_ref.segment_id_set,
-            dict_segments_samples=self.sub_graph_ref.dict_segments_samples
+            dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+            # task_id=task_id,
+            # progress_dict=shared_progress
         )
 
         # Étape 1 : Extraction des positions chromosomiques
-        sub_graph.get_chr_pos(progress=shared_progress, task_id=task_id)
+        sub_graph.get_chr_pos(progress_dict=shared_progress, task_id=task_id)
 
         # Étape 2 : Construction du fichier FASTA si nécessaire
         if self.build_fasta:
@@ -587,9 +595,8 @@ class Gratools:
 
         with open(Path(fasta_out).resolve().as_posix(), "w") as output_handle:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
-        self.logger.info(f"Generate fasta file {fasta_out.name}")
-        console = Console()
-        console.print(f"Saving in {fasta_out.name}")
+        self.logger.info(f"Generated fasta file: '{fasta_out.name}'")
+
 
     def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
