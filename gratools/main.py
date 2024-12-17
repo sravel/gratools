@@ -171,8 +171,8 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, prefix, sample, ch
 
 
 mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
-    help='get_fasta command cannot be used with both --samples_list and --all. '
-         'The absence of both options implies extracting sequences only for the sample specified with `--sample`.',
+    help="""The get_fasta command cannot be used with both '--samples_list' and '--all' at the same time.
+            If neither option is provided, the command will extract sequences only for the sample specified with '--sample.'""",
     error=f'The following parameters are mutually exclusive:\n{ErrorFmt.param_list}'
 )
 
