@@ -145,7 +145,8 @@ def list_chr(ctx, gfa, verbosity, threads, log_path, prefix, full, save):
                  The extracted subgraph can be saved as a new GFA file, and optionally a corresponding FASTA file can be generated.
                  For more details, see the full documentation: 
                  https://gratools.readthedocs.io/en/latest/commands/extract_sub_graph.html""",
-         context_settings=CONTEXT_SETTINGS)
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
 @option_group("Subgraph Extraction Options",
               option('--sample', '-sn', type=str, required=True, help='Name of the sample to extract.'),
               option('--chr', '-c', type=str, required=True, help='Name of the chromosome to extract.'),
@@ -240,7 +241,8 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples
                  Identifies shared and specific segments for each group.
                  For more details, see the full documentation: 
                  https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
-         context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
 @option_group("specific_and_shared_segments Options",
               option('--sample_list_a_path', '-s',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
@@ -267,7 +269,8 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
          display suggestions.
               For more details, see the full documentation: 
               https://gratools.readthedocs.io/en/latest/commands/shell_completion.html""",
-         context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
 @option('--shell', type=click.Choice(['bash', 'zsh', 'fish']), required=True,
         help='Specify the shell type you are using (bash, zsh, or fish)')
 @option('--output', type=click.Path(writable=True, resolve_path=True),
