@@ -1,5 +1,5 @@
 # The Docker image that will be used to build your app
-image: python:3.10
+image: registry.forge.ird.fr/diade/gratools/podman/gitlab-runner:0.0.1
 
 stages:
   - install
@@ -7,12 +7,13 @@ stages:
 
 # Functions that should be executed before the build script is run
 before_script:
+  - export PATH="/opt/venv/bin:$PATH" # Ensure the virtual environment is the default Python environment
   - echo ${CI_PROJECT_DIR}
-  - export PATH=$PATH:/root/.local/bin
-  - python3 -m pip install -U setuptools build pip docutils
-  - apt-get update -qq && apt-get install -y -qq python3-pip bedtools
   - echo ${CI_COMMIT_REF_NAME}
-  - python3 -m pip install --user GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
+  - ls /usr/local/gratools/data-gratools/
+  - python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
+  - DATA_TEST="/usr/local/gratools/data-gratools" #use test data
+  - INPUT_GRAPH="${DATA_TEST}/Rice/Og_cactus.gfa.gz" # Define variables for input and output
 
 install:
   stage: install
@@ -24,24 +25,18 @@ install:
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
 
-show_chromosome:
+list_chromosome:
   stage: test
   script:
-    #download test data
-    - DATA_TEST="data-gratools-light.tar.gz" #data-gratools.tar.gz
-    - wget http://itrop.ird.fr/GraTools/${DATA_TEST}
-    - tar -zxvf ${DATA_TEST}
-    # Define variables for input and output
-    - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
-    - OUTPUT_FILE="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_chrom-by-sample.csv"
+    - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_chrom-by-sample.csv"
     - EXPECTED_MD5="0f5825e634cd1c0d67ca2ebb7565df4a"
-    # run gratools show_chr on data
-    - gratools show_chr -g $INPUT_GRAPH --save
+    # run gratools list_chr on data
+    - gratools list_chr -g $INPUT_GRAPH --save
     # Test if the output file have been generated
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
     # Check the MD5 checksum of the output file
     - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
-    - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error- MD5 checksum does not match"; exit 1; fi
+    - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
     - echo "Test passed - Output file created and MD5 checksum is correct."
   # tags:
   #   - slurm
@@ -54,20 +49,14 @@ show_chromosome:
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
 
-show_sample:
+list_samples:
     stage: test
     script:
-      #download test data
-      - DATA_TEST="data-gratools-light.tar.gz" #data-gratools.tar.gz
-      - wget http://itrop.ird.fr/GraTools/${DATA_TEST}
-      - tar -zxvf ${DATA_TEST}
-      # Define variables for input and output
-      - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
       - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
-      # run gratools show_samples on data
-      - GENERATED_MD5=$(gratools show_samples -g $INPUT_GRAPH | md5sum)
+      # run gratools list_samples on data
+      - GENERATED_MD5=$(gratools list_samples -g $INPUT_GRAPH | md5sum)
       # Check the MD5 checksum of the output file
-      - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error- MD5 checksum does not match"; exit 1; fi
+      - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
     artifacts:
       paths:
         - ${CI_PROJECT_DIR}/GraTools_log.e
@@ -80,21 +69,15 @@ show_sample:
 get_fasta:
     stage: test
     script:
-      #download test data
-      - DATA_TEST="data-gratools-light.tar.gz" #data-gratools.tar.gz
-      - wget http://itrop.ird.fr/GraTools/${DATA_TEST}
-      - tar -zxvf ${DATA_TEST}
-      # Define variables for input and output
-      - INPUT_GRAPH="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus.gfa.gz"
-      - OUTPUT_FILE="${CI_PROJECT_DIR}/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
-      - EXPECTED_MD5="7457a49507ad38ee627d5691b50d1b09"
+      - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
+      - EXPECTED_MD5="f3d8047afe078642c09705c6b4c26d94"
       # run gratools get_fasta on data
-      - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
+      - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
       # Test if the output file have been generated
       - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
       # Check the MD5 checksum of the output file
       - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
-      - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error- MD5 checksum does not match"; exit 1; fi
+      - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
       - echo "Test passed - Output file created and MD5 checksum is correct."
       #  -l -md5sum 9aea981b31ea16580b83b9d2d211049e echo -e "Og20\nOg103" > test.sn
       #--all "f3d8047afe078642c09705c6b4c26d94"
