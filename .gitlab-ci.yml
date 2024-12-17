@@ -20,8 +20,8 @@ install:
   script:
     # Install test with version check
     - gratools --version
-  tags:
-    - VM
+#  tags:
+#    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
