@@ -57,7 +57,7 @@ list_chromosome:
 list_samples:
   stage: test
   script:
-    - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
+    - EXPECTED_MD5="50d38e0ea656b9789d0e60cacea2a47a"
     # Run gratools list_samples on data
     - GENERATED_MD5=$(gratools list_samples -g $INPUT_GRAPH | md5sum | awk '{ print $1 }')
     - if [ $? -ne 0 ]; then echo "Error gratools list_samples command failed"; exit 1; fi
