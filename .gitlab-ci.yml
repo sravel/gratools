@@ -38,6 +38,18 @@ print_env:
     - echo "Liste des variables d'environnement :"
     - printenv
 
+step_two:
+  stage: test
+  tags:
+    - VM
+  needs:
+    - print_env
+  script:
+    - echo "show preservation :"
+    - gratools --version 2>/dev/null || echo "ERROR"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
 
 # list_chromosome:
 #   stage: test
