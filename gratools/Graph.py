@@ -52,7 +52,7 @@ class SubGraph:
     dict_segments_samples: defaultdict = field(default_factory=lambda: defaultdict(list), repr=False)
     dict_segments_sequence: defaultdict = field(default_factory=lambda: defaultdict(), repr=False)
     sequences_list: list = field(default_factory=list, repr=False)
-    progress = None
+    progress_dict = None
     task_id = None
 
     def __post_init__(self):
@@ -75,14 +75,14 @@ class SubGraph:
 
     def build_walks(self):
         """Build the walks from the intersected BED regions."""
-        self.logger.debug(f"{self.sample_name}:Building subgraph GFA walks and links")
+        self.logger.info(f"'{self.sample_name}': Building subgraph GFA walks and links")
         walk_dict = defaultdict(lambda: defaultdict(lambda: {"seg_list": OrderedDict(), "start": float('inf'), "stop": float('-inf')}))
         self.segment_id_set = OrderedDict()
-        if self.progress:
-            self.progress[self.task_id] = {
+        if self.progress_dict:
+            self.progress_dict[self.task_id] = {
                 "progress": 4,
                 "total": 5,
-                "description": f"[cyan]{self.sample_name}: Building walks and links"
+                "description": f"[cyan]'{self.sample_name}': Building walks and links"
             }
         for i, line in enumerate(self.intersect_bed):
             chromosome_name = line.chrom
@@ -128,24 +128,24 @@ class SubGraph:
             self.gfa_link_list.append(txt_link)
 
     def build_segments(self):
-        if self.progress:
-            self.progress[self.task_id] = {
+        if self.progress_dict:
+            self.progress_dict[self.task_id] = {
                 "progress": 4,
                 "total": 5,
-                "description": f"[cyan]{self.sample_name}: Building segments"
+                "description": f"[cyan]'{self.sample_name}': Building segments"
             }
         """Build the GFA segments from BAM file segments."""
-        self.logger.debug(f"{self.sample_name}: Building subgraph GFA segments")
+        self.logger.info(f"'{self.sample_name}': Building subgraph GFA segments")
         bam = GratoolsBam(bam_path=self.bam_path)
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(list_segments=list(self.segment_id_set))
 
-    def get_chr_pos(self,progress, task_id):
-        self.progress = progress
+    def get_chr_pos(self,progress_dict, task_id):
+        self.progress_dict = progress_dict
         self.task_id = task_id
-        self.progress[self.task_id] = {
+        self.progress_dict[self.task_id] = {
             "progress": 2,
             "total": 5,
-            "description": f"[cyan]{self.sample_name}:search corresponding chr pos"
+            "description": f"[cyan]'{self.sample_name}': Search corresponding chr pos"
         }
         for segment in self.dict_segments_samples:
             if self.sample_name in self.dict_segments_samples[segment]:
@@ -163,10 +163,10 @@ class SubGraph:
         # check if segment_id_first and segment_id_last are not empty
         if not self.segment_id_first and not self.segment_id_last:
             self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
-            self.progress[self.task_id] = {
+            self.progress_dict[self.task_id] = {
                 "progress": 5,
                 "total": 5,
-                "description": f"[yellow]WARNING: Sample {self.sample_name} not found in sub-graph"
+                "description": f"[yellow]WARNING: Sample '{self.sample_name}' not found in sub-graph"
             }
         else:
 
@@ -177,10 +177,10 @@ class SubGraph:
             df_last_list = []
             # count number of lines
             nb_lines = sum(1 for line in open(self.bed_path))
-            self.progress[self.task_id] = {
+            self.progress_dict[self.task_id] = {
                 "progress": 3,
                 "total": 5,
-                "description": f"[cyan]{self.sample_name}: read bed to search chr pos of first and end segment"
+                "description": f"[cyan]'{self.sample_name}': Read bed to search chr pos of first and end segment"
             }
             # Lecture itérative du fichier CSV par morceaux
             df_iter = read_csv(self.bed_path, sep="\t", header=None,
@@ -228,21 +228,22 @@ class SubGraph:
                 self.compute_intersection()
                 self.build_walks()
                 self.build_segments()
-            self.progress[self.task_id] = {
+            self.progress_dict[self.task_id] = {
                 "progress": 5,
                 "total": 5,
-                "description": f"[cyan]{self.sample_name}: End processing"
+                "description": f"[cyan]'{self.sample_name}': End processing"
                 }
 
             # chromosome to 2 chromosome
             #elif df_first["chromosome"].values[0] != df_last["chromosome"].values[0]:
+
     def build_fasta(self):
-        self.logger.info(f"{self.sample_name}: Build fasta")
-        # use tqdm for progress bar
+
         total = len(self.gfa_walk_list)
+        self.logger.info(f"'{self.sample_name}': Build fasta of {total} walks")
         # Accumuler les séquences en utilisant une liste pour une meilleure performance
         records = []
-        for walk in tqdm(self.gfa_walk_list, total=total, desc="Walks progress", unit="lines", disable=True, file=sys.stdout):
+        for walk in self.gfa_walk_list:
             # Extraction des informations du walk
             _, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = walk.split("\t")
 
@@ -256,7 +257,8 @@ class SubGraph:
             nb_segments = len(segments)
             seq_objs = []
             # Accumulation des séquences
-            for segment in tqdm(segments, total=nb_segments, desc="Segment to fasta progress", unit="lines", disable=True, file=sys.stdout):
+            self.logger.info(f"'{self.sample_name}': Build fasta of {nb_segments} segments")
+            for segment in segments:
                 segment_id = segment.strip('+-')
                 orient = segment[0]
                 seq = Seq(self.dict_segments_sequence[segment_id])
@@ -266,10 +268,10 @@ class SubGraph:
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))
             records.append(record)
+            self.logger.debug(f"'{self.sample_name}': End of record")
         # Mise à jour de la liste des séquences
         self.sequences_list.extend(records)
-
-
+        self.logger.info(f"'{self.sample_name}': End of build_fasta")
 
 
 @dataclass
@@ -849,6 +851,7 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
+
     def recovery_by_depth(self, total_samples, min_percent, max_percent):
         total_segments = self._nb_segments_total()
         segments = {}
@@ -871,9 +874,75 @@ class GratoolsBam:
         
         return segments
 
+    def export_nodes_csv(self, output_csv_path: Path, size_threshold: int = 1000):
+        """
+        Export node information to a CSV file using pandas.
+
+        Parameters:
+            output_csv_path (Path): Path to the output CSV file.
+            size_threshold (int): Threshold to classify nodes as 'long'. Default is 1000.
+
+        Returns:
+            None
+        """
+        self.logger.info(f"Exporting node information to {output_csv_path}")
+
+        # Liste pour stocker les informations des nœuds
+        nodes_data = []
+
+        # Compter le nombre total de segments pour afficher la progression
+        total_segments = self._nb_segments_total()
+        task_id = self.progress.add_task("Exporting nodes...", total=total_segments, visible=True)
+
+        with AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file, self.progress:
+            for segment in bam_file.fetch(until_eof=True):
+                # Nom du nœud
+                node_name = segment.query_name
+                # Taille du nœud
+                node_length = len(segment.query_sequence)
+
+                # Extraire les individus avec le sens du nœud (SW tag)
+                tag_sw = segment.get_tag('SW')
+                if tag_sw:
+                    samples = tag_sw.split(",")
+                    formatted_samples = ";".join(samples)  # Format propre pour Pandas
+                else:
+                    formatted_samples = "Unknown"
+
+                # Déterminer la direction à partir du nom
+                direction = "+"
+                if node_name.endswith("-"):
+                    direction = "-"
+
+                # Définir si le nœud est "long"
+                is_long_node = "Yes" if node_length > size_threshold else "No"
+
+                # Ajouter les informations dans la liste
+                nodes_data.append({
+                    "Node Name": node_name,
+                    "Length": node_length,
+                    "Sample IDs": formatted_samples,
+                    "Direction": direction,
+                    "Is Long Node": is_long_node
+                })
+
+                self.progress.advance(task_id, advance=1)
+
+        # Créer un DataFrame pandas
+        df_nodes = DataFrame(nodes_data)
+
+        # Exporter le DataFrame en CSV
+        df_nodes.to_csv(output_csv_path, index=False)
+        self.logger.info(f"CSV export completed: {output_csv_path}")
+        print(f"Node information successfully exported to {output_csv_path}")
+
+
 
 if __name__ == "__main__":
-    bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus_GraTools/bam_files/Og_cactus.bam")
-    #print(bam_path_input)
-    bam = GratoolsBam(bam_path=bam_path_input)
-    bam.specific_and_shared_segments()
+    bam_path_input = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0_GraTools/bam_files/Pf_graphv0.bam")
+    # Créer une instance de la classe
+    gratools_bam = GratoolsBam(bam_path=bam_path_input, threads=20)
+
+    # Exporter les informations des nœuds en CSV avec un seuil de taille personnalisé
+    output_csv_path = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0_GraTools/bam_files/output_nodes_info.csv")
+    gratools_bam.export_nodes_csv(output_csv_path, size_threshold=1)

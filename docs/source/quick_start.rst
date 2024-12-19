@@ -32,8 +32,8 @@ To get a list of available commands and their descriptions, simply type `gratool
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd)
 
-Quick start guide
-=================
+Using GraTools
+==============
 
 This section provides a quick overview of some of the key functionalities of Gratools.
 Each subsection includes a brief description and an example command to help you get started.
@@ -106,11 +106,66 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 * For more details, see :ref:`get_fasta_doc` in the documentation.
 
+Testing GraTools
+================
+
+To test GraTools, a test dataset is available for download.
+
+.. code-block:: bash
+
+    # Go to the directory where you want to download data
+    # and download the dataset
+    wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+    # Extract the dataset
+    tar -zxvf data-gratools.tar.gz
+
+Once extracted, the following graphs can be used to explore GraTools functionalities.
+
+.. code-block:: bash
+
+    data-gratools/
+    ├── Bacteria
+    │   └── ecoli_MGC_graph.full.gfa
+    ├── Bathyprasinos
+    │   └── Bathyprasinos_graph.full.gfa.gz
+    ├── Human
+    │   └── chr1_renamePaths.gfa.gz
+    ├── README
+    ├── Rice
+    │   ├── inversion_duplications_nipponbare.bed
+    │   ├── MGC_RiceGraph_Chr8.gfa.gz
+    │   ├── NewRiceGraph_MGC.gfa.gz
+    │   └── Og_cactus.gfa.gz
+    └── SimulatedGraph
+        └── SimulatedGraphWSV.gfa
+
+    5 directories, 9 files
+
+
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| GFA filename                     | Model              | #samples             | #chromosomes         | #ref                 |
++==================================+====================+======================+======================+======================+
+| ecoli_MGC_graph.full.gfa         | Bacteria           | 13                   | 1/sample             | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| Bathyprasinos_graph.full.gfa.gz  | Bathyprasinos      | ?                    | ?                    | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| chr1_renamePaths.gfa.gz          | Human              | ?                    | ?                    | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| NewRiceGraph_MGC.gfa.gz          | Asian Rice         | 13                   | min 12/sample        | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| MGC_RiceGraph_Chr8.gfa.gz        | Asian Rice         | 13                   |  1/sample            | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| Og_cactus.gfa.gz                 | African Rice       | 5                    | min 12/sample        | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+| SimulatedGraphWSV.gfa            | Data Simulation    | 3                    | 1/sample             | ?                    |
++----------------------------------+--------------------+----------------------+----------------------+----------------------+
+
+
 Troubleshooting
 ===============
 
 Solutions to common issues users might encounter.
-If you encounter issues while using Gratools, here are some tips:
+If you encounter issues while using GraTools, here are some tips:
 
 - **Installation problems**: Make sure all dependencies are installed by running:
 
