@@ -5,10 +5,10 @@ stages:
   - install
   - test
 
-variables: # variables globales
-  - PATH: "/opt/venv/bin:$PATH" # Ensure the virtual environment is the default Python environment
-  - DATA_TEST: "/usr/local/gratools/data-gratools" # Use test data
-  - INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz" # Define variables for input and output
+variables:
+  PATH: /opt/venv/bin:$PATH
+  DATA_TEST: "/usr/local/gratools/data-gratools" 
+  INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
 
 # Functions that should be executed before the build script is run
 before_script:
