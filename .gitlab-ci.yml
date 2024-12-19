@@ -59,7 +59,7 @@ list_samples:
   script:
     - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
     # Run gratools list_samples on data
-    - gratools list_samples -g $INPUT_GRAPH -verbosity ERROR > out.txt
+    - gratools list_samples -g $INPUT_GRAPH --verbosity ERROR > out.txt
     - if [ $? -ne 0 ]; then echo "Error gratools list_samples command failed"; exit 1; fi
     # Check the MD5 checksum of the output file
     - GENERATED_MD5=$(md5sum out.txt | awk '{ print $1 }')
