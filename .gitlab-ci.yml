@@ -68,8 +68,8 @@ list_samples:
     - echo "Test passed - MD5 checksum is correct."
   tags:
     - VM
-  needs:
-    - install
+#  needs:
+#    - install
   artifacts:
     paths:
       - ${CI_PROJECT_DIR}/out.txt
