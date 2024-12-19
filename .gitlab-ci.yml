@@ -59,10 +59,11 @@ list_samples:
   script:
     - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
     # Run gratools list_samples on data
-    - GENERATED_MD5=$(gratools list_samples -g $INPUT_GRAPH | sed '1,27d' | md5sum | awk '{ print $1 }')
-    - echo $GENERATED_MD5
+    - gratools list_samples -g $INPUT_GRAPH | sed '1,27d' > out.txt
     - if [ $? -ne 0 ]; then echo "Error gratools list_samples command failed"; exit 1; fi
     # Check the MD5 checksum of the output file
+    - GENERATED_MD5=$(md5sum out.txt | awk '{ print $1 }')
+    - echo $GENERATED_MD5
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - MD5 checksum is correct."
   tags:
@@ -71,6 +72,7 @@ list_samples:
     - install
   artifacts:
     paths:
+      - ${CI_PROJECT_DIR}/out.txt
       - ${CI_PROJECT_DIR}/GraTools_log.e
       - ${CI_PROJECT_DIR}/GraTools_log.o
     expire_in: 20 days
