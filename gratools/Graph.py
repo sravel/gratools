@@ -890,6 +890,29 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
+
+    def recovery_by_depth(self, total_samples, min_percent, max_percent):
+        total_segments = self._nb_segments_total()
+        segments = {}
+
+        # read bam to get segments
+        task_id = self.progress.add_task(f"Reading bam to get segments...", total=total_segments, visible=True)
+        with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,self.progress):
+            for segment in bam_file.fetch(until_eof=True):
+                
+                segment_field_sw_sample_chr = segment.get_tag('SW')# in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
+                samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                
+                percent_sample_shared_segment = int( (len(samples_set_current_segment)/total_samples) * 100 )
+                # check percent of shared segment in [min_percent%, max_percent%]
+                if min_percent <= percent_sample_shared_segment and percent_sample_shared_segment <= max_percent:
+                    segments[segment.query_name] = percent_sample_shared_segment
+                self.progress.advance(task_id, advance=1)
+                
+        # self.logger.info(f"SEGMENTS : {segments} : {total_samples}")
+        
+        return segments
+
     def export_nodes_csv(self, output_csv_path: Path, size_threshold: int = 1000):
         """
         Export node information to a CSV file using pandas.
@@ -951,6 +974,7 @@ class GratoolsBam:
         df_nodes.to_csv(output_csv_path, index=False)
         self.logger.info(f"CSV export completed: {output_csv_path}")
         print(f"Node information successfully exported to {output_csv_path}")
+
 
 
 if __name__ == "__main__":

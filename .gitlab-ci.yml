@@ -5,7 +5,9 @@ stages:
   - install
   - test
 
-# Functions that should be executed before the build script is run
+############################
+# Functions that should be
+# executed before the build script is run
 before_script:
   - export PATH="/opt/venv/bin:$PATH" # Ensure the virtual environment is the default Python environment
   - echo ${CI_PROJECT_DIR}
@@ -15,6 +17,23 @@ before_script:
   - export DATA_TEST="/usr/local/gratools/data-gratools" # Use test data
   - export INPUT_GRAPH="${DATA_TEST}/Rice/Og_cactus.gfa.gz" # Define variables for input and output
 
+############################
+# Template use for all rules
+.test_template: &test_template
+  needs:
+    - install
+  artifacts:
+    paths:
+      - ${CI_PROJECT_DIR}/GraTools_log.e
+      - ${CI_PROJECT_DIR}/GraTools_log.o
+    expire_in: 20 days
+    when: always
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
+
+############################
+# Test for installation
 install:
   stage: install
   script:
@@ -27,86 +46,56 @@ install:
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
     - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
+############################
+# Test for GFA content info
 list_chromosome:
+  <<: *test_template
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_chrom-by-sample.csv"
     - EXPECTED_MD5="0f5825e634cd1c0d67ca2ebb7565df4a"
-    # Run gratools list_chr on data
-    - gratools list_chr -g $INPUT_GRAPH --save
+    - gratools list_chr -g $INPUT_GRAPH --save # Run gratools list_chr on data
     - if [ $? -ne 0 ]; then echo "Error - gratools list_chr command failed"; exit 1; fi
-    # Test if the output file has been generated
-    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
-    # Check the MD5 checksum of the output file
-    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
+    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi # Test if the output file has been generated
+    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }') # Check the MD5 checksum of the output file
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
     - echo "Test passed - Output file created and MD5 checksum is correct."
 #  tags:
 #    - VM
-  needs:
-    - install
-  artifacts:
-    paths:
-      - ${CI_PROJECT_DIR}/GraTools_log.e
-      - ${CI_PROJECT_DIR}/GraTools_log.o
-    expire_in: 20 days
-    when: always
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
 list_samples:
+  <<: *test_template
   stage: test
   script:
     - EXPECTED_MD5="cf9528b3a4870d43ecdc9f779c2208c3"
-    # Run gratools list_samples on data
-    - GENERATED_MD5=$(gratools list_samples -g $INPUT_GRAPH | sed '1,27d' | md5sum | awk '{ print $1 }')
+    - gratools list_samples -g $INPUT_GRAPH --verbosity ERROR | sed '1,26d' > out.txt # Run gratools list_samples on data
     - if [ $? -ne 0 ]; then echo "Error gratools list_samples command failed"; exit 1; fi
-    # Check the MD5 checksum of the output file
+    - GENERATED_MD5=$(md5sum out.txt | awk '{ print $1 }') # Check the MD5 checksum of the output file
+    - echo $GENERATED_MD5
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - MD5 checksum is correct."
-#  tags:
-#    - VM
-  needs:
-    - install
-  artifacts:
-    paths:
-      - ${CI_PROJECT_DIR}/GraTools_log.e
-      - ${CI_PROJECT_DIR}/GraTools_log.o
-    expire_in: 20 days
-    when: always
+  tags:
+    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
+############################
+# Test for GFA extract
 get_fasta:
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
     - EXPECTED_MD5="f3d8047afe078642c09705c6b4c26d94"
-    # Run gratools get_fasta on data
-    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
+    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all # Run gratools get_fasta on data
     - if [ $? -ne 0 ]; then echo "Error gratools get_fasta command failed"; exit 1; fi
-    # Test if the output file has been generated
-    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
-    # Check the MD5 checksum of the output file
-    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
+    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
+    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }') # Check the MD5 checksum of the output file
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - Output file created and MD5 checksum is correct."
 #  tags:
 #    - VM
-  needs:
-    - install
-  artifacts:
-    paths:
-      - ${CI_PROJECT_DIR}/GraTools_log.e
-      - ${CI_PROJECT_DIR}/GraTools_log.o
-    expire_in: 20 days
-    when: always
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST3.*/i"
     - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
