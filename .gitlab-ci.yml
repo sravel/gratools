@@ -6,12 +6,12 @@ stages:
   - test
 
 variables:
-  PATH: /opt/venv/bin:$PATH
   DATA_TEST: "/usr/local/gratools/data-gratools" 
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
 
 # Functions that should be executed before the build script is run
 before_script:
+  - export PATH="/opt/venv/bin:$PATH"
   - echo ${CI_PROJECT_DIR}
   - echo ${CI_COMMIT_REF_NAME}
   - echo ${CI_PIPELINE_SOURCE}
