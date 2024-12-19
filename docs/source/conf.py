@@ -35,7 +35,8 @@ extensions = ['sphinx.ext.intersphinx',
               'sphinx_rtd_theme',
               'sphinx.ext.napoleon',
               'sphinx_click',
-              "click_extra.sphinx"
+              "click_extra.sphinx",
+              'sphinx.ext.graphviz'
               ]
 
 # Options pour autodoc

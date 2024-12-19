@@ -1,0 +1,65 @@
+digraph Alignment {
+    rankdir=LR;
+    node [shape=box, style=filled, fontname="Courier"];
+
+    subgraph cluster_sequences {
+        label="Samples";
+        style=rounded;
+        color=grey;
+        penwidth=0;
+
+        s1 [label="reference:"];
+        s2 [label="sample2:"];
+        s3 [label="sample3:"];
+        s4 [label="sample4:"];
+    }
+
+    subgraph cluster_unaligned {
+        label="Unaligned Sequences";
+        style=dotted;
+        color=lightgrey;  // Slightly different color
+        penwidth=0;
+
+        u1 [label="ACGGTTAAGGGCGATCGCTCGTTTT"];
+        u2 [label="ACGGTTAAGCGATCGCTCGTTTT"];
+        u3 [label="ACCGTTACGATCGAACTCG"];
+        u4 [label="ACCGTTAAGGGCGATCGAAATTTT"];
+        u1 -> u2 [style=invis];
+        u2 -> u3 [style=invis];
+        u3 -> u4 [style=invis];
+        {rank=same; u1; u2; u3; u4;}
+    }
+
+
+    subgraph cluster_alignment {
+        label="Aligned Sequences";
+        style=dotted;
+        color=grey;
+        penwidth=0;
+
+        a1 [label="ACGGTTAAGGGCGATCG--CTCGTTTT"];
+        a2 [label="ACGGTTAAG--CGATCG--CTCGTTTT"];
+        a3 [label=<AC<font color="red">C</font>GTTA----CGATCGAACTCG---->]
+        a4 [label=<AC<font color="red">C</font>GTTAAGGGCGATCGAA----TTTT>];
+        a1 -> a2 [style=invis];
+        a2 -> a3 [style=invis];
+        a3 -> a4 [style=invis];
+
+        {rank=same; a1;a2;a3;a4;} // Force alignment to same rank
+    }
+
+    // Link corresponding sample to unaligned and then aligned sequences
+    s1 -> u1 [style=dotted, color=grey];
+    s2 -> u2 [style=dotted, color=grey];
+    s3 -> u3 [style=dotted, color=grey];
+    s4 -> u4 [style=dotted, color=grey];
+
+
+    u1 -> a1 [style=dotted, color=grey];
+    u2 -> a2 [style=dotted, color=grey];
+    u3 -> a3 [style=dotted, color=grey];
+    u4 -> a4 [style=dotted, color=grey];
+
+
+
+}

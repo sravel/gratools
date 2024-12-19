@@ -617,11 +617,11 @@ class Gratools:
         self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}%")
         return segments
 
-    def display_recovery_by_depth(self, min_percent, max_percent, output_dir):
+    def display_recovery_by_depth(self, min_percent, max_percent, output_file):
         segments = self.get_recovery_by_depth(min_percent, max_percent)
 
         # if output_dir is true : generate a csv file with all segments and percentage shared
-        if output_dir:
+        if output_file:
             csv_path = str(self.gfa_path).split(".")[0] + f"_recovery_by_depth_{min_percent}%_{max_percent}%.csv"
             self.logger.info(f"Generate csv file {csv_path}")
             with open(csv_path, "wt") as f:
@@ -629,7 +629,7 @@ class Gratools:
                 for _segment in segments:
                     f.write(f"{_segment}\t{segments[_segment]}\n")
         else:
-            console = Console()
+
             # Create a rich Table object with a title
             table = Table(title=f"List of segments")
 
@@ -646,7 +646,7 @@ class Gratools:
             # Align center table in screen
             table = Align.center(table, vertical="middle")
 
-            console.print(table)
+            shared_console.print(table)
 
         self.logger.info(f"number of segments founded : {len(segments)} between {min_percent}%-{max_percent}%")
 

@@ -1,6 +1,11 @@
-.. click:: gratools.main:main_command
-   :prog: gratools
-   :nested: short
+.. _gratools_doc:
+
+gratools subcommands
+====================
+
+.. contents:: Table of Contents
+   :depth: 2
+   :backlinks: entry
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
