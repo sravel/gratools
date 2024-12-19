@@ -8,7 +8,7 @@ from .Gratools import Gratools
 from .useful_function import validate_percentage_or_int, CustomGroup, CustomCommand
 from .logger_config import configure_logger, shared_console
 
-LOG_LEVELS = ['DEBUG', 'INFO']
+LOG_LEVELS = ['DEBUG', 'INFO', 'ERROR']
 # Thème pour le formatage d'aide
 
 CONTEXT_SETTINGS = Context.settings(
