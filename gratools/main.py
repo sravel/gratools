@@ -68,7 +68,6 @@ def common_options_decorator(func):
         )
     )
 
-
 # Décorateur pour appliquer la configuration du logger
 def configure_logging(func):
     def wrapper(ctx, *args, **kwargs):
@@ -234,7 +233,6 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples
     gratools.segments_info(shared_min=shared_samples_min, specific_max=specific_samples_max,
                            filter_len=filter_len)
 
-
 @command("specific_and_shared_segments", cls=CustomCommand,
          short_help="Shared and specific nodes",
          help="""Compares segments between two groups of samples.
@@ -260,6 +258,20 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
     gratools.specific_and_shared_segments(sample_list_a_path=sample_list_a_path,
                                           sample_list_b_path=sample_list_b_path,
                                           filter_len=filter_len)
+
+@command("recovery_by_depth", short_help="List nodes shared by a percentage of individuals", context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
+@option_group("Recovery by depth Options",
+              option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage'),
+              option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage'),
+              option('--saved_file/--no_saved_file', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
+@common_options_decorator
+@click.pass_context
+@configure_logging
+def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, suffix, percent_min, percent_max, saved_file):
+    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_dir=saved_file)
+
+
 
 
 @command("shell_completion", cls=CustomCommand,
@@ -319,12 +331,19 @@ main_command.section(
 main_command.section(
     'GFA analysis',
     segments_info,
-    specific_and_shared_segments
+    specific_and_shared_segments,
+    recovery_by_depth
 )
 
 # Subcommands that are not assigned to a specific section
 # populate the "default section"
 main_command.add_command(shell_completion)
+
+def gratools_command(ctx, func):
+    try:
+        func
+    except Exception as e:
+        ctx.obj['logger'].error(f"Error: {e}", exc_info=True)
 
 if __name__ == "__main__":
     main_command()
