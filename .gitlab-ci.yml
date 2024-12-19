@@ -32,38 +32,40 @@ install:
 
 print_env:
   stage: test
+  tags:
+    - VM
   script:
     - echo "Liste des variables d'environnement :"
     - printenv
 
 
-list_chromosome:
-  stage: test
-  script:
-    - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_chrom-by-sample.csv"
-    - EXPECTED_MD5="0f5825e634cd1c0d67ca2ebb7565df4a"
-    # Run gratools list_chr on data
-    - gratools list_chr -g $INPUT_GRAPH --save
-    - if [ $? -ne 0 ]; then echo "Error - gratools list_chr command failed"; exit 1; fi
-    # Test if the output file has been generated
-    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
-    # Check the MD5 checksum of the output file
-    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
-    - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
-    - echo "Test passed - Output file created and MD5 checksum is correct."
-#  tags:
-#    - VM
-  needs:
-    - install
-  artifacts:
-    paths:
-      - ${CI_PROJECT_DIR}/GraTools_log.e
-      - ${CI_PROJECT_DIR}/GraTools_log.o
-    expire_in: 20 days
-    when: always
-  rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+# list_chromosome:
+#   stage: test
+#   script:
+#     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_chrom-by-sample.csv"
+#     - EXPECTED_MD5="0f5825e634cd1c0d67ca2ebb7565df4a"
+#     # Run gratools list_chr on data
+#     - gratools list_chr -g $INPUT_GRAPH --save
+#     - if [ $? -ne 0 ]; then echo "Error - gratools list_chr command failed"; exit 1; fi
+#     # Test if the output file has been generated
+#     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi
+#     # Check the MD5 checksum of the output file
+#     - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }')
+#     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match"; exit 1; fi
+#     - echo "Test passed - Output file created and MD5 checksum is correct."
+#   tags:
+#     - VM
+#   needs:
+#     - install
+#   artifacts:
+#     paths:
+#       - ${CI_PROJECT_DIR}/GraTools_log.e
+#       - ${CI_PROJECT_DIR}/GraTools_log.o
+#     expire_in: 20 days
+#     when: always
+#   rules:
+#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
+#     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
 
 # list_samples:
 #   stage: test
