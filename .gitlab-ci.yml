@@ -25,6 +25,7 @@ install:
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
 list_chromosome:
   stage: test
@@ -53,6 +54,7 @@ list_chromosome:
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
 list_samples:
   stage: test
@@ -77,6 +79,7 @@ list_samples:
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
 get_fasta:
   stage: test
@@ -106,3 +109,4 @@ get_fasta:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST3.*/i"
     - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request

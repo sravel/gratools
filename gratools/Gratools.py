@@ -556,7 +556,6 @@ class Gratools:
             gfa_link_list.update(sub_graph.gfa_link_list)
             self.logger.info(f"Sample {sample} have {len(sub_graph.gfa_walk_list)} walks")
             gfa_walk_list.update(sub_graph.gfa_walk_list)
-        # TODO: gzip file?
 
         if prefix == '': #if the option prefix is default or empty use the self.prefix
             used_prefix = self.prefix
