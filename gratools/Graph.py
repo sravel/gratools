@@ -13,6 +13,8 @@ from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed, FIRST_COMPLETED, wait
+
 
 def human_sort_key(s):
     """
@@ -309,22 +311,51 @@ class SubGraph:
 @dataclass
 class GFA:
     """
-    A class to parse and process GFA files, including handling BAM files and extracting segments and links.
+    Class GFA manages processing of a GFA (Graph Alignment) file, handling various components, including headers, segments,
+    links, and walks. It integrates with logging, threading, and progress monitoring tools to perform file parsing, data
+    storage, and data transformation tasks.
 
-    Attributes:
-        gfa_path (Path): The path to the GFA file.
-        gfa_name (str): The name of the GFA file.
-        version (float): The version of the GFA file.
-        header_gfa (list): The header information from the GFA file.
-        sample_reference (str): The reference sample from the GFA file.
-        bam_segments_file (Path): The path to the BAM segments file.
-        dict_link_SA_SB (defaultdict): A dictionary of links between segments.
-        dict_samples_chrom (defaultdict): A dictionary of sample chromosomes.
-        dict_segments_size (defaultdict): A dictionary of segment sizes.
-        dict_segments_samples (defaultdict): A dictionary of segment samples.
-        works_path (Path): The path to the working directory.
-        bed_path (Path): The path to the BED files directory.
-        bam_path (Path): The path to the BAM files directory.
+    This class is designed to parse a Graph Fragment Assembly (GFA) file, extract relevant information, and organize it
+    for downstream data analysis and file generation. It includes functionality to process headers, segments, links, and
+    walks, save data to specific folder structures, and generate BAM and BED files. Additionally, this class offers
+    optimization with threading and progress bars to track file parsing and sorting operations.
+
+    Attributes
+    ----------
+    gfa_path : Path
+        Path to the GFA file.
+    threads : int
+        Number of threads to use for operations.
+    logger : logging.Logger
+        Logger object for logging progress and details.
+    gfa_name : str
+        Name of the GFA file without extensions.
+    version : float
+        Version extracted from the GFA header.
+    header_gfa : list
+        List to store header lines from the GFA file.
+    sample_reference : str
+        Reference sample name extracted from the GFA header.
+    bam_segments_file : Path
+        Path to the BAM file corresponding to extracted segments.
+    dict_link_SA_SB : defaultdict
+        Dictionary for storing links between segments in the GFA file.
+    dict_samples_chrom : defaultdict
+        Dictionary mapping samples to their chromosomes with fragment details.
+    dict_segments_size : defaultdict
+        Dictionary to store the size information for each segment.
+    dict_segments_samples : defaultdict
+        Dictionary mapping segments to respective samples.
+    dict_samples_bed : defaultdict
+        Dictionary mapping samples to their BED files.
+    works_path : Path
+        Path to the working directory where processed files and data will be stored.
+    bed_path : Path
+        Path to the folder where BED files will be stored.
+    bam_path : Path
+        Path to the folder where BAM files will be stored.
+    found_minigraph : bool
+        Flag to indicate detection of 'MINIGRAPH' in the samples.
     """
     gfa_path: Path
     threads: int = 1
@@ -384,13 +415,13 @@ class GFA:
         self.save_header()
         self.save_samples_bed()
         # Affichage des statistiques finales
-        print("Summary of line types:")
-        for line_type, count in self.line_type_counts.items():
-            print(f"{line_type}: {count} lines")
+        # print("Summary of line types:")
+        # for line_type, count in self.line_type_counts.items():
+        #     print(f"{line_type}: {count} lines")
 
     def save_header(self):
         """Save the header information in a text file."""
-        self.logger.info(f"Saving header {self.header_gfa_file}")
+        self.logger.info(f"Saving header")
         with open(self.header_gfa_file, "w") as f:
             # add name of GFA to check if same as bam and bed
             txt_header = "\n".join(self.header_gfa)
@@ -413,20 +444,27 @@ class GFA:
         nb_bed = len(self.dict_samples_bed)
         self.logger.info(f"Sorting samples chromosomes, and segments in {nb_bed} BED file")
         # Initialiser la barre de progression
-        task_id = self.progress.add_task(f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed, visible=True)
-        with self.progress:
-            for sample, bed_file in self.dict_samples_bed.items():
-                # Ferme le fichier avant de procéder avec le tri
-                bed_file.close()
-                bed_path = bed_file.name
-                sample_bed = BedTool(bed_path)
-                # Trie le fichier BED en utilisant pybedtools avec des options de tri spécifiques si nécessaire
-                sorted_bed = sample_bed.sort()
-                # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
-                sorted_bed.saveas(bed_path)
-                # Mettre à jour la barre de progression
-                self.progress.update(task_id, advance=1)
+        task_id = self.progress.add_task(
+            f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed,
+            visible=True)
 
+        def process_bed_file(sample, bed_file):
+            # Ferme le fichier avant de procéder avec le tri
+            bed_file.close()
+            bed_path = bed_file.name
+            sample_bed = BedTool(bed_path)
+            # Trie le fichier BED en utilisant pybedtools avec des options de tri spécifiques si nécessaire
+            sorted_bed = sample_bed.sort()
+            # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
+            sorted_bed.saveas(bed_path)
+            # Mettre à jour la barre de progression
+            self.progress.update(task_id, advance=1)
+
+        with self.progress:
+            with ThreadPoolExecutor() as executor:
+                futures = [executor.submit(process_bed_file, sample, bed_file) for sample, bed_file in
+                           self.dict_samples_bed.items()]
+                wait(futures)
 
     def parse_gfa(self):
         """
@@ -436,8 +474,8 @@ class GFA:
         The function updates the header information, writes to a BAM file, builds a dictionary,
         and processes the walk line.
         """
-        self.logger.info(f"Creating Gratools files {self.works_path}")
-        self.logger.info(f"Reading GFA {self.gfa_path.name}")
+        self.logger.info(f"Creating Gratools files into: {self.works_path}")
+        self.logger.info(f"Reading GFA '{self.gfa_path.name}'")
         header = {'HD': {'VN': f'1.0'}}
         if self.gfa_path.exists() and self.gfa_path.is_file():
             open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
@@ -477,6 +515,8 @@ class GFA:
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
         self.progress.remove_task(task_id)
+        if self.found_minigraph:
+            self.logger.warning(f"Found sample 'MINIGRAPH'. This sample will be ignored but check issue https://github.com/ComparativeGenomicsToolkit/cactus/pull/1050")
 
 
     def _parse_walk_line(self, line):
@@ -484,7 +524,6 @@ class GFA:
         type_line, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
         if "MINIGRAPH" in sample_name.upper():
             if not self.found_minigraph:
-                self.logger.warning(f"Found sample MINIGRAPH. This sample will be ignored.")
                 self.found_minigraph = True
             return
         # Mise à jour du compteur de type de ligne
@@ -649,9 +688,9 @@ class GratoolsBam:
         # test if indes exist or time of index is older than bam
         if self.bam_path.exists() and not bam_index_path.exists() or self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
             if  bam_index_path.exists() and self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
-                self.logger.info(f"Re-indexing BAM file {self.bam_path.name} because index is older than {bam_index_path.name} bam")
+                self.logger.info(f"Re-indexing BAM file '{self.bam_path.name}' because index is older than '{bam_index_path.stem}'")
             else:
-                self.logger.info(f"Indexing BAM file {self.bam_path.name}")
+                self.logger.info(f"Indexing BAM file '{self.bam_path.name}'")
             index(self.bam_path.as_posix())
 
     def _nb_segments_total(self) -> int:
@@ -724,7 +763,7 @@ class GratoolsBam:
         """
         segment_tag_path = self.bam_path.parent / "segments_tag.bam"
         nb_segments = len(dict_segments_samples)
-        self.logger.info(f"Tagging {nb_segments} segments in BAM file: {self.bam_path.name}")
+        self.logger.info(f"Tagging {nb_segments} segments in BAM file: '{self.bam_path.name}'")
 
         with (AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
               AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
