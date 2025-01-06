@@ -79,7 +79,7 @@ def configure_logging(func):
         threads = ctx.params.get('threads', 1)
         logger = configure_logger('GraTools', log_path, verbosity)
         shared_console.print(f'\n{header_tool}\n')
-        logger.info(f'Verbosity: {verbosity}')
+        logger.info(f'Verbosity: "{verbosity}"')
         logger.info(f'Number of threads: {threads}')
         logger.info(f'Log file path: {log_path}')
         return func(ctx, *args, **kwargs)
