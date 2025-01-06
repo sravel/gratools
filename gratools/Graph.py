@@ -13,6 +13,8 @@ from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed, FIRST_COMPLETED, wait
+
 
 def human_sort_key(s):
     """
@@ -65,13 +67,39 @@ class SubGraph:
         else:
             self.logger.error(f"The file {self.bed_path} is not a bed file")
 
+    def compute_intersection(self, regions=False):
+        """
+        Compute the intersection of BED regions for each region in the list/dict of regions.
+        Args:
+            regions (list[dict]): List of regions with 'chromosome', 'start', 'stop'.
+        """
+        if not regions:
+            regions = [{"chromosome": self.chromosome, "start": self.start, "stop": self.stop}]
 
-    def compute_intersection(self, list_chromosomes=None):
-        """Compute the intersection of BED regions."""
-        # TODO: use list of chromosomes
-        sample_bed = BedTool(self.bed_path)
-        extract_bed = BedTool(f'{self.chromosome} {self.start} {self.stop}', from_string=True)
-        self.intersect_bed = sample_bed.intersect(extract_bed, wa=True)
+        # Validate input regions
+        if not regions or not isinstance(regions, list):
+            self.logger.error("No valid regions provided for intersection.")
+
+        # Load BED file
+        try:
+            self.intersect_bed = BedTool(self.bed_path)
+        except Exception as e:
+            self.logger.error(f"Failed to load BED file: {e}")
+        intersected_results = []
+        for region in regions:
+            extract_bed = BedTool(f'{region["chromosome"]} {region["start"]} {region["stop"]}', from_string=True)
+            intersect = self.intersect_bed.intersect(extract_bed, wa=True)
+            self.logger.debug(f"Intersection for {region}: {len(intersect)} records")
+            if len(intersect) > 0:
+                intersected_results.append(intersect)
+        # Handle case where no intersections were found
+        if not intersected_results:
+            self.logger.error("No intersections found for the provided regions.")
+        # Merge all intersections into one BedTool object
+        if len(intersected_results) == 1:
+            self.intersect_bed = intersected_results[0]  # Single result, no need to concatenate
+        else:
+            self.intersect_bed = BedTool.cat(*intersected_results, postmerge=False)
 
     def build_walks(self):
         """Build the walks from the intersected BED regions."""
@@ -140,6 +168,9 @@ class SubGraph:
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(list_segments=list(self.segment_id_set))
 
     def get_chr_pos(self,progress_dict, task_id):
+        """
+        Optimized method to find the chromosome positions for the first and last segments of a sample.
+        """
         self.progress_dict = progress_dict
         self.task_id = task_id
         self.progress_dict[self.task_id] = {
@@ -161,52 +192,47 @@ class SubGraph:
                     break
         #click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
         # check if segment_id_first and segment_id_last are not empty
-        if not self.segment_id_first and not self.segment_id_last:
+        if not self.segment_id_first or not self.segment_id_last:
             self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
             self.progress_dict[self.task_id] = {
                 "progress": 5,
                 "total": 5,
                 "description": f"[yellow]WARNING: Sample '{self.sample_name}' not found in sub-graph"
             }
-        else:
+            return
 
-            #print(self.bed_path)
-            # ouvrir le bed avec pandas et chercher le segment_id_first et segment_id_last
-            # Créer des listes pour stocker les résultats finaux
-            df_first_list = []
-            df_last_list = []
-            # count number of lines
-            nb_lines = sum(1 for line in open(self.bed_path))
-            self.progress_dict[self.task_id] = {
-                "progress": 3,
-                "total": 5,
-                "description": f"[cyan]'{self.sample_name}': Read bed to search chr pos of first and end segment"
-            }
-            # Lecture itérative du fichier CSV par morceaux
-            df_iter = read_csv(self.bed_path, sep="\t", header=None,
-                                  names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
-                                  dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str,
-                                         "fragment": str, "haplotype_index": str},
-                                  engine='c', iterator=True, low_memory=False, memory_map=True,
-                                  chunksize=1000000)  # chunksize à ajuster selon la mémoire disponible
+        #print(self.bed_path)
+        # Task progress: Reading BED file
+        self.progress_dict[self.task_id] = {
+            "progress": 3,
+            "total": 5,
+            "description": f"[cyan]'{self.sample_name}': Read BED to search chr pos of first and end segment"
+        }
 
-            for chunk in df_iter:
-                # Supprimer les signes + et - au début du segment_id
-                chunk["segment_id"] = chunk["segment_id"].str.lstrip('+-')
+        # Initialize results containers
+        df_first_list, df_last_list = [], []
+        # Process BED file in chunks
+        chunk_iter = read_csv(
+            self.bed_path, sep="\t", header=None,
+            names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
+            dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str},
+            engine="c", iterator=True, low_memory=False, memory_map=True, chunksize=1_000_000
+        )
 
-                # Filtrer les segments d'intérêt et les ajouter aux listes
-                df_first_chunk = chunk[chunk["segment_id"] == self.segment_id_first]
-                df_last_chunk = chunk[chunk["segment_id"] == self.segment_id_last]
-
-                if not df_first_chunk.empty:
-                    df_first_list.append(df_first_chunk)
-
-                if not df_last_chunk.empty:
-                    df_last_list.append(df_last_chunk)
+        for chunk in chunk_iter:
+            # Supprimer les signes + et - au début du segment_id
+            chunk["segment_id"] = chunk["segment_id"].str.lstrip("+-")
+            # Filtrer les segments d'intérêt et les ajouter aux listes
+            df_first_list.append(chunk[chunk["segment_id"] == self.segment_id_first])
+            df_last_list.append(chunk[chunk["segment_id"] == self.segment_id_last])
 
             # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
             df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
             df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
+
+            if df_first.empty or df_last.empty:
+                self.logger.error("No matching segments found in the BED file.")
+                return
             #print(df_first)
             # df_last = df[df["segment_id"] == self.segment_id_last]
             #print(df_last)
@@ -215,27 +241,35 @@ class SubGraph:
                 print(df_first)
                 print(df_last)
 
-            chromosome_first = df_first["chromosome"].values[0]
-            chromosome_last = df_last["chromosome"].values[0]
+            chromosome_first, chromosome_last = df_first["chromosome"].iloc[0], df_last["chromosome"].iloc[0]
 
             if chromosome_first == chromosome_last:
-                self.chromosome = chromosome_first
-            # chromosome to chromosome
-            if chromosome_first == chromosome_last:
-                self.chromosome = chromosome_first
-                self.start = min(df_first["start"].values[0], df_last["start"].values[0])
-                self.stop = max(df_first["stop"].values[0], df_last["stop"].values[0])
-                self.compute_intersection()
-                self.build_walks()
-                self.build_segments()
+                # Single chromosome case
+                regions = [{"chromosome": chromosome_first,
+                            "start": min(df_first["start"].iloc[0], df_last["start"].iloc[0]),
+                            "stop": max(df_first["stop"].iloc[0], df_last["stop"].iloc[0])}]
+            else:
+                # Multi-chromosome case
+                regions = [
+                    {"chromosome": chromosome_first,
+                     "start": df_first["start"].iloc[0],
+                     "stop": df_first["stop"].iloc[0]},
+                    {"chromosome": chromosome_last,
+                     "start": df_last["start"].iloc[0],
+                     "stop": df_last["stop"].iloc[0]}
+                ]
+
+                # Step 4: Process regions
+            self.compute_intersection(regions)
+            self.build_walks()
+            self.build_segments()
+
+            # Log completion
             self.progress_dict[self.task_id] = {
                 "progress": 5,
                 "total": 5,
                 "description": f"[cyan]'{self.sample_name}': End processing"
-                }
-
-            # chromosome to 2 chromosome
-            #elif df_first["chromosome"].values[0] != df_last["chromosome"].values[0]:
+            }
 
     def build_fasta(self):
 
@@ -277,22 +311,51 @@ class SubGraph:
 @dataclass
 class GFA:
     """
-    A class to parse and process GFA files, including handling BAM files and extracting segments and links.
+    Class GFA manages processing of a GFA (Graph Alignment) file, handling various components, including headers, segments,
+    links, and walks. It integrates with logging, threading, and progress monitoring tools to perform file parsing, data
+    storage, and data transformation tasks.
 
-    Attributes:
-        gfa_path (Path): The path to the GFA file.
-        gfa_name (str): The name of the GFA file.
-        version (float): The version of the GFA file.
-        header_gfa (list): The header information from the GFA file.
-        sample_reference (str): The reference sample from the GFA file.
-        bam_segments_file (Path): The path to the BAM segments file.
-        dict_link_SA_SB (defaultdict): A dictionary of links between segments.
-        dict_samples_chrom (defaultdict): A dictionary of sample chromosomes.
-        dict_segments_size (defaultdict): A dictionary of segment sizes.
-        dict_segments_samples (defaultdict): A dictionary of segment samples.
-        works_path (Path): The path to the working directory.
-        bed_path (Path): The path to the BED files directory.
-        bam_path (Path): The path to the BAM files directory.
+    This class is designed to parse a Graph Fragment Assembly (GFA) file, extract relevant information, and organize it
+    for downstream data analysis and file generation. It includes functionality to process headers, segments, links, and
+    walks, save data to specific folder structures, and generate BAM and BED files. Additionally, this class offers
+    optimization with threading and progress bars to track file parsing and sorting operations.
+
+    Attributes
+    ----------
+    gfa_path : Path
+        Path to the GFA file.
+    threads : int
+        Number of threads to use for operations.
+    logger : logging.Logger
+        Logger object for logging progress and details.
+    gfa_name : str
+        Name of the GFA file without extensions.
+    version : float
+        Version extracted from the GFA header.
+    header_gfa : list
+        List to store header lines from the GFA file.
+    sample_reference : str
+        Reference sample name extracted from the GFA header.
+    bam_segments_file : Path
+        Path to the BAM file corresponding to extracted segments.
+    dict_link_SA_SB : defaultdict
+        Dictionary for storing links between segments in the GFA file.
+    dict_samples_chrom : defaultdict
+        Dictionary mapping samples to their chromosomes with fragment details.
+    dict_segments_size : defaultdict
+        Dictionary to store the size information for each segment.
+    dict_segments_samples : defaultdict
+        Dictionary mapping segments to respective samples.
+    dict_samples_bed : defaultdict
+        Dictionary mapping samples to their BED files.
+    works_path : Path
+        Path to the working directory where processed files and data will be stored.
+    bed_path : Path
+        Path to the folder where BED files will be stored.
+    bam_path : Path
+        Path to the folder where BAM files will be stored.
+    found_minigraph : bool
+        Flag to indicate detection of 'MINIGRAPH' in the samples.
     """
     gfa_path: Path
     threads: int = 1
@@ -332,6 +395,8 @@ class GFA:
 
         # Initialisation spécifique pour dict_link_SA_SB avec des structures par défaut
         #self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
+        # Initialisation du compteur pour les types de lignes
+        self.line_type_counts = Counter()
 
         self.progress =  Progress(
             TextColumn("[bold blue]{task.description}"),  # Description de la tâche
@@ -349,10 +414,14 @@ class GFA:
         self.save_samples_chrom()
         self.save_header()
         self.save_samples_bed()
+        # Affichage des statistiques finales
+        # print("Summary of line types:")
+        # for line_type, count in self.line_type_counts.items():
+        #     print(f"{line_type}: {count} lines")
 
     def save_header(self):
         """Save the header information in a text file."""
-        self.logger.info(f"Saving header {self.header_gfa_file}")
+        self.logger.info(f"Saving header")
         with open(self.header_gfa_file, "w") as f:
             # add name of GFA to check if same as bam and bed
             txt_header = "\n".join(self.header_gfa)
@@ -362,7 +431,7 @@ class GFA:
         """Save the samples and their corresponding chromosomes in a text file."""
         self.logger.info(f"Saving samples and corresponding chromosomes")
         with open(self.works_path / "samples_chrom.txt", "w") as f:
-            for sample in sorted(self.dict_samples_chrom.keys(), key=human_sort_key):
+            for sample in self.dict_samples_chrom.keys():
                 dict_chroms = self.dict_samples_chrom[sample]
                 for chrom in sorted(dict_chroms.keys(), key=human_sort_key):
                     fragments = dict_chroms[chrom]
@@ -375,20 +444,27 @@ class GFA:
         nb_bed = len(self.dict_samples_bed)
         self.logger.info(f"Sorting samples chromosomes, and segments in {nb_bed} BED file")
         # Initialiser la barre de progression
-        task_id = self.progress.add_task(f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed, visible=True)
-        with self.progress:
-            for sample, bed_file in self.dict_samples_bed.items():
-                # Ferme le fichier avant de procéder avec le tri
-                bed_file.close()
-                bed_path = bed_file.name
-                sample_bed = BedTool(bed_path)
-                # Trie le fichier BED en utilisant pybedtools avec des options de tri spécifiques si nécessaire
-                sorted_bed = sample_bed.sort()
-                # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
-                sorted_bed.saveas(bed_path)
-                # Mettre à jour la barre de progression
-                self.progress.update(task_id, advance=1)
+        task_id = self.progress.add_task(
+            f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed,
+            visible=True)
 
+        def process_bed_file(sample, bed_file):
+            # Ferme le fichier avant de procéder avec le tri
+            bed_file.close()
+            bed_path = bed_file.name
+            sample_bed = BedTool(bed_path)
+            # Trie le fichier BED en utilisant pybedtools avec des options de tri spécifiques si nécessaire
+            sorted_bed = sample_bed.sort()
+            # Sauvegarde le fichier trié (vous pouvez remplacer le fichier original ou en créer un nouveau)
+            sorted_bed.saveas(bed_path)
+            # Mettre à jour la barre de progression
+            self.progress.update(task_id, advance=1)
+
+        with self.progress:
+            with ThreadPoolExecutor() as executor:
+                futures = [executor.submit(process_bed_file, sample, bed_file) for sample, bed_file in
+                           self.dict_samples_bed.items()]
+                wait(futures)
 
     def parse_gfa(self):
         """
@@ -398,15 +474,14 @@ class GFA:
         The function updates the header information, writes to a BAM file, builds a dictionary,
         and processes the walk line.
         """
-        self.logger.info(f"Creating Gratools files {self.works_path}")
-        self.logger.info(f"Reading GFA {self.gfa_path.name}")
+        self.logger.info(f"Creating Gratools files into: {self.works_path}")
+        self.logger.info(f"Reading GFA '{self.gfa_path.name}'")
         header = {'HD': {'VN': f'1.0'}}
         if self.gfa_path.exists() and self.gfa_path.is_file():
             open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
 
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
-        # Initialisation du compteur pour les types de lignes
-        line_type_counts = Counter()
+
         # Création de la tâche de progression
         task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
         with (open_fn(self.gfa_path, "rt") as gfa_file_in,
@@ -419,8 +494,6 @@ class GFA:
                 line = line.strip("\n")
 
                 line_type = line[0]  # Premier caractère pour identifier le type
-                # Mise à jour du compteur de type de ligne
-                line_type_counts[line[0]] += 1
                 # Si le type change, mettre à jour la description
                 if line_type != current_type:
                     current_type = line_type
@@ -436,25 +509,25 @@ class GFA:
                 elif line.startswith("S"):
                     self._write_bam(line, bam_file_out)
                 # Select Link line
-                # elif line.startswith("L"):
-                #     self._parse_link_line(line)
+                elif line.startswith("L"):
+                    self._parse_link_line(line)
                 # Select Walk line
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
         self.progress.remove_task(task_id)
-        # Affichage des statistiques finales
-        # print("Summary of line types:")
-        # for line_type, count in line_type_counts.items():
-        #     print(f"{line_type}: {count} lines")
+        if self.found_minigraph:
+            self.logger.warning(f"Found sample 'MINIGRAPH'. This sample will be ignored but check issue https://github.com/ComparativeGenomicsToolkit/cactus/pull/1050")
+
 
     def _parse_walk_line(self, line):
         """Parse a walk line from a GFA file to extract relevant information."""
-        _, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
+        type_line, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
         if "MINIGRAPH" in sample_name.upper():
             if not self.found_minigraph:
-                self.logger.warning(f"Found sample MINIGRAPH. This sample will be ignored.")
                 self.found_minigraph = True
             return
+        # Mise à jour du compteur de type de ligne
+        self.line_type_counts[type_line] += 1
         # Ensure the sample and chromosome entries exist in the dictionary
         if sample_name not in self.dict_samples_chrom:
             self.dict_samples_chrom[sample_name] = {}
@@ -496,7 +569,10 @@ class GFA:
 
     def _parse_link_line(self, line):
         """Build a dictionary to store the links between segments in a GFA file."""
-        _, seg_id_1, orient_seg_1, seg_id_2, orient_seg_2, *_ = line.split("\t")
+        type_line, seg_id_1, orient_seg_1, seg_id_2, orient_seg_2, *_ = line.split("\t")
+        # Mise à jour du compteur de type de ligne
+        self.line_type_counts[type_line] += 1
+        return
         # Remplacement de l'orientation par 1 pour "+" et -1 pour "-"
         orient_seg_1 = 1 if orient_seg_1 == "+" else -1
         orient_seg_2 = 1 if orient_seg_2 == "+" else -1
@@ -537,7 +613,9 @@ class GFA:
             - The "SW" tag is commented out in the AlignedSegment object.
 
         """
-        _, seg_id, sequence, *supp = line.split("\t")
+        type_line, seg_id, sequence, *supp = line.split("\t")
+        # Mise à jour du compteur de type de ligne
+        self.line_type_counts[type_line] += 1
         # add segment size to dict
         self.dict_segments_size[seg_id] = len(sequence)
 
@@ -610,9 +688,9 @@ class GratoolsBam:
         # test if indes exist or time of index is older than bam
         if self.bam_path.exists() and not bam_index_path.exists() or self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
             if  bam_index_path.exists() and self.bam_path.stat().st_mtime > bam_index_path.stat().st_mtime:
-                self.logger.info(f"Re-indexing BAM file {self.bam_path.name} because index is older than {bam_index_path.name} bam")
+                self.logger.info(f"Re-indexing BAM file '{self.bam_path.name}' because index is older than '{bam_index_path.stem}'")
             else:
-                self.logger.info(f"Indexing BAM file {self.bam_path.name}")
+                self.logger.info(f"Indexing BAM file '{self.bam_path.name}'")
             index(self.bam_path.as_posix())
 
     def _nb_segments_total(self) -> int:
@@ -685,7 +763,7 @@ class GratoolsBam:
         """
         segment_tag_path = self.bam_path.parent / "segments_tag.bam"
         nb_segments = len(dict_segments_samples)
-        self.logger.info(f"Tagging {nb_segments} segments in BAM file: {self.bam_path.name}")
+        self.logger.info(f"Tagging {nb_segments} segments in BAM file: '{self.bam_path.name}'")
 
         with (AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
               AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out,
