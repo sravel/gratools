@@ -111,7 +111,6 @@ extract_sub_graph:
     - if [ $? -ne 0 ]; then echo "Error gratools extract_sub_graph command failed"; exit 1; fi
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
     - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }') # Check the MD5 checksum of the output file
-    - echo $GENERATED_MD5
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - Output file created and MD5 checksum is correct."
 #  tags:
