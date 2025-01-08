@@ -110,12 +110,11 @@ extract_sub_graph:
     - gratools extract_sub_graph -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr08 --start 10000 --end 15000 # Run gratools get_fasta on data
     - if [ $? -ne 0 ]; then echo "Error gratools extract_sub_graph command failed"; exit 1; fi
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
-    - echo $(ls -l ${OUTPUT_FILE} | awk '{print $5}') # Trying to explain the MD5 sum difference
     - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }') # Check the MD5 checksum of the output file
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - Output file created and MD5 checksum is correct."
-#  tags:
-#    - VM
+  tags:
+    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST4.*/i"
     - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
