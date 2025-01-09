@@ -322,6 +322,63 @@ Then reload your .bashrc or .zshrc
         The completion script has been saved to {fish_completion_path}
         """)
 
+
+# ==========================
+# SECRET COMMAND
+# ==========================
+@main_command.command(name="secret", hidden=True)
+def secret_command():
+    """A secret command that displays an ASCII animation."""
+    display_text = r"""
+        ____                 __________               ____          
+      6MMMMMb/               MMMMMMMMMM               `MM          
+     8P    YM               /   MM     \               MM          
+    6M      Y ___  __    ___    MM   _____     _____   MM   ____   
+    MM        `MM 6MM  6MMMMb   MM  6MMMMMb   6MMMMMb  MM  6MMMMb\
+    MM         MM69 " 8M'  `Mb  MM 6M'   `Mb 6M'   `Mb MM MM'    `
+    MM     ___ MM'        ,oMM  MM MM     MM MM     MM MM YM.     
+    MM     `M' MM     ,6MM9'MM  MM MM     MM MM     MM MM  YMMMMb 
+    YM      M  MM     MM'   MM  MM MM     MM MM     MM MM      `Mb
+     8b    d9  MM     MM.  ,MM  MM YM.   ,M9 YM.   ,M9 MM L    ,MM
+      YMMMMM9  _MM_    `YMMM9'Yb_MM_ YMMMMM9   YMMMMM9 _MM_MYMMMM9
+        \                                    /                /
+        /''A''\          /''''''\           /     /''''A'''''\ 
+   ..GC|       |..ATG...C...CG...T....TAG..'..GC|            |..
+        \..C../      \.............../            \...TATA.../
+        """
+
+    from rich.text import Text
+    from rich.live import Live
+    from rich.panel import Panel
+    from time import sleep
+    from random import choice
+
+    def random_color():
+        colors = ["bright_red", "bright_green", "bright_blue", "bright_yellow", "bright_magenta", "bright_cyan", "bright_white"]
+        return choice(colors)
+
+    with Live(Panel(""), refresh_per_second=10, screen=True) as live:
+        display_frame = ""
+        frames = display_text.split('\n')
+        for frame in frames:
+            color = random_color()
+            display_frame += f"[{color}] {frame.rstrip()} [/{color}]\n"
+            live.update(Panel(display_frame, height=len(frames)+5))
+            sleep(0.2)
+        # Ajouter des emojis et faire clignoter le texte final
+        final_message = f"{display_frame}\n🎉  🎊 Tu as trouvé l'easter egg !  🎈 🎁 \n"
+
+        for _ in range(5):  # Faire clignoter 5 fois
+            live.update(Panel(final_message, height=len(frames)+5))
+            sleep(0.5)
+            live.update(Panel( f"{display_frame}\n", height=len(frames)+5))
+            sleep(0.5)
+        # Afficher le message final sans clignotement
+        live.update(Panel(final_message, height=len(frames)+5))
+        sleep(1.5)
+
+    shared_console.print(final_message)
+
 # ==========================
 # SECTIONS AND REGISTRY
 # ==========================
