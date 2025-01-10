@@ -6,29 +6,51 @@ from rich.theme import Theme
 from .logger_config import shared_console
 
 class CustomCommand(Command):
-    """Commande personnalisée pour ajouter un en-tête à l'aide."""
+    """Custom command to add a specific header to the help."""
 
     def get_help(self, ctx):
-        # Ajout de l'en-tête spécifique aux sous-commandes
+        # Add the specific header to subcommands
         shared_console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
 class CustomGroup(Group):
-    """Groupe personnalisé pour ajouter un en-tête et gérer les sous-commandes."""
+    """Custom group to add a header and manage subcommands."""
 
     def command(self, *args, **kwargs):
-        # Surcharge pour utiliser CustomCommand pour toutes les sous-commandes
+        # Override to use CustomCommand for all subcommands
         kwargs.setdefault("cls", CustomCommand)
         return super().command(*args, **kwargs)
 
     def get_help(self, ctx):
-        # Ajout de l'en-tête pour le groupe principal
+        # Add the header for the main group
         shared_console.print(f"{header_tool}")
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
 def validate_percentage_or_int(ctx, param, value):
+    """
+    Validate that the input value is either a valid percentage (0-1) or an integer.
+
+    Parameters
+    ----------
+    ctx : click.Context
+        The click context.
+    param : click.Parameter
+        The click parameter being validated.
+    value : str
+        The input value to validate.
+
+    Returns
+    -------
+    int or float
+        The validated value as an integer or a float representing a percentage.
+
+    Raises
+    ------
+    BadParameter
+        If the input value is not a valid integer or percentage.
+    """
     try:
         # Try to convert to float first
         float_value = float(value)
@@ -42,4 +64,3 @@ def validate_percentage_or_int(ctx, param, value):
             raise BadParameter(f"{value} is not a valid percentage (0-1).")
     except ValueError:
         raise BadParameter(f"{value} is not a valid integer or percentage.")
-
