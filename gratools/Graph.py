@@ -108,8 +108,8 @@ class SubGraph:
         self.segment_id_set = OrderedDict()
         if self.progress_dict:
             self.progress_dict[self.task_id] = {
-                "progress": 4,
-                "total": 5,
+                "progress": 5,
+                "total": 7,
                 "description": f"[cyan]'{self.sample_name}': Building walks and links"
             }
         for i, line in enumerate(self.intersect_bed):
@@ -158,8 +158,8 @@ class SubGraph:
     def build_segments(self):
         if self.progress_dict:
             self.progress_dict[self.task_id] = {
-                "progress": 4,
-                "total": 5,
+                "progress": 6,
+                "total": 7,
                 "description": f"[cyan]'{self.sample_name}': Building segments"
             }
         """Build the GFA segments from BAM file segments."""
@@ -175,7 +175,7 @@ class SubGraph:
         self.task_id = task_id
         self.progress_dict[self.task_id] = {
             "progress": 2,
-            "total": 5,
+            "total": 7,
             "description": f"[cyan]'{self.sample_name}': Search corresponding chr pos"
         }
         for segment in self.dict_segments_samples:
@@ -195,8 +195,8 @@ class SubGraph:
         if not self.segment_id_first or not self.segment_id_last:
             self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
             self.progress_dict[self.task_id] = {
-                "progress": 5,
-                "total": 5,
+                "progress": 7,
+                "total": 7,
                 "description": f"[yellow]WARNING: Sample '{self.sample_name}' not found in sub-graph"
             }
             return
@@ -205,7 +205,7 @@ class SubGraph:
         # Task progress: Reading BED file
         self.progress_dict[self.task_id] = {
             "progress": 3,
-            "total": 5,
+            "total": 7,
             "description": f"[cyan]'{self.sample_name}': Read BED to search chr pos of first and end segment"
         }
 
@@ -233,9 +233,7 @@ class SubGraph:
         if df_first.empty or df_last.empty:
             self.logger.error("No matching segments found in the BED file.")
             return
-        # print(df_first)
-        # df_last = df[df["segment_id"] == self.segment_id_last]
-        # print(df_last)
+
         if len(df_first) > 1 or len(df_last) > 1:
             self.logger.warning("Warning duplicated fragments found")
             print(df_first)
@@ -259,15 +257,22 @@ class SubGraph:
                  "stop": df_last["stop"].iloc[0]}
             ]
 
-            # Step 4: Process regions
+        self.logger.info(regions)
+        # Log completion
+        self.progress_dict[self.task_id] = {
+            "progress": 4,
+            "total": 7,
+            "description": f"[cyan]'{self.sample_name}':Found corresponding chr pos"
+        }
+        # Step 4: Process regions
         self.compute_intersection(regions)
         self.build_walks()
         self.build_segments()
 
         # Log completion
         self.progress_dict[self.task_id] = {
-            "progress": 5,
-            "total": 5,
+            "progress": 7,
+            "total": 7,
             "description": f"[cyan]'{self.sample_name}': End processing"
         }
 

@@ -173,10 +173,9 @@ def list_chr(ctx, gfa, verbosity, threads, log_path, prefix, full, save):
 @configure_logging
 def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start, end, samples_list,
                       build_fasta):
-    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools = Gratools(gfa_path=gfa, threads=threads, prefix=prefix)
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta, all=True)
-    gratools.concat_generate_sub_graph(prefix=prefix)
     if build_fasta:
         gratools.generate_fasta(prefix=prefix)
 
