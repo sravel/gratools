@@ -226,50 +226,50 @@ class SubGraph:
             df_first_list.append(chunk[chunk["segment_id"] == self.segment_id_first])
             df_last_list.append(chunk[chunk["segment_id"] == self.segment_id_last])
 
-            # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
-            df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
-            df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
+        # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
+        df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
+        df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
 
-            if df_first.empty or df_last.empty:
-                self.logger.error("No matching segments found in the BED file.")
-                return
-            #print(df_first)
-            # df_last = df[df["segment_id"] == self.segment_id_last]
-            #print(df_last)
-            if len(df_first) > 1 or len(df_last) > 1:
-                self.logger.warning("Warning duplicated fragments found")
-                print(df_first)
-                print(df_last)
+        if df_first.empty or df_last.empty:
+            self.logger.error("No matching segments found in the BED file.")
+            return
+        # print(df_first)
+        # df_last = df[df["segment_id"] == self.segment_id_last]
+        # print(df_last)
+        if len(df_first) > 1 or len(df_last) > 1:
+            self.logger.warning("Warning duplicated fragments found")
+            print(df_first)
+            print(df_last)
 
-            chromosome_first, chromosome_last = df_first["chromosome"].iloc[0], df_last["chromosome"].iloc[0]
+        chromosome_first, chromosome_last = df_first["chromosome"].iloc[0], df_last["chromosome"].iloc[0]
 
-            if chromosome_first == chromosome_last:
-                # Single chromosome case
-                regions = [{"chromosome": chromosome_first,
-                            "start": min(df_first["start"].iloc[0], df_last["start"].iloc[0]),
-                            "stop": max(df_first["stop"].iloc[0], df_last["stop"].iloc[0])}]
-            else:
-                # Multi-chromosome case
-                regions = [
-                    {"chromosome": chromosome_first,
-                     "start": df_first["start"].iloc[0],
-                     "stop": df_first["stop"].iloc[0]},
-                    {"chromosome": chromosome_last,
-                     "start": df_last["start"].iloc[0],
-                     "stop": df_last["stop"].iloc[0]}
-                ]
+        if chromosome_first == chromosome_last:
+            # Single chromosome case
+            regions = [{"chromosome": chromosome_first,
+                        "start": min(df_first["start"].iloc[0], df_last["start"].iloc[0]),
+                        "stop": max(df_first["stop"].iloc[0], df_last["stop"].iloc[0])}]
+        else:
+            # Multi-chromosome case
+            regions = [
+                {"chromosome": chromosome_first,
+                 "start": df_first["start"].iloc[0],
+                 "stop": df_first["stop"].iloc[0]},
+                {"chromosome": chromosome_last,
+                 "start": df_last["start"].iloc[0],
+                 "stop": df_last["stop"].iloc[0]}
+            ]
 
-                # Step 4: Process regions
-            self.compute_intersection(regions)
-            self.build_walks()
-            self.build_segments()
+            # Step 4: Process regions
+        self.compute_intersection(regions)
+        self.build_walks()
+        self.build_segments()
 
-            # Log completion
-            self.progress_dict[self.task_id] = {
-                "progress": 5,
-                "total": 5,
-                "description": f"[cyan]'{self.sample_name}': End processing"
-            }
+        # Log completion
+        self.progress_dict[self.task_id] = {
+            "progress": 5,
+            "total": 5,
+            "description": f"[cyan]'{self.sample_name}': End processing"
+        }
 
     def build_fasta(self):
 
