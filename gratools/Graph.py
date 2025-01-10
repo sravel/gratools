@@ -229,6 +229,7 @@ class SubGraph:
         # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
         df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
         df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
+
         if df_first.empty or df_last.empty:
             self.logger.error("No matching segments found in the BED file.")
             return
@@ -255,6 +256,7 @@ class SubGraph:
                  "start": df_last["start"].iloc[0],
                  "stop": df_last["stop"].iloc[0]}
             ]
+
         self.logger.info(regions)
         # Log completion
         self.progress_dict[self.task_id] = {
