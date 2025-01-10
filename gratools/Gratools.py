@@ -561,21 +561,18 @@ class Gratools:
         else:
             used_prefix = prefix
 
-        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa"
-        if self.gzip_gfa:
-            sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa.gz"
-        open_fn = gzip.open if self.gzip_gfa else open
-        with open_fn(sub_gfa_path, "wt") as f:
+        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa.gz"
+        with gzip.GzipFile(sub_gfa_path ,"wb" ,mtime=0) as f:
             for head in header_list:
-                f.write(f"{head}\n")
+                f.write(f"{head}\n".encode("utf-8"))
             # add subgraph info to header?
-            f.write(f"H\tVN:Z:1.1\tRS: Z:{self.prefix}\n")
+            f.write(f"H\tVN:Z:1.1\tRS: Z:{self.prefix}\n".encode("utf-8"))
             for segment in sorted(list(gfa_segment_list), key=human_sort_key):
-                f.write(f"{segment}\n")
+                f.write(f"{segment}\n".encode("utf-8"))
             for link in sorted(list(gfa_link_list), key=human_sort_key):
-                f.write(f"{link}\n")
+                f.write(f"{link}\n".encode("utf-8"))
             for walk in sorted(list(gfa_walk_list), key=human_sort_key):
-                f.write(f"{walk}\n")
+                f.write(f"{walk}\n".encode("utf-8"))
         self.logger.info(f"Generate GFA file {sub_gfa_path.name}")
 
     def generate_fasta(self,prefix):

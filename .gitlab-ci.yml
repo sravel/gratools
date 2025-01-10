@@ -106,7 +106,7 @@ extract_sub_graph:
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr08-10000-15000.gfa.gz"
-    - EXPECTED_MD5="818c050e00ce762940048a2f66ad6d87"
+    - EXPECTED_MD5="c2cfe131f83a7a5a5d90640e68ff9634"
     - gratools extract_sub_graph -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr08 --start 10000 --end 15000 # Run gratools get_fasta on data
     - if [ $? -ne 0 ]; then echo "Error gratools extract_sub_graph command failed"; exit 1; fi
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
