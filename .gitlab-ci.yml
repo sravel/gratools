@@ -64,6 +64,7 @@ list_chromosome:
 #    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
+    - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
 
 list_samples:
   <<: *test_template
@@ -80,6 +81,7 @@ list_samples:
 #    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
+    - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
 
 ############################
 # Test for get fasta
