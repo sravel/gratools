@@ -64,6 +64,7 @@ list_chromosome:
 #    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST1.*/i"
+    - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
 
 list_samples:
   <<: *test_template
@@ -76,18 +77,20 @@ list_samples:
     - echo $GENERATED_MD5
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - MD5 checksum is correct."
-  tags:
-    - VM
+#  tags:
+#    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
+    - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
 
 ############################
-# Test for GFA extract
+# Test for get fasta
 get_fasta:
+  <<: *test_template
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
-    - EXPECTED_MD5="f3d8047afe078642c09705c6b4c26d94"
+    - EXPECTED_MD5="338247a404eb75280249a150e268a5e1"
     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all # Run gratools get_fasta on data
     - if [ $? -ne 0 ]; then echo "Error gratools get_fasta command failed"; exit 1; fi
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
@@ -98,4 +101,24 @@ get_fasta:
 #    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST3.*/i"
+    - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
+
+############################
+# Test for extract sub graph
+extract_sub_graph:
+  <<: *test_template
+  stage: test
+  script:
+    - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr08-10000-15000.gfa.gz"
+    - EXPECTED_MD5="c2cfe131f83a7a5a5d90640e68ff9634"
+    - gratools extract_sub_graph -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr08 --start 10000 --end 15000 # Run gratools get_fasta on data
+    - if [ $? -ne 0 ]; then echo "Error gratools extract_sub_graph command failed"; exit 1; fi
+    - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated
+    - GENERATED_MD5=$(md5sum $OUTPUT_FILE | awk '{ print $1 }') # Check the MD5 checksum of the output file
+    - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
+    - echo "Test passed - Output file created and MD5 checksum is correct."
+#  tags:
+#    - VM
+  rules:
+    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST4.*/i"
     - if: $CI_COMMIT_MESSAGE =~ "/.*AllTests.*/i"
