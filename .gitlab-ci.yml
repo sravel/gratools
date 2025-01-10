@@ -90,7 +90,7 @@ get_fasta:
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
-    - EXPECTED_MD5="f3d8047afe078642c09705c6b4c26d94"
+    - EXPECTED_MD5="338247a404eb75280249a150e268a5e1"
     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all # Run gratools get_fasta on data
     - if [ $? -ne 0 ]; then echo "Error gratools get_fasta command failed"; exit 1; fi
     - if [ ! -f "${OUTPUT_FILE}" ]; then echo "Error - Output file $OUTPUT_FILE was not created"; exit 1; fi  # Test if the output file has been generated

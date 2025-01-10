@@ -365,7 +365,7 @@ class Gratools:
         self.sub_graph_ref = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
-            chromosome=chromosome,
+            chromosome=self.chromosome,
             start=self.start,
             stop=self.stop,
         )
@@ -396,6 +396,9 @@ class Gratools:
             sample_name=sample,
             segment_id_set=self.sub_graph_ref.segment_id_set,
             dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+            chromosome=self.chromosome,
+            start=self.start,
+            stop=self.stop,
             # task_id=task_id,
             # progress_dict=shared_progress
         )
