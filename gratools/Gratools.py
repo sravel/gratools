@@ -387,7 +387,7 @@ class Gratools:
         self.sub_graph_ref = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
-            chromosome=chromosome,
+            chromosome=self.chromosome,
             start=self.start,
             stop=self.stop,
         )
@@ -417,6 +417,11 @@ class Gratools:
             sample_name=sample,
             segment_id_set=self.sub_graph_ref.segment_id_set,
             dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+            chromosome=self.chromosome,
+            start=self.start,
+            stop=self.stop,
+            # task_id=task_id,
+            # progress_dict=shared_progress
         )
 
         # Step 1: Extract chromosome positions
@@ -527,21 +532,18 @@ class Gratools:
         if not prefix:  # If the option prefix is default or empty, use the self.prefix
             used_prefix = self.prefix
 
-        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa"
-        if self.gzip_gfa:
-            sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa.gz"
-        open_fn = gzip.open if self.gzip_gfa else open
-        with open_fn(sub_gfa_path, "wt") as f:
+        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa.gz"
+        with gzip.GzipFile(sub_gfa_path ,"wb" ,mtime=0) as f:
             for head in header_list:
-                f.write(f"{head}\n")
+                f.write(f"{head}\n".encode("utf-8"))
             # Add subgraph info to header?
-            f.write(f"H\tVN:Z:1.1\tRS: Z:{self.prefix}\n")
+            f.write(f"H\tVN:Z:1.1\tRS: Z:{self.prefix}\n".encode("utf-8"))
             for segment in sorted(list(gfa_segment_list), key=human_sort_key):
-                f.write(f"{segment}\n")
+                f.write(f"{segment}\n".encode("utf-8"))
             for link in sorted(list(gfa_link_list), key=human_sort_key):
-                f.write(f"{link}\n")
+                f.write(f"{link}\n".encode("utf-8"))
             for walk in sorted(list(gfa_walk_list), key=human_sort_key):
-                f.write(f"{walk}\n")
+                f.write(f"{walk}\n".encode("utf-8"))
         self.logger.info(f"Generated GFA file {sub_gfa_path.name}")
 
     def generate_fasta(self, prefix):
