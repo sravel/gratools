@@ -76,14 +76,15 @@ list_samples:
     - echo $GENERATED_MD5
     - if [ $GENERATED_MD5 != $EXPECTED_MD5 ]; then echo "Error MD5 checksum does not match."; exit 1; fi
     - echo "Test passed - MD5 checksum is correct."
-  tags:
-    - VM
+#  tags:
+#    - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST2.*/i"
 
 ############################
 # Test for get fasta
 get_fasta:
+  <<: *test_template
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta"
@@ -103,6 +104,7 @@ get_fasta:
 ############################
 # Test for extract sub graph
 extract_sub_graph:
+  <<: *test_template
   stage: test
   script:
     - OUTPUT_FILE="${DATA_TEST}/Rice/Og_cactus_subgraph_CG14-CG14_Chr08-10000-15000.gfa.gz"
