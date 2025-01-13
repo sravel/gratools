@@ -102,7 +102,7 @@ Illustrated Example
    3. **Extracted Subgraph:** ``extract_sub_graph`` follows the paths in the graph corresponding to the specified region, generating a GFA.
         The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=5`, and `end=16`.
 
-      .. graphviz:: ./pan_graph_sub_extract_sub_graph_1.dot
+      .. graphviz:: ../pan_graph_sub_extract_sub_graph_2.dot
 
 
     Note that ``extract_sub_graph`` does not cut the nodes. If the query position is in a middle of a node, the all node is extract.
