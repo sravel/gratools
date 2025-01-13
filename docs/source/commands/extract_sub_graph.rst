@@ -86,3 +86,25 @@ Extracting a subgraph for a list of samples provided in a file
 
         Note that the name of the output name will have a similar name for a extract of subgraph without a list of sample,
         it will replace a previous subgraph with the same query region.
+
+Illustrated Example
+-------------------
+
+.. admonition::  Understanding the Process
+
+   1. **Linear Reference:**  The ``--sample`` and ``--chr`` options specify the linear reference genome and chromosome.  ``--start`` and ``--end`` define the region of interest.
+
+   2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph.
+        Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
+
+      .. graphviz:: ../pan_graph_sub_extract_sub_graph_1.dot
+
+   3. **Extracted Subgraph:** ``extract_sub_graph`` follows the paths in the graph corresponding to the specified region, generating a GFA.
+        The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=5`, and `end=16`.
+
+      .. graphviz:: ./pan_graph_sub_extract_sub_graph_1.dot
+
+
+    Note that ``extract_sub_graph`` does not cut the nodes. If the query position is in a middle of a node, the all node is extract.
+    This choice was made in order to preserve node ids through gratools manipulations.
+
