@@ -57,6 +57,7 @@ Extracting a subgraph for a specific region and generate a FASTA file from the s
         01-13 14:55 |  INFO     | Generated FASTA file: 'Og_cactus_subgraph_CG14-CG14_Chr07-0-50000.fasta'
 
     .. admonition::  Warning
+
         Note that the output fasta file will contains sequences from **all samples** of the subgraph (for a more versatile
         method about fasta extraction, please use the ``get_fasta`` subcommand)
 
@@ -82,5 +83,6 @@ Extracting a subgraph for a list of samples provided in a file
         01-13 15:12 |  INFO     | Generated GFA file Og_cactus_subgraph_CG14-CG14_Chr07-0-50000.gfa.gz
 
     .. admonition::  Warning
+
         Note that the name of the output name will have a similar name for a extract of subgraph without a list of sample,
         it will replace a previous subgraph with the same query region.
