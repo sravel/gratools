@@ -109,7 +109,7 @@ Extracts a specific sequence region across all individuals in a graph based on c
 extract_sub_graph
 -----------------
 
-Extracts a specific sub graph across all individuals in a graph based on coordinates specified on a linear genome within the graph 
+Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
 
 .. code-block:: bash
 
