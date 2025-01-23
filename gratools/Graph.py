@@ -1074,7 +1074,7 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
-    def recovery_by_depth(self, total_samples, min_percent, max_percent):
+    def get_segment_by_depth(self, total_samples, min_percent, max_percent):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
@@ -1088,6 +1088,12 @@ class GratoolsBam:
         """
         total_segments = self._nb_segments_total()
         segments = {}
+
+        # Check if shared_min and specific_max are percentages
+        if isinstance(min_percent, float):
+            min_percent = round(min_percent * nb_samples_gfa)
+        if isinstance(max_percent, float):
+            max_percent = round(max_percent * nb_samples_gfa)
 
         # Read BAM to get segments
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)

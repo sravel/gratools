@@ -281,17 +281,22 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
                                           sample_list_b_path=sample_list_b_path,
                                           filter_len=filter_len)
 
-@command("recovery_by_depth", short_help="List nodes shared by a percentage of individuals", context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
+@command("get_segment_by_depth",
+         short_help="List nodes shared between percentages or numbers of individuals",
+         help =""" Generate a list of nodes between a minimum and a maximum percentage or number of individuals.
+         For exemple : select -min 0 and -max 20 could generate the list of specific node in the graph. (all nodes between 0% and 20%)
+         """,
+         context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option_group("Recovery by depth Options",
-              option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage'),
-              option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage'),
+              option('--percent_min', '-min', callback=validate_percentage_or_int, required=True, help='Minimum percentage'),
+              option('--percent_max', '-max', callback=validate_percentage_or_int, required=True, help='Maximum percentage'),
               option('--saved_file/--no_saved_file', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, saved_file):
+def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, saved_file):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_file=saved_file)
+    gratools.display_segment_by_depth(min_percent=percent_min, max_percent=percent_max, output_file=saved_file)
 
 # ==========================
 # COMMANDS OTHERS
@@ -401,7 +406,7 @@ def secret_command():
 # ==========================
 main_command.section('GFA content info', list_samples, list_chr)
 main_command.section('GFA extract', extract_sub_graph, get_fasta)
-main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, recovery_by_depth)
+main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, get_segment_by_depth)
 
 # Subcommands that are not assigned to a specific section
 # Populate the "default section"

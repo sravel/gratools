@@ -606,7 +606,7 @@ class Gratools:
             sample_list_B = self._check_samples_file(sample_list_b_path)
         bam.specific_and_shared_segments(samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
 
-    def get_recovery_by_depth(self, min_percent, max_percent):
+    def get_segment_by_depth(self, min_percent, max_percent):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
@@ -622,12 +622,11 @@ class Gratools:
 
         self.logger.info(f"Parameters: min={min_percent}%; max={max_percent}%;")
         # Get dict infos of segments and percent shared nodes
-        segments = bam.recovery_by_depth(total_samples, min_percent, max_percent)
+        segments = bam.get_segment_by_depth(total_samples, min_percent, max_percent)
 
-        self.logger.info(f"Number of segments found: {len(segments)} between {min_percent}%-{max_percent}%")
         return segments
 
-    def display_recovery_by_depth(self, min_percent, max_percent, output_file):
+    def display_segment_by_depth(self, min_percent, max_percent, output_file):
         """
         Display recovery by depth information.
 
@@ -636,11 +635,11 @@ class Gratools:
             max_percent (int): Maximum percentage of shared samples.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_recovery_by_depth(min_percent, max_percent)
+        segments = self.get_segment_by_depth(min_percent, max_percent)
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
-            csv_path = str(self.gfa_path).split(".")[0] + f"_recovery_by_depth_{min_percent}%_{max_percent}%.csv"
+            csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_depth_{min_percent}%_{max_percent}%.csv"
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
                 f.write("SEGMENT\tPERCENT (%)\n")
