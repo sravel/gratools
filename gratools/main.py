@@ -216,27 +216,44 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
 # ==========================
 # COMMANDS GFA ANALYSIS
 # ==========================
-@command("segments_info", cls=CustomCommand,
-         short_help="Analyze segment sharing",
+@command("core_dispensable_ratio", cls=CustomCommand,
+         short_help="Displays the ratio of core and dispensable segments",
+         help="""Give the ratio information about the core segments (shared by a large proportion of individuals) 
+                 and the dispensable segments (specific to individuals).
+                 For more details, see the full documentation:
+                 https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
+@option_group("core_dispensable_ratio Options",
+              option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
+                     show_default=True, help='Minimum number or percentage of samples sharing a segment (determines the core).'),
+              option('--specific_samples_max', '-sp', callback=validate_percentage_or_int, default=None, required=True,
+                     show_default=True, help='Maximum number or percentage of samples sharing a segment (determines the dispensable).'),
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
+@common_options_decorator
+@click.pass_context
+@configure_logging
+def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples_min, specific_samples_max, filter_len):
+    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools.core_dispensable_ratio(shared_min=shared_samples_min, specific_max=specific_samples_max,
+                           filter_len=filter_len)
+
+@command("depth_nodes_stat", cls=CustomCommand,
+         short_help="Display statistics about the node detph",
          help="""Analyzes segment sharing across samples.
                  Identifies shared and specific segments based on minimum and maximum sample thresholds.
                  For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
-@option_group("segments_info Options",
-              option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
-                     show_default=True, help='Minimum number or percentage of samples sharing a segment.'),
-              option('--specific_samples_max', '-sp', callback=validate_percentage_or_int, default=None, required=True,
-                     show_default=True, help='Maximum number or percentage of samples sharing a specific segment.'),
+@option_group("depth_nodes_stat Options",
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples_min, specific_samples_max, filter_len):
+def depth_node_stat(ctx, gfa, verbosity, threads, log_path, prefix, filter_len):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.segments_info(shared_min=shared_samples_min, specific_max=specific_samples_max,
-                           filter_len=filter_len)
+    gratools.depth_nodes_stat(filter_len=filter_len)
 
 @command("specific_and_shared_segments", cls=CustomCommand,
          short_help="Shared and specific nodes",
@@ -384,7 +401,7 @@ def secret_command():
 # ==========================
 main_command.section('GFA content info', list_samples, list_chr)
 main_command.section('GFA extract', extract_sub_graph, get_fasta)
-main_command.section('GFA analysis', segments_info, specific_and_shared_segments, recovery_by_depth)
+main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, recovery_by_depth)
 
 # Subcommands that are not assigned to a specific section
 # Populate the "default section"

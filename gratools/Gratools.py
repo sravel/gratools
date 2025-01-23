@@ -568,9 +568,9 @@ class Gratools:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generated FASTA file: '{fasta_out.name}'")
 
-    def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
+    def core_dispensable_ratio(self, shared_min=None, specific_max=None, filter_len=None):
         """
-        Analyze and save segment information to CSV files.
+        Analyze and save segments core and dispensable ratio to CSV files.
 
         Args:
             shared_min (int, optional): Minimum number of shared samples. Defaults to None.
@@ -578,7 +578,17 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
-        bam.segments_info(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+        bam.core_dispensable_ratio(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+
+    def depth_nodes_stat(self, filter_len=None):
+        """
+        Display general statistics about segments in the graph
+
+        Args:
+            filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
+        """
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam.depth_nodes_stat(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), filter_len=filter_len)
 
     def specific_and_shared_segments(self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None):
         """
