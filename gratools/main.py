@@ -241,7 +241,6 @@ def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, share
 @command("depth_nodes_stat", cls=CustomCommand,
          short_help="Display statistics about the node detph",
          help="""Analyzes segment sharing across samples.
-                 Identifies shared and specific segments based on minimum and maximum sample thresholds.
                  For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
          context_settings=CONTEXT_SETTINGS,
@@ -283,9 +282,10 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 
 @command("get_segment_by_depth",
          short_help="List nodes shared between percentages or numbers of individuals",
-         help =""" Generate a list of nodes between a minimum and a maximum percentage or number of individuals.
-         For exemple : select -min 0 and -max 20 could generate the list of specific node in the graph. (all nodes between 0% and 20%)
-         """,
+         help =""" Generate a list of nodes shared between a minimum and a maximum percentage of individuals.
+         For exemple : select -min 90 and -max 100 could generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
+         For more details, see the full documentation:
+                 https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
          context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option_group("Recovery by depth Options",
               option('--percent_min', '-min', callback=validate_percentage_or_int, required=True, help='Minimum percentage'),

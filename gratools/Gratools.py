@@ -639,7 +639,7 @@ class Gratools:
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
-            csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_depth_{min_percent}%_{max_percent}%.csv"
+            csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_{min_percent}-{max_percent}_percent.csv"
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
                 f.write("SEGMENT\tPERCENT (%)\n")
