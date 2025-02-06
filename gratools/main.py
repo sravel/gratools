@@ -241,9 +241,11 @@ def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, share
 
 @command("depth_nodes_stat", cls=CustomCommand,
          short_help="Display statistics about the node detph",
-         help="""Analyzes node sharing across samples.
-                 For more details, see the full documentation:
-                 https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
+         help="""Analyzes node sharing across samples by returning a table with the number of nodes 
+                by their depth in the graph. Two columns display the same information but only on the nodes 
+                that are longer than the length filter (-f).
+                \nFor more details, see the full documentation:
+                https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
 @option_group("depth_nodes_stat Options",
