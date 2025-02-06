@@ -1,4 +1,5 @@
 from functools import wraps
+from functools import wraps
 import click
 from cloup import group, command, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
 from cloup.constraints import mutually_exclusive, ErrorFmt, RequireExactly, RequireAtLeast
@@ -240,13 +241,13 @@ def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, share
 
 @command("depth_nodes_stat", cls=CustomCommand,
          short_help="Display statistics about the node detph",
-         help="""Analyzes segment sharing across samples.
+         help="""Analyzes node sharing across samples.
                  For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
 @option_group("depth_nodes_stat Options",
-              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
@@ -290,13 +291,14 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 @option_group("Recovery by depth Options",
               option('--percent_min', '-min', callback=validate_percentage_or_int, required=True, help='Minimum percentage'),
               option('--percent_max', '-max', callback=validate_percentage_or_int, required=True, help='Maximum percentage'),
-              option('--saved_file/--no_saved_file', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'),
+              option('--saved_file/--terminal_output', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, saved_file):
+def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, filter_len, saved_file):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.display_segment_by_depth(min_percent=percent_min, max_percent=percent_max, output_file=saved_file)
+    gratools.display_segment_by_depth(min_percent=percent_min, max_percent=percent_max, filter_len=filter_len, output_file=saved_file)
 
 # ==========================
 # COMMANDS OTHERS

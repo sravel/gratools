@@ -1074,7 +1074,7 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
-    def get_segment_by_depth(self, total_samples, min_percent, max_percent):
+    def get_segment_by_depth(self, total_samples, min_percent, max_percent, filter_len):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
@@ -1082,6 +1082,7 @@ class GratoolsBam:
             total_samples (int): Total number of samples.
             min_percent (int): Minimum percentage of shared samples.
             max_percent (int): Maximum percentage of shared samples.
+            filter_len (int) : Minimum length for nodes
 
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
@@ -1099,14 +1100,16 @@ class GratoolsBam:
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)
         with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file, self.progress):
             for segment in bam_file.fetch(until_eof=True):
-                segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
-                samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                seq_length = len(segment.query_sequence)
+                if seq_length >= filter_len :
+                    segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
+                    samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
 
-                percent_sample_shared_segment = int((len(samples_set_current_segment) / total_samples) * 100)
-                # check percent of shared segment in [min_percent%, max_percent%]
-                if min_percent <= percent_sample_shared_segment <= max_percent:
-                    segments[segment.query_name] = percent_sample_shared_segment
-                self.progress.advance(task_id, advance=1)
+                    percent_sample_shared_segment = int((len(samples_set_current_segment) / total_samples) * 100)
+                    # check percent of shared segment in [min_percent%, max_percent%]
+                    if min_percent <= percent_sample_shared_segment <= max_percent:
+                        segments[segment.query_name] = percent_sample_shared_segment
+                    self.progress.advance(task_id, advance=1)
 
         return segments
 

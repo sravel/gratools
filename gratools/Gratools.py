@@ -606,13 +606,14 @@ class Gratools:
             sample_list_B = self._check_samples_file(sample_list_b_path)
         bam.specific_and_shared_segments(samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
 
-    def get_segment_by_depth(self, min_percent, max_percent):
+    def get_segment_by_depth(self, min_percent, max_percent, filter_len):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
         Args:
             min_percent (int): Minimum percentage of shared samples.
             max_percent (int): Maximum percentage of shared samples.
+            filter_len (int) : Minimum length for nodes
 
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
@@ -620,22 +621,22 @@ class Gratools:
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         total_samples = len(self.get_sample_names)
 
-        self.logger.info(f"Parameters: min={min_percent}%; max={max_percent}%;")
+        self.logger.info(f"Parameters: min={min_percent}%; max={max_percent}%;filter_len={filter_len}")
         # Get dict infos of segments and percent shared nodes
-        segments = bam.get_segment_by_depth(total_samples, min_percent, max_percent)
+        segments = bam.get_segment_by_depth(total_samples, min_percent, max_percent, filter_len)
 
         return segments
 
-    def display_segment_by_depth(self, min_percent, max_percent, output_file):
+    def display_segment_by_depth(self, min_percent, max_percent, filter_len, output_file):
         """
-        Display recovery by depth information.
+        Run get_segment_by_depth and display the result if output_file is "--terminal_output"
 
         Args:
             min_percent (int): Minimum percentage of shared samples.
             max_percent (int): Maximum percentage of shared samples.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_segment_by_depth(min_percent, max_percent)
+        segments = self.get_segment_by_depth(min_percent, max_percent, filter_len)
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
