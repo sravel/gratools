@@ -226,6 +226,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
 @option_group("core_dispensable_ratio Options",
+              option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for shared min and specific max'),
               option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
                      show_default=True, help='Minimum number or percentage of samples sharing a segment (determines the core).'),
               option('--specific_samples_max', '-sp', callback=validate_percentage_or_int, default=None, required=True,
@@ -234,9 +235,9 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples_min, specific_samples_max, filter_len):
+def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, input_as_number, shared_samples_min, specific_samples_max, filter_len):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.core_dispensable_ratio(shared_min=shared_samples_min, specific_max=specific_samples_max,
+    gratools.core_dispensable_ratio(input_as_number=input_as_number ,shared_min=shared_samples_min, specific_max=specific_samples_max,
                            filter_len=filter_len)
 
 @command("depth_nodes_stat", cls=CustomCommand,

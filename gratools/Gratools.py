@@ -568,7 +568,7 @@ class Gratools:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generated FASTA file: '{fasta_out.name}'")
 
-    def core_dispensable_ratio(self, shared_min=None, specific_max=None, filter_len=None):
+    def core_dispensable_ratio(self, input_as_number=None, shared_min=None, specific_max=None, filter_len=None):
         """
         Analyze and save segments core and dispensable ratio to CSV files.
 
@@ -578,7 +578,7 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
-        bam.core_dispensable_ratio(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+        bam.core_dispensable_ratio(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), input_as_number=input_as_number, shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
 
     def depth_nodes_stat(self, filter_len=None):
         """

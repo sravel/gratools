@@ -876,7 +876,7 @@ class GratoolsBam:
         self.index_bam()
         return segment_tag_path
 
-    def core_dispensable_ratio(self, output_base_path, nb_samples_gfa, shared_min=1, specific_max=None, filter_len=1):
+    def core_dispensable_ratio(self, output_base_path, nb_samples_gfa, input_as_number, shared_min=1, specific_max=None, filter_len=1):
         """
         Analyze and save segments core and dispensable ratio to CSV files.
 
@@ -891,11 +891,13 @@ class GratoolsBam:
             None
         """
 
-        # Check if shared_min and specific_max are percentages
-        if isinstance(shared_min, float):
-            shared_min = round(shared_min * nb_samples_gfa)
-        if isinstance(specific_max, float):
-            specific_max = round(specific_max * nb_samples_gfa)
+        if input_as_number :
+            if shared_min > nb_samples_gfa or specific_max > nb_samples_gfa :
+                self.logger.error(f"You tried to execute this function with shared_min = {shared_min} and specific_max = {specific_max} "
+                                  f"but the graph only have {nb_samples_gfa} individuals, please select a correct number of individuals or use --input_as_percentage mode")
+        else :
+            shared_min = round((shared_min*nb_samples_gfa)/100)
+            specific_max = round((specific_max*nb_samples_gfa)/100)
 
         # Log initial info
         self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, shared_min={shared_min}, specific_max={specific_max}, filter_len={filter_len}")
