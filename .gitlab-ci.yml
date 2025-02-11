@@ -34,7 +34,7 @@ variables:
   - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/ | head -n 1`
   - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
   # effectuer la comparaison
-  - diff $OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out
+  - diff ${DATA_TEST}/Rice/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out
   - echo "Test passed - Output file is correct."
 
 .temp_rules: &anchor_rules
