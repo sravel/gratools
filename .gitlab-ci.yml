@@ -70,7 +70,7 @@ list_chr:
   extends: .template_gratools_test
   stage: test
   # tags:
-  #   - VM
+  #  - VM
   script:
     - gratools list_chr -g $INPUT_GRAPH --save
     - *anchor_after_script_one_output
