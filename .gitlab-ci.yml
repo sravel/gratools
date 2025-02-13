@@ -94,6 +94,8 @@ list_chr:
 # extract_sub_graph:
 #   extends: .template_gratools_test
 #   stage: test
+#   needs:
+#      - list_chr
 #   # tags:
 #   #  - VM
 #   script:
@@ -105,6 +107,8 @@ list_chr:
 
 list_samples:
   extends: .template_gratools_test
+  needs:
+    - list_chr
   stage: test
   # tags:
   #  - VM
