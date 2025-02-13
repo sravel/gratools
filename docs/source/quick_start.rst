@@ -129,6 +129,25 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 
 * For more details, see :ref:`extract_sub_graph_doc` in the documentation.
 
+core_dispensable_ratio
+======================
+
+Displays the ratio of core and dispensable segments
+
+.. code-block:: bash
+
+    $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input_as_number -sh 2 -sp 4
+    02-13 14:47 |  INFO     | Number of samples in GFA: 5, shared_min=2, specific_max=4, filter_len=0
+    02-13 14:47 |  INFO     | Saving segments info to /Og_cactus.gfa_shared_by_2_specific_to_4_filtered_0_ratio.csv
+                    Category  Count Segments  Total Segments  Percentage
+               Shared (core)         1779703         2354995       75.57
+             Specific (disp)          575292         2354995       24.43
+                    Filtered         2354995         2354995      100.00
+      Shared (core) Filtered         1779703         2354995       75.57
+    Specific (disp) Filtered          575292         2354995       24.43
+
+* For more details, see :ref:`core_dispensable_ratio_doc` in the documentation.
+
 Testing GraTools
 ================
 
