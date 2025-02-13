@@ -286,22 +286,24 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 
 @command("get_segment_by_depth",
          short_help="List nodes shared between percentages or numbers of individuals",
-         help =""" Generate a list of nodes shared between a minimum and a maximum percentage of individuals.
-         For exemple : select -min 90 and -max 100 could generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
+         help =""" Generate a list of nodes shared between a lower and a upper percentage or number of individuals.
+         For exemple : select --input_as_percentage -low 90 -up 100 will generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
+         Or --input_as_number -low 0 -up 2 will generate the list of node shared between 0, 1 and 2 individuals.
          For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
          context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option_group("Recovery by depth Options",
-              option('--percent_min', '-min', callback=validate_percentage_or_int, required=True, help='Minimum percentage'),
-              option('--percent_max', '-max', callback=validate_percentage_or_int, required=True, help='Maximum percentage'),
+              option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for the interval'),
+              option('--lower_bound', '-low', callback=validate_percentage_or_int, required=True, help='Lower bound of the individual interval'),
+              option('--upper_bound', '-up', callback=validate_percentage_or_int, required=True, help='Upper bound of the individual interval'),
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'),
               option('--saved_file/--terminal_output', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, filter_len, saved_file):
+def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, input_as_number, lower_bound, upper_bound, filter_len, saved_file):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.display_segment_by_depth(min_percent=percent_min, max_percent=percent_max, filter_len=filter_len, output_file=saved_file)
+    gratools.display_segment_by_depth(input_as_number,lower_bound=lower_bound, upper_bound=upper_bound, filter_len=filter_len, output_file=saved_file)
 
 # ==========================
 # COMMANDS OTHERS

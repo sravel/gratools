@@ -1076,27 +1076,39 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
-    def get_segment_by_depth(self, total_samples, min_percent, max_percent, filter_len):
+    def get_segment_by_depth(self, total_samples, input_as_number, lower_bound, upper_bound, filter_len):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
         Parameters:
             total_samples (int): Total number of samples.
-            min_percent (int): Minimum percentage of shared samples.
-            max_percent (int): Maximum percentage of shared samples.
+            input_as_number (bool) : User choice for input format (percentage or int)
+            lower_bound (int): Lower bound of the interval.
+            upper_bound (int): Upper bound of the interval.
             filter_len (int) : Minimum length for nodes
 
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
         """
+
+        if input_as_number:
+            self.logger.info(f"Parameters: lower={lower_bound}; upper={upper_bound};filter_len={filter_len}")
+        else:
+            self.logger.info(f"Parameters: min={lower_bound}%; max={upper_bound}%;filter_len={filter_len}")
+
         total_segments = self._nb_segments_total()
         segments = {}
 
-        # Check if shared_min and specific_max are percentages
-        if isinstance(min_percent, float):
-            min_percent = round(min_percent * nb_samples_gfa)
-        if isinstance(max_percent, float):
-            max_percent = round(max_percent * nb_samples_gfa)
+        if input_as_number:
+            if lower_bound > total_samples or upper_bound > total_samples:
+                self.logger.error(
+                    f"You tried to execute this function with lower_bound = {lower_bound} and upper_bound = {upper_bound} "
+                    f"but the graph only have {total_samples} individuals, please select a correct number of individuals or use --input_as_percentage mode")
+        else:
+            lower_bound = round((lower_bound * total_samples) / 100)
+            upper_bound = round((upper_bound * total_samples) / 100)
+            self.logger.info(f"Parameters : lower_bound={lower_bound} individuals; upper_bound={upper_bound} individuals;")
+
 
         # Read BAM to get segments
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)
@@ -1107,10 +1119,10 @@ class GratoolsBam:
                     segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
                     samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
 
-                    percent_sample_shared_segment = int((len(samples_set_current_segment) / total_samples) * 100)
+                    sample_shared_segment = len(samples_set_current_segment)
                     # check percent of shared segment in [min_percent%, max_percent%]
-                    if min_percent <= percent_sample_shared_segment <= max_percent:
-                        segments[segment.query_name] = percent_sample_shared_segment
+                    if lower_bound <= sample_shared_segment <= upper_bound:
+                        segments[segment.query_name] = sample_shared_segment
                     self.progress.advance(task_id, advance=1)
 
         return segments
