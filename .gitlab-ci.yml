@@ -16,8 +16,6 @@ variables:
 .template_gratools_test:
   needs:
     - install
-  dependencies:
-    - install
   artifacts:
     paths:
       - ${CI_PROJECT_DIR}/GraTools_log.e
@@ -124,6 +122,8 @@ extract_sub_graph:
 get_fasta:
   extends: .template_gratools_test
   stage: test
+  needs:
+    - extract_sub_graph
   variables:
     NUMBER_FILES: 2
   script:
