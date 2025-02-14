@@ -222,7 +222,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
          help="""Give the ratio information about the core segments (shared by a large proportion of individuals) 
                  and the dispensable segments (specific to individuals).
                  For more details, see the full documentation:
-                 https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
+                 https://gratools.readthedocs.io/en/latest/commands/core_dispensable_ratio.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
 @option_group("core_dispensable_ratio Options",
@@ -243,10 +243,10 @@ def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, input
 @command("depth_nodes_stat", cls=CustomCommand,
          short_help="Display statistics about the node detph",
          help="""Analyzes node sharing across samples by returning a table with the number of nodes 
-                by their depth in the graph. Two columns display the same information but only on the nodes 
-                that are longer than the length filter (-f).
-                \nFor more details, see the full documentation:
-                https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
+                 by their depth in the graph. Two columns display the same information but only on the nodes 
+                 that are longer than the length filter (-f).
+                 For more details, see the full documentation:
+                 https://gratools.readthedocs.io/en/latest/commands/depth_nodes_stat.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
 @option_group("depth_nodes_stat Options",
@@ -286,11 +286,11 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 
 @command("get_segment_by_depth",
          short_help="List nodes shared between percentages or numbers of individuals",
-         help =""" Generate a list of nodes shared between a lower and a upper percentage or number of individuals.
-         For exemple : select --input_as_percentage -low 90 -up 100 will generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
-         Or --input_as_number -low 0 -up 2 will generate the list of node shared between 0, 1 and 2 individuals.
-         For more details, see the full documentation:
-                 https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
+         help=""" Generate a list of nodes shared between a lower and a upper percentage or number of individuals.
+                  For exemple : select --input_as_percentage -low 90 -up 100 will generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
+                  Or --input_as_number -low 0 -up 2 will generate the list of node shared between 0, 1 and 2 individuals.
+                  For more details, see the full documentation:
+                    https://gratools.readthedocs.io/en/latest/commands/get_segment_by_depth.html""",
          context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option_group("Recovery by depth Options",
               option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for the interval'),

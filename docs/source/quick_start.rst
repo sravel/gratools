@@ -130,7 +130,7 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 * For more details, see :ref:`extract_sub_graph_doc` in the documentation.
 
 core_dispensable_ratio
-======================
+----------------------
 
 Displays the ratio of core and dispensable segments
 
@@ -149,7 +149,7 @@ Displays the ratio of core and dispensable segments
 * For more details, see :ref:`core_dispensable_ratio_doc` in the documentation.
 
 get_segment_by_depth
-====================
+--------------------
 
 List nodes shared between percentages or numbers of individuals
 
@@ -163,7 +163,7 @@ List nodes shared between percentages or numbers of individuals
 * For more details, see :ref:`get_segment_by_depth_doc` in the documentation.
 
 depth_nodes_stat
-================
+----------------
 
 Display statistics about the node detph
 

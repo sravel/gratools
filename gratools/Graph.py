@@ -891,16 +891,19 @@ class GratoolsBam:
             None
         """
 
+        if shared_min > specific_max:
+            self.logger.error(f"You tried to execute this function with {shared_min=} > {specific_max=}")
+
         if input_as_number :
             if shared_min > nb_samples_gfa or specific_max > nb_samples_gfa :
-                self.logger.error(f"You tried to execute this function with shared_min = {shared_min} and specific_max = {specific_max} "
+                self.logger.error(f"You tried to execute this function with {shared_min=} and {specific_max=} "
                                   f"but the graph only have {nb_samples_gfa} individuals, please select a correct number of individuals or use --input_as_percentage mode")
         else :
             shared_min = round((shared_min*nb_samples_gfa)/100)
             specific_max = round((specific_max*nb_samples_gfa)/100)
 
         # Log initial info
-        self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, shared_min={shared_min}, specific_max={specific_max}, filter_len={filter_len}")
+        self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, {shared_min=}, {specific_max=}, {filter_len=}")
         # Initialize counters and dictionaries
         counter = Counter()
         dico_count_samples = defaultdict(int)
@@ -1091,10 +1094,13 @@ class GratoolsBam:
             dict: A dictionary of segments with their shared sample percentages.
         """
 
+        if lower_bound > upper_bound:
+            self.logger.error(f"You tried to execute this function with {lower_bound=} > {upper_bound=}")
+
         if input_as_number:
-            self.logger.info(f"Parameters: lower={lower_bound}; upper={upper_bound};filter_len={filter_len}")
+            self.logger.info(f"Parameters: {lower_bound=}; {upper_bound=};{filter_len=}")
         else:
-            self.logger.info(f"Parameters: min={lower_bound}%; max={upper_bound}%;filter_len={filter_len}")
+            self.logger.info(f"Parameters: {lower_bound=}%; {upper_bound=}%;{filter_len=}")
 
         total_segments = self._nb_segments_total()
         segments = {}
@@ -1102,12 +1108,12 @@ class GratoolsBam:
         if input_as_number:
             if lower_bound > total_samples or upper_bound > total_samples:
                 self.logger.error(
-                    f"You tried to execute this function with lower_bound = {lower_bound} and upper_bound = {upper_bound} "
+                    f"You tried to execute this function with {lower_bound=} and {upper_bound=} "
                     f"but the graph only have {total_samples} individuals, please select a correct number of individuals or use --input_as_percentage mode")
         else:
             lower_bound = round((lower_bound * total_samples) / 100)
             upper_bound = round((upper_bound * total_samples) / 100)
-            self.logger.info(f"Parameters : lower_bound={lower_bound} individuals; upper_bound={upper_bound} individuals;")
+            self.logger.info(f"Parameters : {lower_bound=} individuals; {upper_bound=} individuals;")
 
 
         # Read BAM to get segments
