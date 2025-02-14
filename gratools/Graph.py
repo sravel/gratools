@@ -876,9 +876,9 @@ class GratoolsBam:
         self.index_bam()
         return segment_tag_path
 
-    def segments_info(self, output_base_path, nb_samples_gfa, shared_min=1, specific_max=None, filter_len=1):
+    def core_dispensable_ratio(self, output_base_path, nb_samples_gfa, input_as_number, shared_min=1, specific_max=None, filter_len=1):
         """
-        Analyze and save segment information to CSV files.
+        Analyze and save segments core and dispensable ratio to CSV files.
 
         Parameters:
             output_base_path (Path): Base path for the output CSV files.
@@ -890,14 +890,20 @@ class GratoolsBam:
         Returns:
             None
         """
-        # Check if shared_min and specific_max are percentages
-        if isinstance(shared_min, float):
-            shared_min = round(shared_min * nb_samples_gfa)
-        if isinstance(specific_max, float):
-            specific_max = round(specific_max * nb_samples_gfa)
+
+        if shared_min > specific_max:
+            self.logger.error(f"You tried to execute this function with {shared_min=} > {specific_max=}")
+
+        if input_as_number :
+            if shared_min > nb_samples_gfa or specific_max > nb_samples_gfa :
+                self.logger.error(f"You tried to execute this function with {shared_min=} and {specific_max=} "
+                                  f"but the graph only have {nb_samples_gfa} individuals, please select a correct number of individuals or use --input_as_percentage mode")
+        else :
+            shared_min = round((shared_min*nb_samples_gfa)/100)
+            specific_max = round((specific_max*nb_samples_gfa)/100)
 
         # Log initial info
-        self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, shared_min={shared_min}, specific_max={specific_max}, filter_len={filter_len}")
+        self.logger.info(f"Number of samples in GFA: {nb_samples_gfa}, {shared_min=}, {specific_max=}, {filter_len=}")
         # Initialize counters and dictionaries
         counter = Counter()
         dico_count_samples = defaultdict(int)
@@ -937,39 +943,86 @@ class GratoolsBam:
         percent_specific = (counter['specific'] / total_segments) * 100
         percent_shared_filtered = (counter['shared_filtered'] / filtered_segments) * 100
         percent_specific_filtered = (counter['specific_filtered'] / filtered_segments) * 100
-        percent_filtered = (counter['filtered'] / total_segments) * 100
+        percent_filtered = (filtered_segments / total_segments) * 100
 
         # Create and save DataFrame for segment info
         data = {
-            "Category": ["Shared", "Specific", "Filtered", "Shared Filtered", "Specific Filtered"],
-            "Count Segments": [counter['shared'], counter['specific'], counter['filtered'], counter['shared_filtered'],
+            "Category": ["Shared (core)", "Specific (disp)", "Filtered", "Shared (core) Filtered", "Specific (disp) Filtered"],
+            "Count Segments": [counter['shared'], counter['specific'], filtered_segments, counter['shared_filtered'],
                                counter['specific_filtered']],
             "Total Segments": [total_segments, total_segments, total_segments, filtered_segments, filtered_segments],
             "Percentage": [percent_shared, percent_specific, percent_filtered, percent_shared_filtered,
                            percent_specific_filtered]
         }
         df_segments = DataFrame(data)
-        segments_info_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_segments_info.csv")
-        self.logger.info(f"Saving segments info to {segments_info_file}")
-        df_segments.to_csv(segments_info_file, index=False)
+        core_dispensable_ratio_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio.csv")
+        self.logger.info(f"Saving segments info to {core_dispensable_ratio_file}")
+        df_segments.to_csv(core_dispensable_ratio_file, index=False)
         print(df_segments.to_string(index=False))
 
+
+
+    def depth_nodes_stat(self, output_base_path, nb_samples_gfa, filter_len=1):
+        """
+        Display general statistics about segments in the graph
+
+        Parameters:
+            output_base_path (Path): Base path for the output CSV files.
+            filter_len (int): Minimum length of segments to be considered. Defaults to 1.
+        Returns:
+            None
+        """
+
+        # Log initial info
+        self.logger.info(
+            f"Number of samples in GFA: {nb_samples_gfa}, filter_len={filter_len}")
+        # Initialize counters and dictionaries
+        counter = Counter()
+        dico_count_samples = defaultdict(int)
+        dico_count_samples_filtered = defaultdict(int)
+
+        # Read BAM file
+        total_segments = self._nb_segments_total()
+        task_id = self.progress.add_task(f"Processing segments progress...", total=total_segments, visible=True)
+        with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,
+              self.progress):
+            for segment in bam_file.fetch(until_eof=True):
+                seg_id = segment.query_name
+                seg_length = len(segment.query_sequence)
+                txt_samples = segment.get_tag('SW')
+                samples_list = set(elm.split(";")[0] for elm in txt_samples.split(','))
+                nb_samples_seg = len(samples_list)
+                dico_count_samples[nb_samples_seg] += 1
+
+
+                if seg_length >= filter_len:
+                        counter['shared_filtered'] += 1
+                if seg_length >= filter_len:
+                        counter['specific_filtered'] += 1
+                if seg_length < filter_len:
+                    counter['filtered'] += 1
+                else:
+                    dico_count_samples_filtered[nb_samples_seg] += 1
+
+                self.progress.advance(task_id, advance=1)
+
         # Create and save DataFrame for sample count info
-        df_samples = DataFrame(list(dico_count_samples.items()), columns=['Sample_number', 'Segments'])
+        df_samples = DataFrame(list(dico_count_samples.items()), columns=['Node_depth', 'Segments'])
         df_samples['Percentage'] = (df_samples['Segments'] / df_samples['Segments'].sum()) * 100
 
         df_samples_filtered = DataFrame(list(dico_count_samples_filtered.items()),
-                                           columns=['Sample_number', 'Filtered_Segments'])
-        df_samples = df_samples.merge(df_samples_filtered, on='Sample_number', how='outer').fillna(0)
+                                        columns=['Node_depth', 'Filtered_Segments'])
+        df_samples = df_samples.merge(df_samples_filtered, on='Node_depth', how='outer').fillna(0)
         df_samples['Filtered_Percentage'] = (df_samples['Filtered_Segments'] / df_samples[
             'Filtered_Segments'].sum()) * 100
 
-        df_samples_sorted = df_samples.sort_values(by='Sample_number').reset_index(drop=True)
-        samples_info_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_segments_info_samples.csv")
+        df_samples_sorted = df_samples.sort_values(by='Node_depth').reset_index(drop=True)
+        samples_info_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_node_depth_filtered_{filter_len}_stat_samples.csv")
         self.logger.info(f"Saving segments samples info to {samples_info_file}")
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))
 
+        
     def specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None):
         """
         Count specific and shared segments based on the provided sample lists.
@@ -1026,33 +1079,57 @@ class GratoolsBam:
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
         self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
 
-    def recovery_by_depth(self, total_samples, min_percent, max_percent):
+    def get_segment_by_depth(self, total_samples, input_as_number, lower_bound, upper_bound, filter_len):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
         Parameters:
             total_samples (int): Total number of samples.
-            min_percent (int): Minimum percentage of shared samples.
-            max_percent (int): Maximum percentage of shared samples.
+            input_as_number (bool) : User choice for input format (percentage or int)
+            lower_bound (int): Lower bound of the interval.
+            upper_bound (int): Upper bound of the interval.
+            filter_len (int) : Minimum length for nodes
 
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
         """
+
+        if lower_bound > upper_bound:
+            self.logger.error(f"You tried to execute this function with {lower_bound=} > {upper_bound=}")
+
+        if input_as_number:
+            self.logger.info(f"Parameters: {lower_bound=}; {upper_bound=};{filter_len=}")
+        else:
+            self.logger.info(f"Parameters: {lower_bound=}%; {upper_bound=}%;{filter_len=}")
+
         total_segments = self._nb_segments_total()
         segments = {}
+
+        if input_as_number:
+            if lower_bound > total_samples or upper_bound > total_samples:
+                self.logger.error(
+                    f"You tried to execute this function with {lower_bound=} and {upper_bound=} "
+                    f"but the graph only have {total_samples} individuals, please select a correct number of individuals or use --input_as_percentage mode")
+        else:
+            lower_bound = round((lower_bound * total_samples) / 100)
+            upper_bound = round((upper_bound * total_samples) / 100)
+            self.logger.info(f"Parameters : {lower_bound=} individuals; {upper_bound=} individuals;")
+
 
         # Read BAM to get segments
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)
         with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file, self.progress):
             for segment in bam_file.fetch(until_eof=True):
-                segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
-                samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                seq_length = len(segment.query_sequence)
+                if seq_length >= filter_len :
+                    segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
+                    samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
 
-                percent_sample_shared_segment = int((len(samples_set_current_segment) / total_samples) * 100)
-                # check percent of shared segment in [min_percent%, max_percent%]
-                if min_percent <= percent_sample_shared_segment <= max_percent:
-                    segments[segment.query_name] = percent_sample_shared_segment
-                self.progress.advance(task_id, advance=1)
+                    sample_shared_segment = len(samples_set_current_segment)
+                    # check percent of shared segment in [min_percent%, max_percent%]
+                    if lower_bound <= sample_shared_segment <= upper_bound:
+                        segments[segment.query_name] = sample_shared_segment
+                    self.progress.advance(task_id, advance=1)
 
         return segments
 

@@ -1,4 +1,5 @@
 from functools import wraps
+from functools import wraps
 import click
 from cloup import group, command, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
 from cloup.constraints import mutually_exclusive, ErrorFmt, RequireExactly, RequireAtLeast
@@ -216,27 +217,46 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
 # ==========================
 # COMMANDS GFA ANALYSIS
 # ==========================
-@command("segments_info", cls=CustomCommand,
-         short_help="Analyze segment sharing",
-         help="""Analyzes segment sharing across samples.
-                 Identifies shared and specific segments based on minimum and maximum sample thresholds.
+@command("core_dispensable_ratio", cls=CustomCommand,
+         short_help="Displays the ratio of core and dispensable segments",
+         help="""Give the ratio information about the core segments (shared by a large proportion of individuals) 
+                 and the dispensable segments (specific to individuals).
                  For more details, see the full documentation:
-                 https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
+                 https://gratools.readthedocs.io/en/latest/commands/core_dispensable_ratio.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
-@option_group("segments_info Options",
+@option_group("core_dispensable_ratio Options",
+              option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for shared min and specific max'),
               option('--shared_samples_min', '-sh', callback=validate_percentage_or_int, default=None, required=True,
-                     show_default=True, help='Minimum number or percentage of samples sharing a segment.'),
+                     show_default=True, help='Minimum number or percentage of samples sharing a segment (determines the core).'),
               option('--specific_samples_max', '-sp', callback=validate_percentage_or_int, default=None, required=True,
-                     show_default=True, help='Maximum number or percentage of samples sharing a specific segment.'),
+                     show_default=True, help='Maximum number or percentage of samples sharing a segment (determines the dispensable).'),
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples_min, specific_samples_max, filter_len):
+def core_dispensable_ratio(ctx, gfa, verbosity, threads, log_path, prefix, input_as_number, shared_samples_min, specific_samples_max, filter_len):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.segments_info(shared_min=shared_samples_min, specific_max=specific_samples_max,
+    gratools.core_dispensable_ratio(input_as_number=input_as_number ,shared_min=shared_samples_min, specific_max=specific_samples_max,
                            filter_len=filter_len)
+
+@command("depth_nodes_stat", cls=CustomCommand,
+         short_help="Display statistics about the node detph",
+         help="""Analyzes node sharing across samples by returning a table with the number of nodes 
+                 by their depth in the graph. Two columns display the same information but only on the nodes 
+                 that are longer than the length filter (-f).
+                 For more details, see the full documentation:
+                 https://gratools.readthedocs.io/en/latest/commands/depth_nodes_stat.html""",
+         context_settings=CONTEXT_SETTINGS,
+         no_args_is_help=True)
+@option_group("depth_nodes_stat Options",
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'))
+@common_options_decorator
+@click.pass_context
+@configure_logging
+def depth_node_stat(ctx, gfa, verbosity, threads, log_path, prefix, filter_len):
+    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools.depth_nodes_stat(filter_len=filter_len)
 
 @command("specific_and_shared_segments", cls=CustomCommand,
          short_help="Shared and specific nodes",
@@ -264,17 +284,26 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
                                           sample_list_b_path=sample_list_b_path,
                                           filter_len=filter_len)
 
-@command("recovery_by_depth", short_help="List nodes shared by a percentage of individuals", context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
+@command("get_segment_by_depth",
+         short_help="List nodes shared between percentages or numbers of individuals",
+         help=""" Generate a list of nodes shared between a lower and a upper percentage or number of individuals.
+                  For exemple : select --input_as_percentage -low 90 -up 100 will generate the list of the core node in the graph. (all nodes shared between 90% and 100% of individuals)
+                  Or --input_as_number -low 0 -up 2 will generate the list of node shared between 0, 1 and 2 individuals.
+                  For more details, see the full documentation:
+                    https://gratools.readthedocs.io/en/latest/commands/get_segment_by_depth.html""",
+         context_settings=CONTEXT_SETTINGS, no_args_is_help=True)
 @option_group("Recovery by depth Options",
-              option('--percent_min', '-min', callback=validate_percentage_or_int, default=1, required=False, show_default=True, help='Minimum percentage'),
-              option('--percent_max', '-max', callback=validate_percentage_or_int, default=100, required=False, show_default=True, help='Maximum percentage'),
-              option('--saved_file/--no_saved_file', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
+              option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for the interval'),
+              option('--lower_bound', '-low', callback=validate_percentage_or_int, required=True, help='Lower bound of the individual interval'),
+              option('--upper_bound', '-up', callback=validate_percentage_or_int, required=True, help='Upper bound of the individual interval'),
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'),
+              option('--saved_file/--terminal_output', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, saved_file):
+def get_segment_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, input_as_number, lower_bound, upper_bound, filter_len, saved_file):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_file=saved_file)
+    gratools.display_segment_by_depth(input_as_number,lower_bound=lower_bound, upper_bound=upper_bound, filter_len=filter_len, output_file=saved_file)
 
 # ==========================
 # COMMANDS OTHERS
@@ -384,7 +413,7 @@ def secret_command():
 # ==========================
 main_command.section('GFA content info', list_samples, list_chr)
 main_command.section('GFA extract', extract_sub_graph, get_fasta)
-main_command.section('GFA analysis', segments_info, specific_and_shared_segments, recovery_by_depth)
+main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, get_segment_by_depth)
 
 # Subcommands that are not assigned to a specific section
 # Populate the "default section"

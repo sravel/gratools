@@ -57,7 +57,9 @@ For example, to list the chromosomes per sample in a GFA file
    commands/list_chr
    commands/extract_sub_graph
    commands/get_fasta
-   commands/segments_info
+   commands/core_dispensable_ratio
+   commands/get_segment_by_depth
+   commands/depth_nodes_stat
    commands/specific_and_shared_segments
    commands/shell_completion
 

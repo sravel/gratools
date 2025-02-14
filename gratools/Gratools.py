@@ -568,9 +568,9 @@ class Gratools:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generated FASTA file: '{fasta_out.name}'")
 
-    def segments_info(self, shared_min=None, specific_max=None, filter_len=None):
+    def core_dispensable_ratio(self, input_as_number=None, shared_min=None, specific_max=None, filter_len=None):
         """
-        Analyze and save segment information to CSV files.
+        Analyze and save segments core and dispensable ratio to CSV files.
 
         Args:
             shared_min (int, optional): Minimum number of shared samples. Defaults to None.
@@ -578,7 +578,17 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
-        bam.segments_info(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+        bam.core_dispensable_ratio(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), input_as_number=input_as_number, shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+
+    def depth_nodes_stat(self, filter_len=None):
+        """
+        Display general statistics about segments in the graph
+
+        Args:
+            filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
+        """
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam.depth_nodes_stat(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), filter_len=filter_len)
 
     def specific_and_shared_segments(self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None):
         """
@@ -596,44 +606,50 @@ class Gratools:
             sample_list_B = self._check_samples_file(sample_list_b_path)
         bam.specific_and_shared_segments(samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
 
-    def get_recovery_by_depth(self, min_percent, max_percent):
+    def get_segment_by_depth(self, input_as_number, lower_bound, upper_bound, filter_len):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
         Args:
-            min_percent (int): Minimum percentage of shared samples.
-            max_percent (int): Maximum percentage of shared samples.
+            input_as_number (bool) : User choice for input format (percentage or int)
+            lower_bound (int): Lower bound of the interval.
+            upper_bound (int): Upper bound of the interval.
+            filter_len (int) : Minimum length for nodes
 
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         total_samples = len(self.get_sample_names)
+        
 
-        self.logger.info(f"Parameters: min={min_percent}%; max={max_percent}%;")
         # Get dict infos of segments and percent shared nodes
-        segments = bam.recovery_by_depth(total_samples, min_percent, max_percent)
+        segments = bam.get_segment_by_depth(total_samples, input_as_number, lower_bound, upper_bound, filter_len)
 
-        self.logger.info(f"Number of segments found: {len(segments)} between {min_percent}%-{max_percent}%")
         return segments
 
-    def display_recovery_by_depth(self, min_percent, max_percent, output_file):
+    def display_segment_by_depth(self, input_as_number, lower_bound, upper_bound, filter_len, output_file):
         """
-        Display recovery by depth information.
+        Run get_segment_by_depth and display the result if output_file is "--terminal_output"
 
         Args:
-            min_percent (int): Minimum percentage of shared samples.
-            max_percent (int): Maximum percentage of shared samples.
+            input_as_number (bool) : User choice for input format (percentage or int)
+            lower_bound (int): Lower bound of the interval.
+            upper_bound (int): Upper bound of the interval.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_recovery_by_depth(min_percent, max_percent)
+        segments = self.get_segment_by_depth(input_as_number, lower_bound, upper_bound, filter_len)
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
-            csv_path = str(self.gfa_path).split(".")[0] + f"_recovery_by_depth_{min_percent}%_{max_percent}%.csv"
+            if input_as_number :
+                csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_individuals.csv"
+            else:
+                csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_percent.csv"
+
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
-                f.write("SEGMENT\tPERCENT (%)\n")
+                f.write("NODE_ID\tDEPTH\n")
                 for _segment in segments:
                     f.write(f"{_segment}\t{segments[_segment]}\n")
         else:
@@ -655,7 +671,10 @@ class Gratools:
 
             shared_console.print(table)
 
-        self.logger.info(f"Number of segments found: {len(segments)} between {min_percent}%-{max_percent}%")
+        if input_as_number:
+            self.logger.info(f"Number of segments found: {len(segments)} between {lower_bound} and {upper_bound} individuals")
+        else:
+            self.logger.info(f"Number of segments found: {len(segments)} between {lower_bound}% and {upper_bound}% of individuals")
 
 
 if __name__ == "__main__":

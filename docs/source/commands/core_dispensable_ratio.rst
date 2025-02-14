@@ -1,7 +1,7 @@
-.. _segments_info_doc:
+.. _core_dispensable_ratio_doc:
 
-gratools segments_info
-======================
+gratools core_dispensable_ratio
+===============================
 
 .. contents:: Table of Contents
    :depth: 2
@@ -12,4 +12,4 @@ Options
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd, args=["segments_info"])
+    invoke(gratools_cmd, args=["core_dispensable_ratio"])
