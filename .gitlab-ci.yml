@@ -41,8 +41,8 @@ variables:
   - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
   # effectuer la comparaison
   - realpath ${DATA_TEST}/Rice/$OUTPUT_FILE
-  - cat ${DATA_TEST}/Rice/$OUTPUT_FILE
-  - md5sum -b ${DATA_TEST}/Rice/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u | wc -l
+  - cat ${DIR_OUTPUT}/${CI_JOB_NAME}.out
+  - md5sum ${DATA_TEST}/Rice/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u
   # - if [ `md5sum -b ${DATA_TEST}/Rice/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u | wc -l` -eq 1 ]; then
   #     echo "Test passed - Output file is correct.";
   #   else
