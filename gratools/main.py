@@ -1,3 +1,4 @@
+from functools import wraps
 import click
 from cloup import group, command, constraint, option, option_group, Style, Context, HelpFormatter, HelpTheme, OptionGroup
 from cloup.constraints import mutually_exclusive, ErrorFmt, RequireExactly, RequireAtLeast
@@ -9,23 +10,25 @@ from .useful_function import validate_percentage_or_int, CustomGroup, CustomComm
 from .logger_config import configure_logger, shared_console
 
 LOG_LEVELS = ['DEBUG', 'INFO', 'ERROR']
-# Thème pour le formatage d'aide
 
+# ===========================
+# CONTEXT & FORMATTING
+# ===========================
 CONTEXT_SETTINGS = Context.settings(
     help_option_names=('-h', '--help'),
     ignore_unknown_options=False,
-    # parameters of Command:
+    # Parameters of Command:
     align_option_groups=True,
     align_sections=True,
     show_constraints=True,
-    # parameters of HelpFormatter:
+    # Parameters of HelpFormatter:
     formatter_settings=HelpFormatter.settings(
         max_width=100,
         col1_max_width=25,
         col2_min_width=60,
         indent_increment=2,
         col_spacing=1,
-        row_sep=None,  # no empty line between definitions
+        row_sep=None,  # No empty line between definitions
         theme=HelpTheme.dark().with_(
             invoked_command=Style(fg='bright_yellow'),
             command_help=Style(fg='bright_cyan'),
@@ -39,51 +42,51 @@ CONTEXT_SETTINGS = Context.settings(
     )
 )
 
-
+# ==================
+# COMMON DECORATORS
+# ==================
 def common_options_decorator(func):
-    """Un décorateur pour appliquer tous les groupes d'options communes."""
-    return (
-        option_group(
-            "GFA Options",
-            option('--gfa', '-g',
-                   type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                   required=True, help='Path to the GFA file (gfa or .gfa.gz)'),
-            option('--prefix', '-p', default='', type=str, show_default=True, required=False,
-                   help='Prefix added to output filename'),
-        )(
-            option_group(
-                "Performance Options",
-                option('--threads', '-t', type=int, default=1, show_default=True, help='Number of threads to use'),
-            )(
-                option_group(
-                    "Logging Options",
-                    option('--verbosity', '-vv', default='INFO', type=click.Choice(LOG_LEVELS, case_sensitive=False),
-                           show_default=True, help='Log verbosity level'),
-                    option('--log-path', '-l', default='.',
-                           type=click.Path(exists=True, file_okay=False, writable=True, resolve_path=True,
-                                           path_type=Path),
-                           show_default=True, help='Directory path of log files'),
-                )(func)
-            )
-        )
-    )
+    """A decorator to apply all common option groups."""
 
-# Décorateur pour appliquer la configuration du logger
+    @option_group("GFA Options",
+                  option('--gfa', '-g', type=click.Path(exists=True, readable=True, resolve_path=True, path_type=Path),
+                         required=True, help='Path to the GFA file (gfa or .gfa.gz).'),
+                  option('--prefix', '-p', default='', type=str, help='Prefix added to output filename.'),
+                  )
+    @option_group("Performance Options",
+                  option('--threads', '-t', type=int, default=1, help='Number of threads to use.'),
+                  )
+    @option_group("Logging Options",
+                  option('--verbosity', '-vv', default='INFO', type=click.Choice(LOG_LEVELS, case_sensitive=False),
+                         help='Log verbosity level.'),
+                  option('--log-path', '-l', default='.', type=click.Path(writable=True, resolve_path=True),
+                         help='Directory path of log files.'),
+                  )
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+
+    return wrapper
+
+# Decorator to apply logger configuration
 def configure_logging(func):
+    @wraps(func)
     def wrapper(ctx, *args, **kwargs):
         verbosity = ctx.params.get('verbosity', 'INFO').upper()
         log_path = ctx.params.get('log_path', Path(".").resolve())
         threads = ctx.params.get('threads', 1)
         logger = configure_logger('GraTools', log_path, verbosity)
         shared_console.print(f'\n{header_tool}\n')
-        logger.info(f'Verbosity: {verbosity}')
+        logger.info(f'Verbosity: "{verbosity}"')
         logger.info(f'Number of threads: {threads}')
         logger.info(f'Log file path: {log_path}')
         return func(ctx, *args, **kwargs)
 
     return wrapper
 
-
+# ==========================
+# MAIN COMMAND GROUP
+# ==========================
 @group(name="gratools", cls=CustomGroup, help="A tool for analyzing and manipulating pangenome graphs",
        context_settings=CONTEXT_SETTINGS,
        invoke_without_command=True, no_args_is_help=True)
@@ -95,11 +98,13 @@ def main_command(ctx):
     #     click.secho(description_tools, fg='cyan')
     #     click.echo(ctx.get_help())
 
-
+# ==========================
+# COMMANDS CONTENT INFO
+# ==========================
 @command("list_samples", cls=CustomCommand,
-         short_help="Lists samples available in a GFA file ",
-         help="""Lists samples available in a GFA file. 
-                 For more details, see the full documentation: 
+         short_help="Lists samples available in a GFA file",
+         help="""Lists samples available in a GFA file.
+                 For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/list_samples.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -109,12 +114,11 @@ def main_command(ctx):
 def list_samples(ctx, gfa, verbosity, threads, log_path, prefix):
     Gratools(gfa_path=gfa, threads=threads).display_sample_names()
 
-
 @command("list_chr", cls=CustomCommand,
          short_help="List chromosomes in a GFA",
-         help="""List all chromosomes present in the specified GFA file, 
+         help="""List all chromosomes present in the specified GFA file,
          optionally with details about their start and end positions within the graph.
-         For more details, see the full documentation: 
+         For more details, see the full documentation:
          https://gratools.readthedocs.io/en/latest/commands/list_chr.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -137,12 +141,14 @@ def list_chr(ctx, gfa, verbosity, threads, log_path, prefix, full, save):
         if save:
             gratools.save_chromosome_by_sample()
 
-
+# ==========================
+# COMMANDS EXTRACT
+# ==========================
 @command("extract_sub_graph", cls=CustomCommand,
          short_help="Extract a subgraph from a GFA",
          help="""Extract a specific region of the graph based on sample, chromosome, and start/end coordinates.
                  The extracted subgraph can be saved as a new GFA file, and optionally a corresponding FASTA file can be generated.
-                 For more details, see the full documentation: 
+                 For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/extract_sub_graph.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -161,13 +167,11 @@ def list_chr(ctx, gfa, verbosity, threads, log_path, prefix, full, save):
 @configure_logging
 def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start, end, samples_list,
                       build_fasta):
-    gratools = Gratools(gfa_path=gfa, threads=threads)
+    gratools = Gratools(gfa_path=gfa, threads=threads, prefix=prefix)
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta, all=True)
-    gratools.concat_generate_sub_graph(prefix=prefix)
     if build_fasta:
         gratools.generate_fasta(prefix=prefix)
-
 
 mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
     help="""The get_fasta command cannot be used with both '--samples_list' and '--all' at the same time.
@@ -175,18 +179,17 @@ mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
     error=f'The following parameters are mutually exclusive:\n{ErrorFmt.param_list}'
 )
 
-
 @command("get_fasta", cls=CustomCommand,
          short_help="Extracts a specific sequence region (fasta format)",
-         help="""Extracts a specific sequence region across all individuals in a graph based on coordinates provided for a linear genome (included in the graph)
-                 For more details, see the full documentation: 
+         help="""Extracts a specific sequence region across all individuals in a graph based on coordinates provided for a linear genome (included in the graph).
+                 For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/get_fasta.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True,
          show_constraints=True)
 @option_group("Get_Fasta Options",
               option('--sample', '-sn', type=str, required=True,
-                     help='Linear genome used to locate the specific sequence on the graph (eg. the corresponding nodes)'),
+                     help='Linear genome used to locate the specific sequence on the graph (e.g., the corresponding nodes)'),
               option('--chr', '-c', type=str, required=True,
                      help='Name of the chromosome in the graph for the specified sample (walk)'),
               option('--start', '-s', type=int, default=0, show_default=True,
@@ -207,15 +210,17 @@ mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
 def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start, end, samples_list, all):
     gratools = Gratools(gfa_path=gfa, threads=threads)
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
-                                   samples_list_path=samples_list, build_fasta=True, all=all)
+                               samples_list_path=samples_list, build_fasta=True, all=all)
     gratools.generate_fasta(prefix=prefix)
 
-
+# ==========================
+# COMMANDS GFA ANALYSIS
+# ==========================
 @command("segments_info", cls=CustomCommand,
          short_help="Analyze segment sharing",
          help="""Analyzes segment sharing across samples.
                  Identifies shared and specific segments based on minimum and maximum sample thresholds.
-                 For more details, see the full documentation: 
+                 For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/segments_info.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -224,7 +229,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
                      show_default=True, help='Minimum number or percentage of samples sharing a segment.'),
               option('--specific_samples_max', '-sp', callback=validate_percentage_or_int, default=None, required=True,
                      show_default=True, help='Maximum number or percentage of samples sharing a specific segment.'),
-              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segments length'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
@@ -237,7 +242,7 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples
          short_help="Shared and specific nodes",
          help="""Compares segments between two groups of samples.
                  Identifies shared and specific segments for each group.
-                 For more details, see the full documentation: 
+                 For more details, see the full documentation:
                  https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -248,7 +253,7 @@ def segments_info(ctx, gfa, verbosity, threads, log_path, prefix, shared_samples
               option('--sample_list_b_path', '-sp',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
                      help='Maximum samples or percentage'),
-              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segments length'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
 @configure_logging
@@ -267,19 +272,19 @@ def specific_and_shared_segments(ctx, gfa, verbosity, threads, log_path, prefix,
 @common_options_decorator
 @click.pass_context
 @configure_logging
-def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, suffix, percent_min, percent_max, saved_file):
+def recovery_by_depth(ctx, gfa, verbosity, threads, log_path, prefix, percent_min, percent_max, saved_file):
     gratools = Gratools(gfa_path=gfa, threads=threads)
-    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_dir=saved_file)
+    gratools.display_recovery_by_depth(min_percent=percent_min, max_percent=percent_max, output_file=saved_file)
 
-
-
-
+# ==========================
+# COMMANDS OTHERS
+# ==========================
 @command("shell_completion", cls=CustomCommand,
          short_help="Generate shell completion scripts",
-         help="""Generate shell completion scripts to enable autocompletion for gratools commands and options in your 
-         terminal (Bash, Zsh, or Fish). Autocompletion allows you to type part of a command and press Tab to complete or 
+         help="""Generate shell completion scripts to enable autocompletion for gratools commands and options in your
+         terminal (Bash, Zsh, or Fish). Autocompletion allows you to type part of a command and press Tab to complete or
          display suggestions.
-              For more details, see the full documentation: 
+              For more details, see the full documentation:
               https://gratools.readthedocs.io/en/latest/commands/shell_completion.html""",
          context_settings=CONTEXT_SETTINGS,
          no_args_is_help=True)
@@ -318,32 +323,72 @@ Then reload your .bashrc or .zshrc
         """)
 
 
-main_command.section(
-    'GFA content info',
-    list_samples,
-    list_chr
-)
-main_command.section(
-    'GFA extract',
-    extract_sub_graph,
-    get_fasta
-)
-main_command.section(
-    'GFA analysis',
-    segments_info,
-    specific_and_shared_segments,
-    recovery_by_depth
-)
+# ==========================
+# SECRET COMMAND
+# ==========================
+@main_command.command(name="secret", hidden=True)
+def secret_command():
+    """A secret command that displays an ASCII animation."""
+    display_text = r"""
+        ____                 __________               ____          
+      6MMMMMb/               MMMMMMMMMM               `MM          
+     8P    YM               /   MM     \               MM          
+    6M      Y ___  __    ___    MM   _____     _____   MM   ____   
+    MM        `MM 6MM  6MMMMb   MM  6MMMMMb   6MMMMMb  MM  6MMMMb\
+    MM         MM69 " 8M'  `Mb  MM 6M'   `Mb 6M'   `Mb MM MM'    `
+    MM     ___ MM'        ,oMM  MM MM     MM MM     MM MM YM.     
+    MM     `M' MM     ,6MM9'MM  MM MM     MM MM     MM MM  YMMMMb 
+    YM      M  MM     MM'   MM  MM MM     MM MM     MM MM      `Mb
+     8b    d9  MM     MM.  ,MM  MM YM.   ,M9 YM.   ,M9 MM L    ,MM
+      YMMMMM9  _MM_    `YMMM9'Yb_MM_ YMMMMM9   YMMMMM9 _MM_MYMMMM9
+        \                                    /                /
+        /''A''\          /''''''\           /     /''''A'''''\ 
+   ..GC|       |..ATG...C...CG...T....TAG..'..GC|            |..
+        \..C../      \.............../            \...TATA.../
+        """
+
+    from rich.text import Text
+    from rich.live import Live
+    from rich.panel import Panel
+    from time import sleep
+    from random import choice
+
+    def random_color():
+        colors = ["bright_red", "bright_green", "bright_blue", "bright_yellow", "bright_magenta", "bright_cyan", "bright_white"]
+        return choice(colors)
+
+    with Live(Panel(""), refresh_per_second=10, screen=True) as live:
+        display_frame = ""
+        frames = display_text.split('\n')
+        for frame in frames:
+            color = random_color()
+            display_frame += f"[{color}] {frame.rstrip()} [/{color}]\n"
+            live.update(Panel(display_frame, height=len(frames)+5))
+            sleep(0.2)
+        # Ajouter des emojis et faire clignoter le texte final
+        final_message = f"{display_frame}\n🎉  🎊 Tu as trouvé l'easter egg !  🎈 🎁 \n"
+
+        for _ in range(5):  # Faire clignoter 5 fois
+            live.update(Panel(final_message, height=len(frames)+5))
+            sleep(0.5)
+            live.update(Panel( f"{display_frame}\n", height=len(frames)+5))
+            sleep(0.5)
+        # Afficher le message final sans clignotement
+        live.update(Panel(final_message, height=len(frames)+5))
+        sleep(1.5)
+
+    shared_console.print(final_message)
+
+# ==========================
+# SECTIONS AND REGISTRY
+# ==========================
+main_command.section('GFA content info', list_samples, list_chr)
+main_command.section('GFA extract', extract_sub_graph, get_fasta)
+main_command.section('GFA analysis', segments_info, specific_and_shared_segments, recovery_by_depth)
 
 # Subcommands that are not assigned to a specific section
-# populate the "default section"
+# Populate the "default section"
 main_command.add_command(shell_completion)
-
-def gratools_command(ctx, func):
-    try:
-        func
-    except Exception as e:
-        ctx.obj['logger'].error(f"Error: {e}", exc_info=True)
 
 if __name__ == "__main__":
     main_command()

@@ -28,8 +28,6 @@ variables:
 
 
 .temp_after_script_one_output: &anchor_after_script_one_output
-  - pwd
-  - ls
   # récuperer le fichier de sortie le plus récent
   - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/ | head -n 1`
   - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
@@ -56,6 +54,9 @@ variables:
   - if: $CI_MERGE_REQUEST_ID
 
 # Functions that should be executed before the build script is run
+############################
+# Functions that should be
+# executed before the build script is run
 before_script:
   - export PATH="/opt/venv/bin:$PATH"
   - echo ${CI_PROJECT_DIR}
@@ -66,25 +67,22 @@ before_script:
   - test -s TEST_CI_GRATOOLS.zip || wget https://drive.ird.fr/s/4cK7F3As5kfJXCS/download -O TEST_CI_GRATOOLS.zip
   - (test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo "ERROR:TEST_CI_GRATOOLS NOT FOUND"
 
-
+############################
+# Test for installation
 install:
   stage: install
   script:
     # Install test with version check
     - gratools --version
     - unzip -h
-  # tags:
-  #   - VM
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-
+    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
 
 list_chr:
   extends: .template_gratools_test
   stage: test
-  # tags:
-  #  - VM
   script:
     - gratools list_chr -g $INPUT_GRAPH --save
     - *anchor_after_script_one_output
@@ -112,13 +110,10 @@ list_samples:
   needs:
     - list_chr
   stage: test
-  # tags:
-  #  - VM
   script:
     - gratools list_samples -g $INPUT_GRAPH --verbosity ERROR | sed '1,26d' > `dirname $INPUT_GRAPH`/out.txt
     - *anchor_after_script_one_output_md5sum
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - *anchor_rules
-
 
