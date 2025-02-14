@@ -891,8 +891,10 @@ class GratoolsBam:
             None
         """
 
-        if shared_min > specific_max:
-            self.logger.error(f"You tried to execute this function with {shared_min=} > {specific_max=}")
+        if shared_min < specific_max:
+            self.logger.error(f"You tried to execute this function with {shared_min=} < {specific_max=}, keep in mind "
+                              f"that shared_min is the minimum amout of individual that you consider as the core of your graph "
+                              f"(and the specific_max is the maximum of your dispensable)")
 
         if input_as_number :
             if shared_min > nb_samples_gfa or specific_max > nb_samples_gfa :
