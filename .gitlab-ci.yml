@@ -62,7 +62,17 @@ variables:
         echo "ERROR:TEST FAILED";
         exit 1;
       fi;
-      i=i+1;
+      i=$((i+1));
+    done;
+
+.temp_after_script_multi_output_diff_with_path: &anchor_after_script_multi_output_diff_with_path
+  # récuperer le fichier de sortie le plus récent
+  - i=1;
+  - for output in `echo "$OUTPUTS_PATH" | tr "," "\n"`; 
+    do
+      echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out]";
+      diff $output ${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out
+      i=$((i+1));
     done;
 
 .temp_rules: &anchor_rules
@@ -119,16 +129,31 @@ extract_sub_graph:
     - *anchor_rules
 
 #test multi md5sum
+# get_fasta:
+#   extends: .template_gratools_test
+#   stage: test
+#   needs:
+#     - extract_sub_graph
+#   variables:
+#     NUMBER_FILES: 2
+#   script:
+#     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
+#     - *anchor_after_script_multi_output_md5sum
+#   rules:
+#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
+#     - *anchor_rules
+
+#v2
 get_fasta:
   extends: .template_gratools_test
   stage: test
   needs:
     - extract_sub_graph
   variables:
-    NUMBER_FILES: 2
+    OUTPUTS_PATH: "/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta,/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.gfa.gz"
   script:
     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-    - *anchor_after_script_multi_output_md5sum
+    - *anchor_after_script_multi_output_diff_with_path
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - *anchor_rules
