@@ -90,7 +90,7 @@ before_script:
   - echo ${CI_COMMIT_REF_NAME}
   - echo ${CI_PIPELINE_SOURCE}
   - gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
-  - test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/4cK7F3As5kfJXCS/download -O TEST_CI_GRATOOLS.zip
+  - test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip
   - (test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo "ERROR:TEST_CI_GRATOOLS NOT FOUND"
 
 ############################
