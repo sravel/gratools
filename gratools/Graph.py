@@ -165,8 +165,6 @@ class SubGraph:
     def build_walks(self):
         """Build GFA walks and links from the intersected BED regions."""
         self.logger.info(f"'{self.sample_name}': Building subgraph GFA walks and links")
-        walk_dict = defaultdict(
-            lambda: defaultdict(lambda: {"seg_list": OrderedDict(), "start": float('inf'), "stop": float('-inf')}))
         #TODO: set or order dict ?
         self.segment_id_set = OrderedDict()
         if self.progress_dict:
@@ -178,7 +176,10 @@ class SubGraph:
 
         for region in self.intersected_results_by_regions:
             region_start = None
-            self.logger.debug(region)
+            self.logger.info(region)
+            walk_dict = defaultdict(
+                lambda: defaultdict(lambda: {"seg_list": list(), "start": float('inf'), "stop": float('-inf')}))
+    
             for line in region:
                 chromosome_name = line.chrom
                 segment_start = line.start
@@ -203,9 +204,12 @@ class SubGraph:
                     self.segment_id_last_strand = segment_id[0]
                     self.segment_id_last = self.segment_id_last_query
 
+
+
+
                 key = f"{chromosome_name}:{haplotype_index}"
                 fragment_data = walk_dict[key][chromosome_fragment]
-                fragment_data["seg_list"][segment_id] = ""
+                fragment_data["seg_list"].append(segment_id)
                 fragment_data["start"] = region_start
                 fragment_data["stop"] = segment_stop
 
@@ -215,7 +219,7 @@ class SubGraph:
                 for fragment, data in fragments.items():
                     chromosome_start = data["start"]
                     chromosome_stop = data["stop"]
-                    segments_order = data["seg_list"].keys()
+                    segments_order = data["seg_list"]
 
                     walk_list_fragment = [
                         "W", self.sample_name, haplotype_index, chr_name,
@@ -257,119 +261,6 @@ class SubGraph:
             list_segments=list(self.segment_id_set))
 
     def get_chr_pos(self, progress_dict: dict, task_id: str):
-        """
-        Find chromosome positions for the first and last segments of a sample.
-
-        Args:
-            progress_dict (dict): Dictionary to track progress.
-            task_id (str): ID of the current task.
-        """
-        self.progress_dict = progress_dict
-        self.task_id = task_id
-        self.progress_dict[self.task_id] = {
-            "progress": 2,
-            "total": 7,
-            "description": f"[cyan]'{self.sample_name}': Search corresponding chr pos"
-        }
-        for segment in self.dict_segments_samples:
-            if self.sample_name in self.dict_segments_samples[segment]:
-                self.segment_id_first = segment
-                break
-        # click.secho(f"segment_id_first = {self.segment_id_first}", fg="red")
-        if self.segment_id_first:
-            # click.secho(f"Getting segment_id_last", fg="cyan")
-            reversed_segments = list(reversed(self.dict_segments_samples))
-            for segment in reversed_segments:
-                if self.sample_name in self.dict_segments_samples[segment]:
-                    self.segment_id_last = segment
-                    break
-        # click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
-        # check if segment_id_first and segment_id_last are not empty
-        if not self.segment_id_first or not self.segment_id_last:
-            self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
-            self.progress_dict[self.task_id] = {
-                "progress": 7,
-                "total": 7,
-                "description": f"[yellow]WARNING: Sample '{self.sample_name}' not found in sub-graph"
-            }
-            return
-
-        # print(self.bed_path)
-        # Task progress: Reading BED file
-        self.progress_dict[self.task_id] = {
-            "progress": 3,
-            "total": 7,
-            "description": f"[cyan]'{self.sample_name}': Read BED to search chr pos of first and end segment"
-        }
-
-        # Initialize results containers
-        df_first_list, df_last_list = [], []
-        # Process BED file in chunks
-        chunk_iter = read_csv(
-            self.bed_path, sep="\t", header=None,
-            names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
-            dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str},
-            engine="c", iterator=True, low_memory=False, memory_map=True, chunksize=1_000_000
-        )
-
-        for chunk in chunk_iter:
-            # Supprimer les signes + et - au début du segment_id
-            chunk["segment_id"] = chunk["segment_id"].str.lstrip("+-")
-            # Filtrer les segments d'intérêt et les ajouter aux listes
-            df_first_list.append(chunk[chunk["segment_id"] == self.segment_id_first])
-            df_last_list.append(chunk[chunk["segment_id"] == self.segment_id_last])
-
-        # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
-        df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
-        df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
-
-        if df_first.empty or df_last.empty:
-            self.logger.error("No matching segments found in the BED file.")
-            return
-
-        if len(df_first) > 1 or len(df_last) > 1:
-            self.logger.warning("Warning duplicated fragments found")
-            print(df_first)
-            print(df_last)
-
-        chromosome_first, chromosome_last = df_first["chromosome"].iloc[0], df_last["chromosome"].iloc[0]
-
-        if chromosome_first == chromosome_last:
-            # Single chromosome case
-            regions = [{"chromosome": chromosome_first,
-                        "start": min(df_first["start"].iloc[0], df_last["start"].iloc[0]),
-                        "stop": max(df_first["stop"].iloc[0], df_last["stop"].iloc[0])}]
-        else:
-            # Multi-chromosome case
-            regions = [
-                {"chromosome": chromosome_first,
-                 "start": df_first["start"].iloc[0],
-                 "stop": df_first["stop"].iloc[0]},
-                {"chromosome": chromosome_last,
-                 "start": df_last["start"].iloc[0],
-                 "stop": df_last["stop"].iloc[0]}
-            ]
-
-        self.logger.info(regions)
-        # Log completion
-        self.progress_dict[self.task_id] = {
-            "progress": 4,
-            "total": 7,
-            "description": f"[cyan]'{self.sample_name}':Found corresponding chr pos"
-        }
-        # Step 4: Process regions
-        self.compute_intersection(regions)
-        self.build_walks()
-        self.build_segments()
-
-        # Log completion
-        self.progress_dict[self.task_id] = {
-            "progress": 7,
-            "total": 7,
-            "description": f"[cyan]'{self.sample_name}': End processing"
-        }
-
-    def get_chr_pos2(self, progress_dict: dict, task_id: str):
 
         self.progress_dict = progress_dict
         self.task_id = task_id
@@ -424,7 +315,7 @@ class SubGraph:
         df_all = filtered_bed_all_bt.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
         #TODO: mettre d en arguement (laisser l'utilisateur choisir un seuil de merge)
-        df_all_collapse = filtered_bed_all_bt.merge(d=0, c=[4, 5, 6],
+        df_all_collapse = filtered_bed_all_bt.merge(d=10, c=[4, 5, 6],
                                                     o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
         self.logger.info(
@@ -506,7 +397,7 @@ class SubGraph:
                 if orient == "-":
                     seq = seq.reverse_complement()
 
-                if segment_id == self.segment_id_first :
+                if segment_id == self.segment_id_first_query :
                     if pos == 0 :
                         if orient == self.segment_id_first_strand:
                             seq = seq[self.offset_first:]
@@ -515,7 +406,7 @@ class SubGraph:
                         if orient != self.segment_id_first_strand:
                             seq = seq[:-self.offset_first]
 
-                if segment_id == self.segment_id_last :
+                if segment_id == self.segment_id_last_query :
                     if pos == 0 :
                         if orient != self.segment_id_last_strand:
                             seq = seq[self.offset_last:]

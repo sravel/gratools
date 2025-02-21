@@ -429,7 +429,7 @@ class Gratools:
         )
 
         # Step 1: Extract chromosome positions
-        sub_graph.get_chr_pos2(progress_dict=shared_progress, task_id=task_id)
+        sub_graph.get_chr_pos(progress_dict=shared_progress, task_id=task_id)
 
         # Step 2: Build FASTA file if necessary
         if self.build_fasta:
