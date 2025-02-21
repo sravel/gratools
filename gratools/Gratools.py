@@ -80,9 +80,9 @@ class Gratools:
     samples_chrom_path: Path = None
     dict_gfa_graph_object: dict = field(default_factory=dict, repr=False)
     sample_name: str = None
-    chromosome: str = None
-    start: int = 0
-    stop: int = None
+    chromosome_query: str = None
+    start_query: int = 0
+    stop_query: int = None
     prefix: str = None
     build_fasta: bool = False
     gzip_gfa: bool = False
@@ -409,6 +409,7 @@ class Gratools:
                                     "total": 1,
                                     "description": f"[{sample}]: Start of extracting subgraph"}
 
+        #TODO : renommer self.sample_name/chromosome...
         # Step 1: Extract chromosome positions
         bed_file = self.bed_path / f"{sample}.bed"
         sub_graph = SubGraph(
@@ -417,15 +418,18 @@ class Gratools:
             sample_name=sample,
             segment_id_set=self.sub_graph_query.segment_id_set,
             dict_segments_samples=self.sub_graph_query.dict_segments_samples,
-            chromosome=self.chromosome,
-            start=self.start,
-            stop=self.stop,
-            # task_id=task_id,
-            # progress_dict=shared_progress
+            sample_name_query=self.sample_name,
+            chromosome_query=self.chromosome_query,
+            start_query=self.start_query,
+            stop_query=self.stop_query,
+            offset_first=self.sub_graph_query.offset_first,
+            offset_last = self.sub_graph_query.offset_last,
+            segment_id_first_query=self.sub_graph_query.segment_id_first_query,
+            segment_id_last_query=self.sub_graph_query.segment_id_last_query,
         )
 
         # Step 1: Extract chromosome positions
-        sub_graph.get_chr_pos(progress_dict=shared_progress, task_id=task_id)
+        sub_graph.get_chr_pos2(progress_dict=shared_progress, task_id=task_id)
 
         # Step 2: Build FASTA file if necessary
         if self.build_fasta:
