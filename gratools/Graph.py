@@ -188,7 +188,7 @@ class SubGraph:
                 chromosome_fragment = line.fields[4]
                 haplotype_index = line.fields[5]
 
-                if not region_start:
+                if region_start is None:
                     region_start = segment_start
 
                 self.segment_id_set[segment_id[1:]] = ""
@@ -269,7 +269,7 @@ class SubGraph:
             "total": 7,
             "description": f"[cyan]'{self.sample_name}': Search corresponding chr pos"
         }
-        self.logger.debug(f"'{self.sample_name}': nb segments {len(self.segment_id_set)} {self.segment_id_set}")
+        # self.logger.debug(f"'{self.sample_name}': nb segments {len(self.segment_id_set)} {self.segment_id_set}")
 
         def filter_ids(feature):
             return feature[3].strip("+-") in self.segment_id_set.keys()
@@ -318,8 +318,7 @@ class SubGraph:
         df_all_collapse = filtered_bed_all_bt.merge(d=10, c=[4, 5, 6],
                                                     o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
-        self.logger.info(
-            f"'{self.sample_name}': {len(df_all_collapse)=} {len(df_all)=}.")
+        # self.logger.info(f"'{self.sample_name}': {len(df_all_collapse)=} {len(df_all)=}.")
 
         # save df_merge
         #TODO: faire un workdir
@@ -329,16 +328,16 @@ class SubGraph:
 
         df_all.to_csv(file_output, index=False, sep="\t")
         df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
-        self.logger.debug(f"DEBUG: '{self.sample_name}': {df_all=}")
+        # self.logger.debug(f"DEBUG: '{self.sample_name}': {df_all=}")
         if df_all.empty:
             self.logger.error(f"'{self.sample_name}': No matching segments found in the BED file.")
             return
 
         self.regions = df_all_collapse[["chromosome", "start", "stop"]].to_dict(orient="records")
-        self.logger.info(
-            f"'{self.sample_name}': {len(self.regions)=} {self.regions=}.")
+        # self.logger.info(f"'{self.sample_name}': {len(self.regions)=} {self.regions=}.")
 
-        self.logger.info(self.regions)
+        #TODO: rendre joli log regions
+        # self.logger.info(self.regions)
         # Log completion
         self.progress_dict[self.task_id] = {
             "progress": 4,
@@ -373,15 +372,17 @@ class SubGraph:
             _, sample_name, haplotype_index, chromosome_name, walk_chromosome_start, walk_chromosome_stop, segments_order = walk.split(
                 "\t")
 
+            #pour calculer les coordonnées sur les samples target
+            walk_chromosome_start = int(walk_chromosome_start)
+            walk_chromosome_stop = int(walk_chromosome_stop)
+            reel_walk_chr_start = walk_chromosome_start
+            reel_walk_chr_stop = walk_chromosome_stop
+
             # TODO: calcul of start stop
             # calculate offset for first and last segment
             if self.sample_name == self.sample_name_query:
                 self.offset_first = self.start_query - int(walk_chromosome_start)
                 self.offset_last = int(walk_chromosome_stop) - self.stop_query
-
-                # Construction de l'identifiant de séquence
-                seq_name = f"{self.sample_name}-{chromosome_name}:{self.start_query}-{self.stop_query}"
-                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
 
             # Traitement des segments
             segments = segments_order.replace('>', ',+').replace('<', ',-').split(',')[1:]
@@ -393,7 +394,7 @@ class SubGraph:
                 segment_id = segment.strip('+-')
                 orient = segment[0]
                 seq = Seq(self.dict_segments_sequence[segment_id])
-                
+
                 if orient == "-":
                     seq = seq.reverse_complement()
 
@@ -401,23 +402,39 @@ class SubGraph:
                     if pos == 0 :
                         if orient == self.segment_id_first_strand:
                             seq = seq[self.offset_first:]
+                            reel_walk_chr_start=walk_chromosome_start + self.offset_first
 
                     elif pos == len(segments):
                         if orient != self.segment_id_first_strand:
                             seq = seq[:-self.offset_first]
+                            reel_walk_chr_stop = walk_chromosome_stop - self.offset_first
 
                 if segment_id == self.segment_id_last_query :
                     if pos == 0 :
                         if orient != self.segment_id_last_strand:
                             seq = seq[self.offset_last:]
+                            reel_walk_chr_start = walk_chromosome_start + self.offset_last
 
                     elif pos == len(segments):
                         if orient == self.segment_id_last_strand:
                             seq = seq[:-self.offset_last]
-
+                            reel_walk_chr_stop = walk_chromosome_stop - self.offset_last
                         
 
                 seq_objs.append(seq)
+
+
+            if self.sample_name == self.sample_name_query:
+                # Construction de l'identifiant de séquence
+                seq_name = f"{self.sample_name}-{self.chromosome_query}:{reel_walk_chr_start}-{reel_walk_chr_stop}"
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
+            else :
+                self.logger.info(
+                    f"#######################################{self.sample_name=} : {self.sample_name_query=}")
+                seq_name = f"{self.sample_name}-{chromosome_name}:{reel_walk_chr_start}-{reel_walk_chr_stop}"
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name,
+                description=f"SEQ_LEN={reel_walk_chr_stop - reel_walk_chr_start}|QUERY={self.sample_name_query}-{self.chromosome_query}:{self.start_query}-{self.stop_query}")
+
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))
             records.append(record)

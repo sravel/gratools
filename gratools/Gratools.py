@@ -387,6 +387,8 @@ class Gratools:
         self.sub_graph_query = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
+            sample_name=self.sample_name,
+            sample_name_query=self.sample_name,
             chromosome_query=self.chromosome,
             start_query=self.start,
             stop_query=self.stop,
