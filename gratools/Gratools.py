@@ -384,20 +384,20 @@ class Gratools:
 
         self.dict_gfa_graph_object = {}
         self.logger.info(f"Extracting subgraph from sample '{self.sample_name}' on chromosome '{self.chromosome}' from position {self.start} to {self.stop}")
-        self.sub_graph_ref = SubGraph(
+        self.sub_graph_query = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
-            chromosome=self.chromosome,
-            start=self.start,
-            stop=self.stop,
+            chromosome_query=self.chromosome,
+            start_query=self.start,
+            stop_query=self.stop,
         )
-        self.dict_gfa_graph_object[sample_name] = self.sub_graph_ref
-        self.sub_graph_ref.compute_intersection()
+        self.dict_gfa_graph_object[sample_name] = self.sub_graph_query
+        self.sub_graph_query.compute_intersection()
 
-        self.sub_graph_ref.build_walks()
-        self.sub_graph_ref.build_segments()
+        self.sub_graph_query.build_walks()
+        self.sub_graph_query.build_segments()
         if self.build_fasta:
-            self.sub_graph_ref.build_fasta()
+            self.sub_graph_query.build_fasta()
         self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
         if samples_list:
             self.parallelize_samples(samples_list)
@@ -415,8 +415,8 @@ class Gratools:
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
             sample_name=sample,
-            segment_id_set=self.sub_graph_ref.segment_id_set,
-            dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
+            segment_id_set=self.sub_graph_query.segment_id_set,
+            dict_segments_samples=self.sub_graph_query.dict_segments_samples,
             chromosome=self.chromosome,
             start=self.start,
             stop=self.stop,

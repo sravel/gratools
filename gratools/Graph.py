@@ -84,17 +84,24 @@ class SubGraph:
         progress_dict (dict): A dictionary to track progress. Defaults to None.
         task_id (str): The task ID for progress tracking. Defaults to None.
     """
+
     bam_path: Path
     bed_path: Path
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     sample_name: str = None
-    chromosome: str = None
-    start: int = None
-    stop: int = None
+    sample_name_query: str = None
+    chromosome_query: str = None
+    start_query: int = None
+    stop_query: int = None
+    offset_first: int = 0
+    offset_last: int = 0
+    add_start_bases_first_segment: int = 0
     intersect_bed: BedTool = None
     segment_id_set: set = field(default_factory=set, repr=False)
     segment_id_first: str = None
+    segment_id_first_strand: str = None
     segment_id_last: str = None
+    segment_id_last_strand: str = None
     gfa_walk_list: list = field(default_factory=list, repr=False)
     gfa_link_list: list = field(default_factory=list, repr=False)
     gfa_segment_list: list = field(default_factory=list, repr=False)
@@ -103,6 +110,8 @@ class SubGraph:
     sequences_list: list = field(default_factory=list, repr=False)
     progress_dict = None
     task_id = None
+    regions = None
+
 
     def __post_init__(self):
         """Initialize paths and directories."""
@@ -114,7 +123,7 @@ class SubGraph:
         else:
             self.logger.error(f"The file {self.bed_path} is not a bed file")
 
-    def compute_intersection(self, regions=None):
+    def compute_intersection(self):
         """
         Compute the intersection of BED regions for each region in the list/dict of regions.
 
@@ -122,33 +131,36 @@ class SubGraph:
             regions (list[dict], optional): List of regions dictionaries, each with 'chromosome', 'start', and 'stop' keys.
                If None, uses the chromosome, start, and stop attributes of the object. Defaults to None.
         """
-        if not regions:
-            regions = [{"chromosome": self.chromosome, "start": self.start, "stop": self.stop}]
+        if not self.regions:
+            self.regions = [{"chromosome": self.chromosome_query, "start": self.start_query, "stop": self.stop_query}]
 
-        if not isinstance(regions, list) or not all(isinstance(region, dict) for region in regions):
+        if not isinstance(self.regions, list) or not all(isinstance(region, dict) for region in self.regions):
             self.logger.error("Invalid regions provided. Must be a list of dictionaries.")
 
         # Load BED file
         try:
-            self.intersect_bed = BedTool(self.bed_path)
+            all_bed = BedTool(self.bed_path)
         except Exception as e:
             self.logger.error(f"Failed to load BED file: {e}")
 
-        intersected_results = []
-        for region in regions:
+        self.intersected_results_by_regions = []
+        for region in self.regions:
             try:
                 extract_bed = BedTool(f'{region["chromosome"]} {region["start"]} {region["stop"]}', from_string=True)
-                intersect = self.intersect_bed.intersect(extract_bed, wa=True)
-                if intersect:
-                    intersected_results.append(intersect)
+                intersect = all_bed.intersect(extract_bed, u=True)
+                if intersect.count() > 0:
+                    self.intersected_results_by_regions.append(intersect)
+                else:
+                    self.logger.error(f"'{self.sample_name}': No intersection found for region {region}")
+
             except Exception as e:
                 self.logger.error(f"Error during intersection: {e}")
 
-        if not intersected_results:
+        if not self.intersected_results_by_regions:
             self.logger.warning("No intersections found for the provided regions.")
 
-        self.intersect_bed = intersected_results[0] if len(intersected_results) == 1 else BedTool.cat(
-            *intersected_results, postmerge=False)
+        # all_bed_regions = self.intersected_results_by_regions[0] if len(self.intersected_results_by_regions) == 1 else BedTool.cat(
+        #     *self.intersected_results_by_regions, postmerge=False)
 
     def build_walks(self):
         """Build GFA walks and links from the intersected BED regions."""
@@ -163,39 +175,51 @@ class SubGraph:
                 "description": f"[cyan]'{self.sample_name}': Building walks and links"
             }
 
-        for line in self.intersect_bed:
-            chromosome_name = line.chrom
-            segment_start = line.start
-            segment_stop = line.stop
-            segment_id = line.fields[3]
-            chromosome_fragment = line.fields[4]
-            haplotype_index = line.fields[5]
+        for region in self.intersected_results_by_regions:
+            for line in region:
+                chromosome_name = line.chrom
+                segment_start = line.start
+                segment_stop = line.stop
+                segment_id = line.fields[3]
+                chromosome_fragment = line.fields[4]
+                haplotype_index = line.fields[5]
 
-            self.segment_id_set[segment_id[1:]] = ""
+                self.segment_id_set[segment_id[1:]] = ""
 
-            key = f"{chromosome_name}:{haplotype_index}"
-            fragment_data = walk_dict[key][chromosome_fragment]
-            fragment_data["seg_list"][segment_id] = ""
-            fragment_data["start"] = min(fragment_data["start"], segment_start)
-            fragment_data["stop"] = max(fragment_data["stop"], segment_stop)
+                # save first and last segment for build_fasta on sample_query
+                if self.sample_name == self.sample_name_query:
+                    if not self.segment_id_first_query:
+                        self.segment_id_first_query = segment_id[1:]
+                        self.segment_id_first_strand = segment_id[0]
+                        self.segment_id_first = self.segment_id_first_query
 
-        for chr_name_haplo, fragments in walk_dict.items():
-            chr_name, haplotype_index = chr_name_haplo.split(':')
-            for fragment, data in fragments.items():
-                chromosome_start = data["start"]
-                chromosome_stop = data["stop"]
-                segments_order = data["seg_list"].keys()
+                    self.segment_id_last_query = segment_id[1:]
+                    self.segment_id_last_strand = segment_id[0]
+                    self.segment_id_last = self.segment_id_last_query
 
-                walk_list_fragment = [
-                    "W", self.sample_name, haplotype_index, chr_name,
-                    f"{chromosome_start}", f"{chromosome_stop}"
-                ]
+                key = f"{chromosome_name}:{haplotype_index}"
+                fragment_data = walk_dict[key][chromosome_fragment]
+                fragment_data["seg_list"][segment_id] = ""
+                fragment_data["start"] = min(fragment_data["start"], segment_start)
+                fragment_data["stop"] = max(fragment_data["stop"], segment_stop)
 
-                self._build_links(list(segments_order))  # Convert segments_order to list
-                seg_path = "".join(segments_order).replace("+", ">").replace("-", "<")
-                walk_list_fragment.append(seg_path)
-                txt_walk = "\t".join(walk_list_fragment)
-                self.gfa_walk_list.append(txt_walk)
+            for chr_name_haplo, fragments in walk_dict.items():
+                chr_name, haplotype_index = chr_name_haplo.split(':')
+                for fragment, data in fragments.items():
+                    chromosome_start = data["start"]
+                    chromosome_stop = data["stop"]
+                    segments_order = data["seg_list"].keys()
+
+                    walk_list_fragment = [
+                        "W", self.sample_name, haplotype_index, chr_name,
+                        f"{chromosome_start}", f"{chromosome_stop}"
+                    ]
+
+                    self._build_links(list(segments_order))  # Convert segments_order to list
+                    seg_path = "".join(segments_order).replace("+", ">").replace("-", "<")
+                    walk_list_fragment.append(seg_path)
+                    txt_walk = "\t".join(walk_list_fragment)
+                    self.gfa_walk_list.append(txt_walk)
 
     def _build_links(self, segments_order: list):
         """
@@ -351,13 +375,18 @@ class SubGraph:
         records = []
         for walk in self.gfa_walk_list:
             # Extraction des informations du walk
-            _, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = walk.split(
+            _, sample_name, haplotype_index, chromosome_name, walk_chromosome_start, walk_chromosome_stop, segments_order = walk.split(
                 "\t")
 
             # TODO: calcul of start stop
-            # Construction de l'identifiant de séquence
-            seq_name = f"{self.sample_name}_{self.chromosome}_{self.start}_{self.stop}_{chromosome_start}-{chromosome_stop}"
-            record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
+            # calculate offset for first and last segment
+            if self.sample_name == self.sample_name_query:
+                self.offset_first = self.start_query - int(walk_chromosome_start)
+                self.offset_last = int(walk_chromosome_stop) - self.stop_query
+
+                # Construction de l'identifiant de séquence
+                seq_name = f"{self.sample_name}-{chromosome_name}:{self.start_query}-{self.stop_query}"
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
 
             # Traitement des segments
             segments = segments_order.replace('>', ',+').replace('<', ',-').split(',')[1:]
@@ -365,12 +394,34 @@ class SubGraph:
             seq_objs = []
             # Accumulation des séquences
             self.logger.info(f"'{self.sample_name}': Build fasta of {nb_segments} segments")
-            for segment in segments:
+            for pos, segment in enumerate(segments):
                 segment_id = segment.strip('+-')
                 orient = segment[0]
                 seq = Seq(self.dict_segments_sequence[segment_id])
+                
                 if orient == "-":
                     seq = seq.reverse_complement()
+
+                if segment_id == self.segment_id_first :
+                    if pos == 0 :
+                        if orient == self.segment_id_first_strand:
+                            seq = seq[self.offset_first:]
+
+                    elif pos == len(segments):
+                        if orient != self.segment_id_first_strand:
+                            seq = seq[:-self.offset_first]
+
+                if segment_id == self.segment_id_last :
+                    if pos == 0 :
+                        if orient != self.segment_id_last_strand:
+                            seq = seq[self.offset_last:]
+
+                    elif pos == len(segments):
+                        if orient == self.segment_id_last_strand:
+                            seq = seq[:-self.offset_last]
+
+                        
+
                 seq_objs.append(seq)
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))
@@ -1024,7 +1075,7 @@ class GratoolsBam:
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))
 
-        
+
     def specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None):
         """
         Count specific and shared segments based on the provided sample lists.
