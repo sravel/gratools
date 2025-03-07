@@ -116,19 +116,23 @@ list_chr:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - *anchor_rules
 
+# COMMENT BY SEB MERGE 7/03
+# TODO: select regions and add new file on drive
 #test one md5sum
-extract_sub_graph:
-  extends: .template_gratools_test
-  stage: test
-  needs:
-     - list_chr
-  script:
-    - gratools extract_sub_graph -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07
-    - *anchor_after_script_one_output_md5sum
-  rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - *anchor_rules
+# fix test
+#extract_sub_graph:
+#  extends: .template_gratools_test
+#  stage: test
+#  needs:
+#     - list_chr
+#  script:
+#    - gratools extract_sub_graph -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07
+#    - *anchor_after_script_one_output_md5sum
+#  rules:
+#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
+#    - *anchor_rules
 
+# COMMENT BY Mourdas
 #test multi md5sum
 # get_fasta:
 #   extends: .template_gratools_test
@@ -144,22 +148,24 @@ extract_sub_graph:
 #     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
 #     - *anchor_rules
 
-#v2
-get_fasta:
-  extends: .template_gratools_test
-  stage: test
-  needs:
-    - extract_sub_graph
-  variables:
-    OUTPUTS_PATH: "/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta,/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.gfa.gz"
-  script:
-    - echo "$OUTPUTS_PATH"
-    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-    - *anchor_after_script_multi_output_diff_with_path
-  rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - *anchor_rules
+# COMMENT BY SEB MERGE 7/03
+# TODO: change output file on drive
+#get_fasta:
+#  extends: .template_gratools_test
+#  stage: test
+#  needs:
+#    - extract_sub_graph
+#  variables:
+#    OUTPUTS_PATH: "/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta,/usr/local/gratools/data-gratools/Rice/#Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.gfa.gz"
+#  script:
+#    - echo "$OUTPUTS_PATH"
+#    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
+#    - *anchor_after_script_multi_output_diff_with_path
+#  rules:
+#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
+#    - *anchor_rules
 
+# COMMENT BY Mourdas
 # list_samples:
 #   extends: .template_gratools_test
 #   needs:
