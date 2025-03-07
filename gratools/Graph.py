@@ -84,17 +84,24 @@ class SubGraph:
         progress_dict (dict): A dictionary to track progress. Defaults to None.
         task_id (str): The task ID for progress tracking. Defaults to None.
     """
+
     bam_path: Path
     bed_path: Path
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     sample_name: str = None
-    chromosome: str = None
-    start: int = None
-    stop: int = None
+    sample_name_query: str = None
+    chromosome_query: str = None
+    start_query: int = None
+    stop_query: int = None
+    offset_first: int = 0
+    offset_last: int = 0
+    add_start_bases_first_segment: int = 0
     intersect_bed: BedTool = None
     segment_id_set: set = field(default_factory=set, repr=False)
-    segment_id_first: str = None
-    segment_id_last: str = None
+    segment_id_first_query: str = None
+    segment_id_first_strand: str = None
+    segment_id_last_query: str = None
+    segment_id_last_strand: str = None
     gfa_walk_list: list = field(default_factory=list, repr=False)
     gfa_link_list: list = field(default_factory=list, repr=False)
     gfa_segment_list: list = field(default_factory=list, repr=False)
@@ -103,6 +110,8 @@ class SubGraph:
     sequences_list: list = field(default_factory=list, repr=False)
     progress_dict = None
     task_id = None
+    regions = None
+
 
     def __post_init__(self):
         """Initialize paths and directories."""
@@ -114,7 +123,7 @@ class SubGraph:
         else:
             self.logger.error(f"The file {self.bed_path} is not a bed file")
 
-    def compute_intersection(self, regions=None):
+    def compute_intersection(self):
         """
         Compute the intersection of BED regions for each region in the list/dict of regions.
 
@@ -122,39 +131,41 @@ class SubGraph:
             regions (list[dict], optional): List of regions dictionaries, each with 'chromosome', 'start', and 'stop' keys.
                If None, uses the chromosome, start, and stop attributes of the object. Defaults to None.
         """
-        if not regions:
-            regions = [{"chromosome": self.chromosome, "start": self.start, "stop": self.stop}]
+        if not self.regions:
+            self.regions = [{"chromosome": self.chromosome_query, "start": self.start_query, "stop": self.stop_query}]
 
-        if not isinstance(regions, list) or not all(isinstance(region, dict) for region in regions):
+        if not isinstance(self.regions, list) or not all(isinstance(region, dict) for region in self.regions):
             self.logger.error("Invalid regions provided. Must be a list of dictionaries.")
 
         # Load BED file
         try:
-            self.intersect_bed = BedTool(self.bed_path)
+            all_bed = BedTool(self.bed_path)
         except Exception as e:
             self.logger.error(f"Failed to load BED file: {e}")
 
-        intersected_results = []
-        for region in regions:
+        self.intersected_results_by_regions = []
+        for region in self.regions:
             try:
                 extract_bed = BedTool(f'{region["chromosome"]} {region["start"]} {region["stop"]}', from_string=True)
-                intersect = self.intersect_bed.intersect(extract_bed, wa=True)
-                if intersect:
-                    intersected_results.append(intersect)
+                intersect = all_bed.intersect(extract_bed, u=True)
+                if intersect.count() > 0:
+                    self.intersected_results_by_regions.append(intersect)
+                else:
+                    self.logger.error(f"'{self.sample_name}': No intersection found for region {region}")
+
             except Exception as e:
                 self.logger.error(f"Error during intersection: {e}")
 
-        if not intersected_results:
+        if not self.intersected_results_by_regions:
             self.logger.warning("No intersections found for the provided regions.")
 
-        self.intersect_bed = intersected_results[0] if len(intersected_results) == 1 else BedTool.cat(
-            *intersected_results, postmerge=False)
+        # all_bed_regions = self.intersected_results_by_regions[0] if len(self.intersected_results_by_regions) == 1 else BedTool.cat(
+        #     *self.intersected_results_by_regions, postmerge=False)
 
     def build_walks(self):
         """Build GFA walks and links from the intersected BED regions."""
         self.logger.info(f"'{self.sample_name}': Building subgraph GFA walks and links")
-        walk_dict = defaultdict(
-            lambda: defaultdict(lambda: {"seg_list": OrderedDict(), "start": float('inf'), "stop": float('-inf')}))
+        #TODO: set or order dict ?
         self.segment_id_set = OrderedDict()
         if self.progress_dict:
             self.progress_dict[self.task_id] = {
@@ -163,39 +174,63 @@ class SubGraph:
                 "description": f"[cyan]'{self.sample_name}': Building walks and links"
             }
 
-        for line in self.intersect_bed:
-            chromosome_name = line.chrom
-            segment_start = line.start
-            segment_stop = line.stop
-            segment_id = line.fields[3]
-            chromosome_fragment = line.fields[4]
-            haplotype_index = line.fields[5]
+        for region in self.intersected_results_by_regions:
+            region_start = None
+            self.logger.info(region)
+            walk_dict = defaultdict(
+                lambda: defaultdict(lambda: {"seg_list": list(), "start": float('inf'), "stop": float('-inf')}))
+    
+            for line in region:
+                chromosome_name = line.chrom
+                segment_start = line.start
+                segment_stop = line.stop
+                segment_id = line.fields[3]
+                chromosome_fragment = line.fields[4]
+                haplotype_index = line.fields[5]
 
-            self.segment_id_set[segment_id[1:]] = ""
+                if region_start is None:
+                    region_start = segment_start
 
-            key = f"{chromosome_name}:{haplotype_index}"
-            fragment_data = walk_dict[key][chromosome_fragment]
-            fragment_data["seg_list"][segment_id] = ""
-            fragment_data["start"] = min(fragment_data["start"], segment_start)
-            fragment_data["stop"] = max(fragment_data["stop"], segment_stop)
+                self.segment_id_set[segment_id[1:]] = ""
 
-        for chr_name_haplo, fragments in walk_dict.items():
-            chr_name, haplotype_index = chr_name_haplo.split(':')
-            for fragment, data in fragments.items():
-                chromosome_start = data["start"]
-                chromosome_stop = data["stop"]
-                segments_order = data["seg_list"].keys()
+                # save first and last segment for build_fasta on sample_query
+                if self.sample_name == self.sample_name_query:
+                    if not self.segment_id_first_query:
+                        self.segment_id_first_query = segment_id[1:]
+                        self.segment_id_first_strand = segment_id[0]
+                        self.segment_id_first = self.segment_id_first_query
 
-                walk_list_fragment = [
-                    "W", self.sample_name, haplotype_index, chr_name,
-                    f"{chromosome_start}", f"{chromosome_stop}"
-                ]
+                    self.segment_id_last_query = segment_id[1:]
+                    self.segment_id_last_strand = segment_id[0]
+                    self.segment_id_last = self.segment_id_last_query
 
-                self._build_links(list(segments_order))  # Convert segments_order to list
-                seg_path = "".join(segments_order).replace("+", ">").replace("-", "<")
-                walk_list_fragment.append(seg_path)
-                txt_walk = "\t".join(walk_list_fragment)
-                self.gfa_walk_list.append(txt_walk)
+
+
+
+                key = f"{chromosome_name}:{haplotype_index}"
+                fragment_data = walk_dict[key][chromosome_fragment]
+                fragment_data["seg_list"].append(segment_id)
+                fragment_data["start"] = region_start
+                fragment_data["stop"] = segment_stop
+
+            for chr_name_haplo, fragments in walk_dict.items():
+                walk_list_fragment=[]
+                chr_name, haplotype_index = chr_name_haplo.split(':')
+                for fragment, data in fragments.items():
+                    chromosome_start = data["start"]
+                    chromosome_stop = data["stop"]
+                    segments_order = data["seg_list"]
+
+                    walk_list_fragment = [
+                        "W", self.sample_name, haplotype_index, chr_name,
+                        f"{chromosome_start}", f"{chromosome_stop}"
+                    ]
+
+                    self._build_links(list(segments_order))  # Convert segments_order to list
+                    seg_path = "".join(segments_order).replace("+", ">").replace("-", "<")
+                    walk_list_fragment.append(seg_path)
+                    txt_walk = "\t".join(walk_list_fragment)
+                    self.gfa_walk_list.append(txt_walk)
 
     def _build_links(self, segments_order: list):
         """
@@ -226,13 +261,7 @@ class SubGraph:
             list_segments=list(self.segment_id_set))
 
     def get_chr_pos(self, progress_dict: dict, task_id: str):
-        """
-        Find chromosome positions for the first and last segments of a sample.
 
-        Args:
-            progress_dict (dict): Dictionary to track progress.
-            task_id (str): ID of the current task.
-        """
         self.progress_dict = progress_dict
         self.task_id = task_id
         self.progress_dict[self.task_id] = {
@@ -240,86 +269,75 @@ class SubGraph:
             "total": 7,
             "description": f"[cyan]'{self.sample_name}': Search corresponding chr pos"
         }
-        for segment in self.dict_segments_samples:
-            if self.sample_name in self.dict_segments_samples[segment]:
-                self.segment_id_first = segment
-                break
-        # click.secho(f"segment_id_first = {self.segment_id_first}", fg="red")
-        if self.segment_id_first:
-            # click.secho(f"Getting segment_id_last", fg="cyan")
-            reversed_segments = list(reversed(self.dict_segments_samples))
-            for segment in reversed_segments:
-                if self.sample_name in self.dict_segments_samples[segment]:
-                    self.segment_id_last = segment
-                    break
-        # click.secho(f"segment_id_last = {self.segment_id_last}", fg="red")
-        # check if segment_id_first and segment_id_last are not empty
-        if not self.segment_id_first or not self.segment_id_last:
-            self.logger.warning(f"Sample '{self.sample_name}' not found in sub-graph")
-            self.progress_dict[self.task_id] = {
-                "progress": 7,
-                "total": 7,
-                "description": f"[yellow]WARNING: Sample '{self.sample_name}' not found in sub-graph"
-            }
+        # self.logger.debug(f"'{self.sample_name}': nb segments {len(self.segment_id_set)} {self.segment_id_set}")
+
+        def filter_ids(feature):
+            return feature[3].strip("+-") in self.segment_id_set.keys()
+
+        # def filter_start(feature):
+        #     return feature[3].strip("+-") == self.segment_id_first_query
+        #
+        # def filter_last(feature):
+        #     return feature[3].strip("+-") == self.segment_id_last_query
+
+        # Charger et filtrer
+        bed = BedTool(self.bed_path)
+        filtered_bed_all = [e for e in bed.filter(filter_ids)]
+        if len(filtered_bed_all) == 0:
+            self.logger.error(f"'{self.sample_name}': No matching segments found in the BED file.")
+            return
+        # filtered_bed_first = [e for e in bed.filter(filter_start)]
+        # filtered_bed_last = [e for e in bed.filter(filter_last)]
+
+        # if len(filtered_bed_first) == 0:
+        #     # get first on filtered_bed_all:
+        #     self.segment_id_first = filtered_bed_all[0][3].strip("+-")
+        # else:
+        #     self.segment_id_first = filtered_bed_first[0][3].strip("+-")
+        # if len(filtered_bed_last) == 0:
+        #     # get last on filtered_bed_all:
+        #     self.segment_id_last = filtered_bed_all[-1][3].strip("+-")
+        # else:
+        #     self.segment_id_last = filtered_bed_last[-1][3].strip("+-")
+        # self.logger.info(f"'{self.sample_name}': {len(filtered_bed_first)=} {len(filtered_bed_last)=} {len(filtered_bed_all)=}.")
+        # self.logger.info(f"'{self.sample_name}': {self.segment_id_first=} {self.segment_id_last=} ")
+
+        # Reconvertir en objet BedTool pour utiliser .to_dataframe()
+        # filtered_bed_first_bt = BedTool(filtered_bed_first)
+        # filtered_bed_last_bt = BedTool(filtered_bed_last)
+        filtered_bed_all_bt = BedTool(filtered_bed_all)
+
+        # Convertir en DataFrame
+        # df_first = filtered_bed_first_bt.to_dataframe(
+        #     names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
+        # df_last = filtered_bed_last_bt.to_dataframe(
+        #     names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
+        df_all = filtered_bed_all_bt.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]).to_dataframe(
+            names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
+        #TODO: mettre d en arguement (laisser l'utilisateur choisir un seuil de merge)
+        df_all_collapse = filtered_bed_all_bt.merge(d=10, c=[4, 5, 6],
+                                                    o=["collapse", "distinct", "distinct"]).to_dataframe(
+            names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
+        # self.logger.info(f"'{self.sample_name}': {len(df_all_collapse)=} {len(df_all)=}.")
+
+        # save df_merge
+        #TODO: faire un workdir
+        file_output = self.bam_path.parent.parent.parent.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
+        file_output_collapse = self.bam_path.parent.parent.parent.joinpath(
+            f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
+
+        df_all.to_csv(file_output, index=False, sep="\t")
+        df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
+        # self.logger.debug(f"DEBUG: '{self.sample_name}': {df_all=}")
+        if df_all.empty:
+            self.logger.error(f"'{self.sample_name}': No matching segments found in the BED file.")
             return
 
-        # print(self.bed_path)
-        # Task progress: Reading BED file
-        self.progress_dict[self.task_id] = {
-            "progress": 3,
-            "total": 7,
-            "description": f"[cyan]'{self.sample_name}': Read BED to search chr pos of first and end segment"
-        }
+        self.regions = df_all_collapse[["chromosome", "start", "stop"]].to_dict(orient="records")
+        # self.logger.info(f"'{self.sample_name}': {len(self.regions)=} {self.regions=}.")
 
-        # Initialize results containers
-        df_first_list, df_last_list = [], []
-        # Process BED file in chunks
-        chunk_iter = read_csv(
-            self.bed_path, sep="\t", header=None,
-            names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"],
-            dtype={"chromosome": str, "start": int, "stop": int, "segment_id": str},
-            engine="c", iterator=True, low_memory=False, memory_map=True, chunksize=1_000_000
-        )
-
-        for chunk in chunk_iter:
-            # Supprimer les signes + et - au début du segment_id
-            chunk["segment_id"] = chunk["segment_id"].str.lstrip("+-")
-            # Filtrer les segments d'intérêt et les ajouter aux listes
-            df_first_list.append(chunk[chunk["segment_id"] == self.segment_id_first])
-            df_last_list.append(chunk[chunk["segment_id"] == self.segment_id_last])
-
-        # Concaténer les résultats des morceaux pour obtenir les DataFrames finaux
-        df_first = concat(df_first_list, ignore_index=True) if df_first_list else DataFrame()
-        df_last = concat(df_last_list, ignore_index=True) if df_last_list else DataFrame()
-
-        if df_first.empty or df_last.empty:
-            self.logger.error("No matching segments found in the BED file.")
-            return
-
-        if len(df_first) > 1 or len(df_last) > 1:
-            self.logger.warning("Warning duplicated fragments found")
-            print(df_first)
-            print(df_last)
-
-        chromosome_first, chromosome_last = df_first["chromosome"].iloc[0], df_last["chromosome"].iloc[0]
-
-        if chromosome_first == chromosome_last:
-            # Single chromosome case
-            regions = [{"chromosome": chromosome_first,
-                        "start": min(df_first["start"].iloc[0], df_last["start"].iloc[0]),
-                        "stop": max(df_first["stop"].iloc[0], df_last["stop"].iloc[0])}]
-        else:
-            # Multi-chromosome case
-            regions = [
-                {"chromosome": chromosome_first,
-                 "start": df_first["start"].iloc[0],
-                 "stop": df_first["stop"].iloc[0]},
-                {"chromosome": chromosome_last,
-                 "start": df_last["start"].iloc[0],
-                 "stop": df_last["stop"].iloc[0]}
-            ]
-
-        self.logger.info(regions)
+        #TODO: rendre joli log regions
+        # self.logger.info(self.regions)
         # Log completion
         self.progress_dict[self.task_id] = {
             "progress": 4,
@@ -327,7 +345,7 @@ class SubGraph:
             "description": f"[cyan]'{self.sample_name}':Found corresponding chr pos"
         }
         # Step 4: Process regions
-        self.compute_intersection(regions)
+        self.compute_intersection()
         self.build_walks()
         self.build_segments()
 
@@ -351,13 +369,20 @@ class SubGraph:
         records = []
         for walk in self.gfa_walk_list:
             # Extraction des informations du walk
-            _, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = walk.split(
+            _, sample_name, haplotype_index, chromosome_name, walk_chromosome_start, walk_chromosome_stop, segments_order = walk.split(
                 "\t")
 
+            #pour calculer les coordonnées sur les samples target
+            walk_chromosome_start = int(walk_chromosome_start)
+            walk_chromosome_stop = int(walk_chromosome_stop)
+            reel_walk_chr_start = walk_chromosome_start
+            reel_walk_chr_stop = walk_chromosome_stop
+
             # TODO: calcul of start stop
-            # Construction de l'identifiant de séquence
-            seq_name = f"{self.sample_name}_{self.chromosome}_{self.start}_{self.stop}_{chromosome_start}-{chromosome_stop}"
-            record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
+            # calculate offset for first and last segment
+            if self.sample_name == self.sample_name_query:
+                self.offset_first = self.start_query - int(walk_chromosome_start)
+                self.offset_last = int(walk_chromosome_stop) - self.stop_query
 
             # Traitement des segments
             segments = segments_order.replace('>', ',+').replace('<', ',-').split(',')[1:]
@@ -365,13 +390,48 @@ class SubGraph:
             seq_objs = []
             # Accumulation des séquences
             self.logger.info(f"'{self.sample_name}': Build fasta of {nb_segments} segments")
-            for segment in segments:
+            for pos, segment in enumerate(segments):
                 segment_id = segment.strip('+-')
                 orient = segment[0]
                 seq = Seq(self.dict_segments_sequence[segment_id])
+
                 if orient == "-":
                     seq = seq.reverse_complement()
+
+                if segment_id == self.segment_id_first_query :
+                    if pos == 0 :
+                        if orient == self.segment_id_first_strand:
+                            seq = seq[self.offset_first:]
+                            reel_walk_chr_start=walk_chromosome_start + self.offset_first
+
+                    elif pos == len(segments):
+                        if orient != self.segment_id_first_strand:
+                            seq = seq[:-self.offset_first]
+                            reel_walk_chr_stop = walk_chromosome_stop - self.offset_first
+
+                if segment_id == self.segment_id_last_query :
+                    if pos == 0 :
+                        if orient != self.segment_id_last_strand:
+                            seq = seq[self.offset_last:]
+                            reel_walk_chr_start = walk_chromosome_start + self.offset_last
+
+                    elif pos == len(segments):
+                        if orient == self.segment_id_last_strand:
+                            seq = seq[:-self.offset_last]
+                            reel_walk_chr_stop = walk_chromosome_stop - self.offset_last
+                        
+
                 seq_objs.append(seq)
+
+            if self.sample_name == self.sample_name_query:
+                # Construction de l'identifiant de séquence
+                seq_name = f"{self.sample_name}-{self.chromosome_query}:{reel_walk_chr_start}-{reel_walk_chr_stop} "
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
+            else :
+                seq_name = f"{self.sample_name}-{chromosome_name}:{reel_walk_chr_start}-{reel_walk_chr_stop}"
+                description_seq = f"SEQ_LEN={reel_walk_chr_stop - reel_walk_chr_start}|QUERY={self.sample_name_query}-{self.chromosome_query}:{self.start_query}-{self.stop_query}"
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description=description_seq)
+
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))
             records.append(record)
@@ -1024,7 +1084,7 @@ class GratoolsBam:
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))
 
-        
+
     def specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None):
         """
         Count specific and shared segments based on the provided sample lists.

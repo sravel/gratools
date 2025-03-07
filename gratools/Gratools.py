@@ -7,7 +7,13 @@ import gzip
 from .Graph import GFA, SubGraph, human_sort_key, GratoolsBam
 import pandas as pd
 from Bio import SeqIO
-from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from rich.progress import (
+    Progress,
+    BarColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
 from rich.console import Console, Group
 from rich.table import Table
 from rich.panel import Panel
@@ -19,10 +25,13 @@ from concurrent.futures import ProcessPoolExecutor
 from .logger_config import shared_console
 from rich.align import Align
 
-pd.set_option('display.max_rows', None)  # Display all rows
-pd.set_option('display.max_columns', None)  # Display all columns
+pd.set_option("display.max_rows", None)  # Display all rows
+pd.set_option("display.max_columns", None)  # Display all columns
+
+
 def flatten(xss):
     return [x for xs in xss for x in xs]
+
 
 @dataclass
 class Gratools:
@@ -68,30 +77,37 @@ class Gratools:
     gzip_gfa : bool
         Flag to indicate if the GFA file is gzipped. Defaults to False.
     """
+
     gfa_path: Path
     threads: int = 1
-    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
+    logger: logging.Logger = field(
+        default_factory=lambda: logging.getLogger("GraTools")
+    )
     gfa_name: str = None
     bam_segments_file: Path = None
-    dict_samples_chrom: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=False)
+    dict_samples_chrom: defaultdict = field(
+        default_factory=lambda: defaultdict(OrderedDict), repr=False
+    )
     works_path: Path = None
     bed_path: Path = None
     bam_path: Path = None
     samples_chrom_path: Path = None
     dict_gfa_graph_object: dict = field(default_factory=dict, repr=False)
     sample_name: str = None
-    chromosome: str = None
-    start: int = 0
-    stop: int = None
+    chromosome_query: str = None
+    start_query: int = 0
+    stop_query: int = None
     prefix: str = None
     build_fasta: bool = False
     gzip_gfa: bool = False
 
     def __post_init__(self):
         """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
-        suffixes = ''.join(self.gfa_path.suffixes)
+        suffixes = "".join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
-            self.gfa_name = self.gfa_path.name.replace(''.join(self.gfa_path.suffixes[-2:]), '')
+            self.gfa_name = self.gfa_path.name.replace(
+                "".join(self.gfa_path.suffixes[-2:]), ""
+            )
             self.gzip_gfa = True
         elif ".gfa" in suffixes:
             self.gfa_name = self.gfa_path.stem
@@ -100,8 +116,8 @@ class Gratools:
         self.bed_path = self.works_path / "bed_files"
         self.bam_path = self.works_path / "bam_files"
 
-        self.bam_segments_file = self.bam_path / f'{self.gfa_name}.bam'
-        self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
+        self.bam_segments_file = self.bam_path / f"{self.gfa_name}.bam"
+        self.header_gfa_file = self.works_path / f"header_{self.gfa_name}.txt"
         self.samples_chrom_path = self.works_path / "samples_chrom.txt"
 
         self._check_bedtools_avail()
@@ -112,14 +128,24 @@ class Gratools:
     def _check_bedtools_avail(self):
         """Check if BEDtools is installed."""
         # Test if BEDtools command line is available on the shell
-        process = subprocess.run("bedtools", shell=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        process = subprocess.run(
+            "bedtools",
+            shell=True,
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         if int(process.returncode) >= 1:
-            self.logger.critical("BEDtools is not installed or available on PATH. Please install/load BEDtools and try again.")
+            self.logger.critical(
+                "BEDtools is not installed or available on PATH. Please install/load BEDtools and try again."
+            )
 
     def _check_gratools_files(self):
         """Check if Gratools files exist, if not create them."""
         if not self.works_path.exists():
-            self.logger.debug(f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}")
+            self.logger.debug(
+                f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}"
+            )
             try:
                 gfa = GFA(gfa_path=self.gfa_path, threads=self.threads)
             except Exception as e:
@@ -128,18 +154,35 @@ class Gratools:
         else:
             self.logger.debug(f"Check if all Gratools files {self.works_path} exist")
             # Check if bam_segments_file file does not exist, is a file, and is empty
-            if not self.bam_segments_file.exists() or self.bam_segments_file.stat().st_size == 0:
+            if (
+                not self.bam_segments_file.exists()
+                or self.bam_segments_file.stat().st_size == 0
+            ):
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                self.logger.error(f"BAM file {self.bam_segments_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again")
-            elif not self.header_gfa_file.exists() or self.header_gfa_file.stat().st_size == 0:
+                self.logger.error(
+                    f"BAM file {self.bam_segments_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                )
+            elif (
+                not self.header_gfa_file.exists()
+                or self.header_gfa_file.stat().st_size == 0
+            ):
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                self.logger.error(f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again")
-            elif not self.samples_chrom_path.exists() or self.samples_chrom_path.stat().st_size == 0:
+                self.logger.error(
+                    f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                )
+            elif (
+                not self.samples_chrom_path.exists()
+                or self.samples_chrom_path.stat().st_size == 0
+            ):
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                self.logger.error(f"Samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again")
+                self.logger.error(
+                    f"Samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                )
             elif not self.bed_path.exists():
                 rmtree(self.gfa_path.parent / f"{self.gfa_name}_GraTools")
-                self.logger.error(f"BED directory {self.bed_path} does not exist, Auto-clean up Gratools files: {self.works_path} so try again")
+                self.logger.error(
+                    f"BED directory {self.bed_path} does not exist, Auto-clean up Gratools files: {self.works_path} so try again"
+                )
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
@@ -151,7 +194,9 @@ class Gratools:
                 elif chrom not in self.dict_samples_chrom[sample]:
                     self.dict_samples_chrom[sample][chrom] = [(fragment1, fragment2)]
                 else:
-                    self.dict_samples_chrom[sample][chrom].append((fragment1, fragment2))
+                    self.dict_samples_chrom[sample][chrom].append(
+                        (fragment1, fragment2)
+                    )
 
     def _validate_bed_files(self):
         """Validate the presence of BED files for each sample."""
@@ -159,12 +204,16 @@ class Gratools:
         for sample in self.dict_samples_chrom:
             bed_file = self.bed_path / f"{sample}.bed"
             if not bed_file.exists() or bed_file.stat().st_size == 0:
-                self.logger.error(f"BED file {bed_file} does not exist or is empty. Please check the BED files.")
+                self.logger.error(
+                    f"BED file {bed_file} does not exist or is empty. Please check the BED files."
+                )
 
     def _check_sample_in_GFA(self, sample):
         """Check if the sample is in the GFA file."""
         if sample not in self.dict_samples_chrom:
-            self.logger.error(f"Sample '{sample}' not found in '{self.gfa_path.name}'. Available: {self.get_sample_names}")
+            self.logger.error(
+                f"Sample '{sample}' not found in '{self.gfa_path.name}'. Available: {self.get_sample_names}"
+            )
 
     def _check_samples_file(self, samples_list_path=None, all=False):
         """
@@ -186,12 +235,18 @@ class Gratools:
     def _check_chrom_in_GFA(self, sample, chrom):
         """Check if the chromosome is in the sample in the GFA file."""
         if chrom not in self.dict_samples_chrom[sample]:
-            self.logger.error(f"Chromosome '{chrom}' not found in sample '{sample}'. Available: {list(self.dict_samples_chrom[sample].keys())}")
+            self.logger.error(
+                f"Chromosome '{chrom}' not found in sample '{sample}'. Available: {list(self.dict_samples_chrom[sample].keys())}"
+            )
 
     def get_chromosome_size(self, sample, chrom):
         """Get the size of the chromosome for a given sample."""
-        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
-                         names=["SAMPLES", "CHROMOSOMES_LIST", "FRG_START", "FRG_STOP"])
+        df = pd.read_csv(
+            self.samples_chrom_path,
+            sep="\t",
+            header=None,
+            names=["SAMPLES", "CHROMOSOMES_LIST", "FRG_START", "FRG_STOP"],
+        )
         df.query(f"SAMPLES==@sample & CHROMOSOMES_LIST==@chrom", inplace=True)
         return max(df["FRG_STOP"])
 
@@ -251,10 +306,14 @@ class Gratools:
             pandas.DataFrame: DataFrame containing the chromosome data.
         """
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
-        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
-                         names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+        df = pd.read_csv(
+            self.samples_chrom_path,
+            sep="\t",
+            header=None,
+            names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"],
+        )
         # Drop any duplicates if necessary
-        df = df.drop_duplicates(subset=['SAMPLES', 'CHROMOSOMES_LIST', 'START', 'END'])
+        df = df.drop_duplicates(subset=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
         return df
 
     def get_chromosomes_by_sample(self):
@@ -266,26 +325,50 @@ class Gratools:
         """
         df = self.get_chromosome_data
         # Group chromosomes by SAMPLES and aggregate them into lists
-        grouped = df.groupby('SAMPLES')['CHROMOSOMES_LIST'].apply(lambda x: ', '.join(sorted(set(x), key=human_sort_key))).reset_index()
-        grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(lambda x: len(x.split(", ")))
+        grouped = (
+            df.groupby("SAMPLES")["CHROMOSOMES_LIST"]
+            .apply(lambda x: ", ".join(sorted(set(x), key=human_sort_key)))
+            .reset_index()
+        )
+        grouped["NUMBER_OF_CHROMOSOMES"] = grouped["CHROMOSOMES_LIST"].apply(
+            lambda x: len(x.split(", "))
+        )
         return grouped
 
     def save_full_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (structure: SAMPLES, CHROMOSOMES_LIST, START, END)
-        df = pd.read_csv(self.samples_chrom_path, sep="\t", header=None,
-                         names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
-        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_full-chrom-by-sample.csv').as_posix()
+        df = pd.read_csv(
+            self.samples_chrom_path,
+            sep="\t",
+            header=None,
+            names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"],
+        )
+        file_output = self.gfa_path.parent.joinpath(
+            f"{self.gfa_name}_full-chrom-by-sample.csv"
+        ).as_posix()
         logging.info(f"Saving to {file_output}")
-        df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"])
+        df.to_csv(
+            file_output,
+            index=False,
+            sep="\t",
+            header=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"],
+        )
 
     def save_chromosome_by_sample(self):
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = self.get_chromosomes_by_sample()
-        file_output = self.gfa_path.parent.joinpath(f'{self.gfa_name}_chrom-by-sample.csv').as_posix()
+        file_output = self.gfa_path.parent.joinpath(
+            f"{self.gfa_name}_chrom-by-sample.csv"
+        ).as_posix()
         logging.info(f"Saving to {file_output}")
-        df.to_csv(file_output, index=False, sep="\t", header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"])
+        df.to_csv(
+            file_output,
+            index=False,
+            sep="\t",
+            header=["SAMPLES", "CHROMOSOMES_LIST", "NUMBER_OF_CHROMOSOMES"],
+        )
 
     def display_chromosome_names(self):
         """Display the SAMPLES and CHROMOSOMES_LIST using rich."""
@@ -293,7 +376,10 @@ class Gratools:
         console = Console()
 
         # Create the table object with two columns: Samples and Chromosomes
-        table = Table(title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}", show_lines=True)
+        table = Table(
+            title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}",
+            show_lines=True,
+        )
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
@@ -303,9 +389,9 @@ class Gratools:
         # Iterate over the grouped DataFrame and add rows to the table
         for _, row in grouped_df.iterrows():
             table.add_row(
-                str(row['SAMPLES']),
-                str(row['CHROMOSOMES_LIST']),
-                str(row['NUMBER_OF_CHROMOSOMES'])
+                str(row["SAMPLES"]),
+                str(row["CHROMOSOMES_LIST"]),
+                str(row["NUMBER_OF_CHROMOSOMES"]),
             )
 
         # Print the table using rich's console
@@ -317,7 +403,10 @@ class Gratools:
         grouped_df = self.get_chromosomes_by_sample()
 
         # Create the table object with appropriate columns
-        table = Table(title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}", show_lines=True)
+        table = Table(
+            title=f"{len(self.get_sample_names)} Samples with {min(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} to {max(grouped_df['NUMBER_OF_CHROMOSOMES'].values)} Chromosomes per sample in {self.gfa_path.name}",
+            show_lines=True,
+        )
 
         # Add columns to the table
         table.add_column("SAMPLES", style="cyan", no_wrap=True)
@@ -326,25 +415,46 @@ class Gratools:
         table.add_column("END", justify="left", style="green")
 
         # Group by 'SAMPLES' and aggregate chromosome, start, and end info
-        grouped = df.groupby('SAMPLES').agg({
-            'CHROMOSOMES_LIST': lambda x: '\n'.join(x),  # Concatenate chromosomes
-            'START': lambda x: '\n'.join(map(str, x)),  # Concatenate start positions
-            'END': lambda x: '\n'.join(map(str, x))  # Concatenate end positions
-        }).reset_index()
+        grouped = (
+            df.groupby("SAMPLES")
+            .agg(
+                {
+                    "CHROMOSOMES_LIST": lambda x: "\n".join(
+                        x
+                    ),  # Concatenate chromosomes
+                    "START": lambda x: "\n".join(
+                        map(str, x)
+                    ),  # Concatenate start positions
+                    "END": lambda x: "\n".join(
+                        map(str, x)
+                    ),  # Concatenate end positions
+                }
+            )
+            .reset_index()
+        )
 
         # Iterate over the grouped rows and add them to the table
         for _, row in grouped.iterrows():
             table.add_row(
-                str(row['SAMPLES']),
-                str(row['CHROMOSOMES_LIST']),
-                str(row['START']),
-                str(row['END'])
+                str(row["SAMPLES"]),
+                str(row["CHROMOSOMES_LIST"]),
+                str(row["START"]),
+                str(row["END"]),
             )
 
         # Print the table using rich's console
         shared_console.print(table)
 
-    def extract_sub_graph(self, sample_name, chromosome, start=0, stop=None, samples_list_path=None, build_fasta=False, all=False):
+    def extract_sub_graph(
+        self,
+        sample_name,
+        chromosome,
+        start=0,
+        stop=None,
+        samples_list_path=None,
+        build_fasta=False,
+        all=False,
+    ):
         """
         Extract a subgraph from the GFA file.
 
@@ -369,7 +479,9 @@ class Gratools:
         self._check_chrom_in_GFA(sample=sample_name, chrom=chromosome)
 
         # Check samples_list_path
-        samples_list = self._check_samples_file(samples_list_path=samples_list_path, all=all)
+        samples_list = self._check_samples_file(
+            samples_list_path=samples_list_path, all=all
+        )
 
         # Check if stop is not greater than chromosome size
         chrom_size = self.get_chromosome_size(sample=sample_name, chrom=chromosome)
@@ -378,50 +490,75 @@ class Gratools:
             self.logger.info(f"Chromosome '{chromosome}' size: {self.stop}")
         elif self.stop > chrom_size:
             self.stop = chrom_size
-            self.logger.warning(f"Chromosome stop {self.stop} is greater than {chromosome} size: {chrom_size}")
+            self.logger.warning(
+                f"Chromosome stop {self.stop} is greater than {chromosome} size: {chrom_size}"
+            )
+        if self.start > self.stop:
+            self.logger.error(
+                f"Position start {self.start} is greater than stop {self.stop}"
+            )
+        elif self.start == self.stop:
+            self.logger.error(
+                f"Position start {self.start} is equal to stop {self.stop}"
+            )
 
-        self.prefix = f"{self.sample_name}-{self.chromosome}-{self.start}-{self.stop}"
+        if not self.prefix:
+            self.prefix = (
+                f"{self.sample_name}-{self.chromosome}-{self.start}-{self.stop}"
+            )
 
         self.dict_gfa_graph_object = {}
-        self.logger.info(f"Extracting subgraph from sample '{self.sample_name}' on chromosome '{self.chromosome}' from position {self.start} to {self.stop}")
-        self.sub_graph_ref = SubGraph(
+        self.logger.info(
+            f"Extracting subgraph from sample '{self.sample_name}' on chromosome '{self.chromosome}' from position {self.start} to {self.stop}"
+        )
+        self.sub_graph_query = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
-            chromosome=self.chromosome,
-            start=self.start,
-            stop=self.stop,
+            sample_name=self.sample_name,
+            sample_name_query=self.sample_name,
+            chromosome_query=self.chromosome,
+            start_query=self.start,
+            stop_query=self.stop,
         )
-        self.dict_gfa_graph_object[sample_name] = self.sub_graph_ref
-        self.sub_graph_ref.compute_intersection()
+        self.dict_gfa_graph_object[sample_name] = self.sub_graph_query
+        self.sub_graph_query.compute_intersection()
 
-        self.sub_graph_ref.build_walks()
-        self.sub_graph_ref.build_segments()
+        self.sub_graph_query.build_walks()
+        self.sub_graph_query.build_segments()
         if self.build_fasta:
-            self.sub_graph_ref.build_fasta()
-        self.logger.info(f"Finished processing sample {sample_name} extracting region on other samples")
+            self.sub_graph_query.build_fasta()
+        self.logger.info(
+            f"Finished processing sample {sample_name} extracting region on other samples"
+        )
         if samples_list:
             self.parallelize_samples(samples_list)
         self.concat_generate_sub_graph()
 
     def process_sample(self, sample, shared_progress, task_id):
         """Process a sample in multiple steps with progress updates via a shared dictionary."""
-        shared_progress[task_id] = {"progress": 1,
-                                    "total": 1,
-                                    "description": f"[{sample}]: Start of extracting subgraph"}
+        shared_progress[task_id] = {
+            "progress": 1,
+            "total": 1,
+            "description": f"[{sample}]: Start of extracting subgraph",
+        }
 
+        # TODO : renommer self.sample_name/chromosome...
         # Step 1: Extract chromosome positions
         bed_file = self.bed_path / f"{sample}.bed"
         sub_graph = SubGraph(
             bam_path=self.bam_segments_file,
             bed_path=bed_file,
             sample_name=sample,
-            segment_id_set=self.sub_graph_ref.segment_id_set,
-            dict_segments_samples=self.sub_graph_ref.dict_segments_samples,
-            chromosome=self.chromosome,
-            start=self.start,
-            stop=self.stop,
-            # task_id=task_id,
-            # progress_dict=shared_progress
+            segment_id_set=self.sub_graph_query.segment_id_set,
+            dict_segments_samples=self.sub_graph_query.dict_segments_samples,
+            sample_name_query=self.sample_name,
+            chromosome_query=self.chromosome,
+            start_query=self.start,
+            stop_query=self.stop,
+            offset_first=self.sub_graph_query.offset_first,
+            offset_last=self.sub_graph_query.offset_last,
+            segment_id_first_query=self.sub_graph_query.segment_id_first_query,
+            segment_id_last_query=self.sub_graph_query.segment_id_last_query,
         )
 
         # Step 1: Extract chromosome positions
@@ -453,7 +590,7 @@ class Gratools:
             TimeRemainingColumn(),  # Estimated time remaining
             refresh_per_second=10,  # Less frequent updates
             transient=False,
-            console=progress_console
+            console=progress_console,
         )
         task_progress = Progress(
             TextColumn("[bold blue]{task.description}"),  # Task description
@@ -464,13 +601,13 @@ class Gratools:
             TimeRemainingColumn(),  # Estimated time remaining
             refresh_per_second=10,  # Less frequent updates
             transient=False,
-            console=progress_console
+            console=progress_console,
         )
 
         # Group progress bars
         progress_group = Group(
             Panel(Group(overall_progress), title="Global Tracker"),
-            Panel(Group(task_progress), title="Samples Tracker")
+            Panel(Group(task_progress), title="Samples Tracker"),
         )
 
         with multiprocessing.Manager() as manager:
@@ -481,13 +618,24 @@ class Gratools:
                 for sample in samples_list:
                     task_id = task_progress.add_task(f"{sample}: Processing", total=7)
                     futures.append(
-                        executor.submit(self.process_sample, sample, shared_progress, task_id))
+                        executor.submit(
+                            self.process_sample, sample, shared_progress, task_id
+                        )
+                    )
                 overall_task_id = overall_progress.add_task(
                     "Overall Progress", total=len(samples_list)
                 )
 
                 sleep(1)
-                with Live(progress_group, refresh_per_second=2, transient=False, screen=False, console=shared_console, redirect_stdout=False, redirect_stderr=False):
+                with Live(
+                    progress_group,
+                    refresh_per_second=2,
+                    transient=False,
+                    screen=False,
+                    console=shared_console,
+                    redirect_stdout=False,
+                    redirect_stderr=False,
+                ):
                     # Track tasks and update progress bars
                     while (n_finished := sum(f.done() for f in futures)) < len(futures):
                         overall_progress.update(overall_task_id, completed=n_finished)
@@ -498,7 +646,7 @@ class Gratools:
                                 task_id,
                                 completed=data["progress"],
                                 total=data["total"],
-                                description=data["description"]
+                                description=data["description"],
                             )
 
                     overall_progress.update(overall_task_id, completed=len(futures))
@@ -508,7 +656,7 @@ class Gratools:
                         sample, sub_graph = future.result()
                         self.dict_gfa_graph_object[sample] = sub_graph
 
-    def concat_generate_sub_graph(self, prefix=None):
+    def concat_generate_sub_graph(self):
         """
         Concatenate subgraphs and generate a GFA file.
 
@@ -521,19 +669,21 @@ class Gratools:
         gfa_segment_list = set()
         gfa_link_list = set()
         gfa_walk_list = set()
-        self.logger.info(f"Concatenate subgraphs for {len(self.dict_gfa_graph_object)} samples")
+        self.logger.info(
+            f"Concatenate subgraphs for {len(self.dict_gfa_graph_object)} samples"
+        )
         for sample, sub_graph in self.dict_gfa_graph_object.items():
             gfa_segment_list.update(sub_graph.gfa_segment_list)
             gfa_link_list.update(sub_graph.gfa_link_list)
-            self.logger.info(f"Sample {sample} has {len(sub_graph.gfa_walk_list)} walks")
+            self.logger.info(
+                f"Sample {sample} has {len(sub_graph.gfa_walk_list)} walks"
+            )
             gfa_walk_list.update(sub_graph.gfa_walk_list)
 
-        used_prefix = prefix
-        if not prefix:  # If the option prefix is default or empty, use the self.prefix
-            used_prefix = self.prefix
-
-        sub_gfa_path = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.gfa.gz"
-        with gzip.GzipFile(sub_gfa_path ,"wb" ,mtime=0) as f:
+        sub_gfa_path = (
+            self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.prefix}.gfa.gz"
+        )
+        with gzip.GzipFile(sub_gfa_path, "wb", mtime=0) as f:
             for head in header_list:
                 f.write(f"{head}\n".encode("utf-8"))
             # Add subgraph info to header?
@@ -544,22 +694,15 @@ class Gratools:
                 f.write(f"{link}\n".encode("utf-8"))
             for walk in sorted(list(gfa_walk_list), key=human_sort_key):
                 f.write(f"{walk}\n".encode("utf-8"))
-        self.logger.info(f"Generated GFA file {sub_gfa_path.name}")
+        self.logger.info(f"Generated GFA file '{sub_gfa_path.name}'")
 
-    def generate_fasta(self, prefix):
+    def generate_fasta(self):
         """
         Generate a FASTA file.
-
-        Args:
-            prefix (str): Prefix for the output file.
         """
-        if prefix == '':  # If the option prefix is default or empty, use the self.prefix
-            used_prefix = self.prefix
-        else:
-            used_prefix = prefix
-
-        fasta_out = self.gfa_path.parent / f"{self.gfa_name}_subgraph_{used_prefix}.fasta"
-
+        fasta_out = (
+            self.gfa_path.parent / f"{self.gfa_name}_subgraph_{self.prefix}.fasta"
+        )
         sequences_list = list()
         for sample, sub_graph in self.dict_gfa_graph_object.items():
             sequences_list.append(sub_graph.sequences_list)
@@ -568,7 +711,9 @@ class Gratools:
             SeqIO.write(flatten(sequences_list), output_handle, "fasta")
         self.logger.info(f"Generated FASTA file: '{fasta_out.name}'")
 
-    def core_dispensable_ratio(self, input_as_number=None, shared_min=None, specific_max=None, filter_len=None):
+    def core_dispensable_ratio(
+        self, input_as_number=None, shared_min=None, specific_max=None, filter_len=None
+    ):
         """
         Analyze and save segments core and dispensable ratio to CSV files.
 
@@ -578,7 +723,14 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
-        bam.core_dispensable_ratio(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), input_as_number=input_as_number, shared_min=shared_min, specific_max=specific_max, filter_len=filter_len)
+        bam.core_dispensable_ratio(
+            output_base_path=self.gfa_path,
+            nb_samples_gfa=len(self.dict_samples_chrom),
+            input_as_number=input_as_number,
+            shared_min=shared_min,
+            specific_max=specific_max,
+            filter_len=filter_len,
+        )
 
     def depth_nodes_stat(self, filter_len=None):
         """
@@ -588,9 +740,15 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
-        bam.depth_nodes_stat(output_base_path=self.gfa_path, nb_samples_gfa=len(self.dict_samples_chrom), filter_len=filter_len)
+        bam.depth_nodes_stat(
+            output_base_path=self.gfa_path,
+            nb_samples_gfa=len(self.dict_samples_chrom),
+            filter_len=filter_len,
+        )
 
-    def specific_and_shared_segments(self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None):
+    def specific_and_shared_segments(
+        self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None
+    ):
         """
         Count specific and shared segments based on the provided sample lists.
 
@@ -604,9 +762,15 @@ class Gratools:
         sample_list_B = None
         if sample_list_b_path:
             sample_list_B = self._check_samples_file(sample_list_b_path)
-        bam.specific_and_shared_segments(samples_list_A=sample_list_A, samples_list_B=sample_list_B, filter_len=filter_len)
+        bam.specific_and_shared_segments(
+            samples_list_A=sample_list_A,
+            samples_list_B=sample_list_B,
+            filter_len=filter_len,
+        )
 
-    def get_segment_by_depth(self, input_as_number, lower_bound, upper_bound, filter_len):
+    def get_segment_by_depth(
+        self, input_as_number, lower_bound, upper_bound, filter_len
+    ):
         """
         Recover segments based on the depth of samples within a specified percentage range.
 
@@ -621,14 +785,17 @@ class Gratools:
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         total_samples = len(self.get_sample_names)
-        
 
         # Get dict infos of segments and percent shared nodes
-        segments = bam.get_segment_by_depth(total_samples, input_as_number, lower_bound, upper_bound, filter_len)
+        segments = bam.get_segment_by_depth(
+            total_samples, input_as_number, lower_bound, upper_bound, filter_len
+        )
 
         return segments
 
-    def display_segment_by_depth(self, input_as_number, lower_bound, upper_bound, filter_len, output_file):
+    def display_segment_by_depth(
+        self, input_as_number, lower_bound, upper_bound, filter_len, output_file
+    ):
         """
         Run get_segment_by_depth and display the result if output_file is "--terminal_output"
 
@@ -638,14 +805,22 @@ class Gratools:
             upper_bound (int): Upper bound of the interval.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_segment_by_depth(input_as_number, lower_bound, upper_bound, filter_len)
+        segments = self.get_segment_by_depth(
+            input_as_number, lower_bound, upper_bound, filter_len
+        )
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
-            if input_as_number :
-                csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_individuals.csv"
+            if input_as_number:
+                csv_path = (
+                    str(self.gfa_path).split(".")[0]
+                    + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_individuals.csv"
+                )
             else:
-                csv_path = str(self.gfa_path).split(".")[0] + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_percent.csv"
+                csv_path = (
+                    str(self.gfa_path).split(".")[0]
+                    + f"_segment_by_depth_between_{lower_bound}-{upper_bound}_percent.csv"
+                )
 
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
@@ -657,8 +832,10 @@ class Gratools:
             table = Table(title=f"List of segments")
 
             # Add one column labeled 'SEGMENT' color green, and justify center
-            table.add_column("SEGMENT", style="green", justify='center', no_wrap=True)
-            table.add_column("PERCENT (%)", style="green", justify='center', no_wrap=True)
+            table.add_column("SEGMENT", style="green", justify="center", no_wrap=True)
+            table.add_column(
+                "PERCENT (%)", style="green", justify="center", no_wrap=True
+            )
 
             # Add each sample name and percent to the table as a row
             for _segment in segments:
@@ -672,21 +849,24 @@ class Gratools:
             shared_console.print(table)
 
         if input_as_number:
-            self.logger.info(f"Number of segments found: {len(segments)} between {lower_bound} and {upper_bound} individuals")
+            self.logger.info(
+                f"Number of segments found: {len(segments)} between {lower_bound} and {upper_bound} individuals"
+            )
         else:
-            self.logger.info(f"Number of segments found: {len(segments)} between {lower_bound}% and {upper_bound}% of individuals")
+            self.logger.info(
+                f"Number of segments found: {len(segments)} between {lower_bound}% and {upper_bound}% of individuals"
+            )
 
 
 if __name__ == "__main__":
     gfa_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/Og_cactus.gfa.gz")
     # gfa_path_input = Path("/home/christine/Documents/Dev/git/pangenomics/SuperToolBox/Og_cactus.gfa.gz")
-    #gfa_path_input = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0.d2.gfa.gz")
-    #print(gfa_path_input)
+    # gfa_path_input = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0.d2.gfa.gz")
+    # print(gfa_path_input)
     gfa = Gratools(gfa_path=gfa_path_input)
     gfa.show_samples_names
     gfa.show_chroms_names
 
-
-    #bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
-    #print(bam_path_input)
-    #bam = Bam(bam_path=bam_path_input)
+    # bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
+    # print(bam_path_input)
+    # bam = Bam(bam_path=bam_path_input)
