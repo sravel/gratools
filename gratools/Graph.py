@@ -423,17 +423,14 @@ class SubGraph:
 
                 seq_objs.append(seq)
 
-
             if self.sample_name == self.sample_name_query:
                 # Construction de l'identifiant de séquence
-                seq_name = f"{self.sample_name}-{self.chromosome_query}:{reel_walk_chr_start}-{reel_walk_chr_stop}"
+                seq_name = f"{self.sample_name}-{self.chromosome_query}:{reel_walk_chr_start}-{reel_walk_chr_stop} "
                 record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description="")
             else :
-                self.logger.info(
-                    f"#######################################{self.sample_name=} : {self.sample_name_query=}")
                 seq_name = f"{self.sample_name}-{chromosome_name}:{reel_walk_chr_start}-{reel_walk_chr_stop}"
-                record = SeqRecord(Seq(""), id=seq_name, name=seq_name,
-                description=f"SEQ_LEN={reel_walk_chr_stop - reel_walk_chr_start}|QUERY={self.sample_name_query}-{self.chromosome_query}:{self.start_query}-{self.stop_query}")
+                description_seq = f"SEQ_LEN={reel_walk_chr_stop - reel_walk_chr_start}|QUERY={self.sample_name_query}-{self.chromosome_query}:{self.start_query}-{self.stop_query}"
+                record = SeqRecord(Seq(""), id=seq_name, name=seq_name, description=description_seq)
 
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))

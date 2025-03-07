@@ -172,7 +172,7 @@ def extract_sub_graph(ctx, gfa, verbosity, threads, log_path, prefix, sample, ch
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=build_fasta, all=True)
     if build_fasta:
-        gratools.generate_fasta(prefix=prefix)
+        gratools.generate_fasta()
 
 mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
     help="""The get_fasta command cannot be used with both '--samples_list' and '--all' at the same time.
@@ -212,7 +212,7 @@ def get_fasta(ctx, gfa, verbosity, threads, log_path, prefix, sample, chr, start
     gratools = Gratools(gfa_path=gfa, threads=threads)
     gratools.extract_sub_graph(sample_name=sample, chromosome=chr, start=start, stop=end,
                                samples_list_path=samples_list, build_fasta=True, all=all)
-    gratools.generate_fasta(prefix=prefix)
+    gratools.generate_fasta()
 
 # ==========================
 # COMMANDS GFA ANALYSIS
