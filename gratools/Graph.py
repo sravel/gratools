@@ -176,7 +176,6 @@ class SubGraph:
 
         for region in self.intersected_results_by_regions:
             region_start = None
-            self.logger.info(region)
             walk_dict = defaultdict(
                 lambda: defaultdict(lambda: {"seg_list": list(), "start": float('inf'), "stop": float('-inf')}))
     
@@ -203,9 +202,6 @@ class SubGraph:
                     self.segment_id_last_query = segment_id[1:]
                     self.segment_id_last_strand = segment_id[0]
                     self.segment_id_last = self.segment_id_last_query
-
-
-
 
                 key = f"{chromosome_name}:{haplotype_index}"
                 fragment_data = walk_dict[key][chromosome_fragment]
@@ -274,51 +270,21 @@ class SubGraph:
         def filter_ids(feature):
             return feature[3].strip("+-") in self.segment_id_set.keys()
 
-        # def filter_start(feature):
-        #     return feature[3].strip("+-") == self.segment_id_first_query
-        #
-        # def filter_last(feature):
-        #     return feature[3].strip("+-") == self.segment_id_last_query
-
         # Charger et filtrer
         bed = BedTool(self.bed_path)
         filtered_bed_all = [e for e in bed.filter(filter_ids)]
         if len(filtered_bed_all) == 0:
             self.logger.error(f"'{self.sample_name}': No matching segments found in the BED file.")
             return
-        # filtered_bed_first = [e for e in bed.filter(filter_start)]
-        # filtered_bed_last = [e for e in bed.filter(filter_last)]
 
-        # if len(filtered_bed_first) == 0:
-        #     # get first on filtered_bed_all:
-        #     self.segment_id_first = filtered_bed_all[0][3].strip("+-")
-        # else:
-        #     self.segment_id_first = filtered_bed_first[0][3].strip("+-")
-        # if len(filtered_bed_last) == 0:
-        #     # get last on filtered_bed_all:
-        #     self.segment_id_last = filtered_bed_all[-1][3].strip("+-")
-        # else:
-        #     self.segment_id_last = filtered_bed_last[-1][3].strip("+-")
-        # self.logger.info(f"'{self.sample_name}': {len(filtered_bed_first)=} {len(filtered_bed_last)=} {len(filtered_bed_all)=}.")
-        # self.logger.info(f"'{self.sample_name}': {self.segment_id_first=} {self.segment_id_last=} ")
-
-        # Reconvertir en objet BedTool pour utiliser .to_dataframe()
-        # filtered_bed_first_bt = BedTool(filtered_bed_first)
-        # filtered_bed_last_bt = BedTool(filtered_bed_last)
         filtered_bed_all_bt = BedTool(filtered_bed_all)
 
-        # Convertir en DataFrame
-        # df_first = filtered_bed_first_bt.to_dataframe(
-        #     names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
-        # df_last = filtered_bed_last_bt.to_dataframe(
-        #     names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
         df_all = filtered_bed_all_bt.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
         #TODO: mettre d en arguement (laisser l'utilisateur choisir un seuil de merge)
         df_all_collapse = filtered_bed_all_bt.merge(d=10, c=[4, 5, 6],
                                                     o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
-        # self.logger.info(f"'{self.sample_name}': {len(df_all_collapse)=} {len(df_all)=}.")
 
         # save df_merge
         #TODO: faire un workdir
@@ -328,17 +294,13 @@ class SubGraph:
 
         df_all.to_csv(file_output, index=False, sep="\t")
         df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
-        # self.logger.debug(f"DEBUG: '{self.sample_name}': {df_all=}")
         if df_all.empty:
             self.logger.error(f"'{self.sample_name}': No matching segments found in the BED file.")
             return
 
         self.regions = df_all_collapse[["chromosome", "start", "stop"]].to_dict(orient="records")
-        # self.logger.info(f"'{self.sample_name}': {len(self.regions)=} {self.regions=}.")
+        self.logger.debug(f"'{self.sample_name}': {len(self.regions)=} {self.regions=}.")
 
-        #TODO: rendre joli log regions
-        # self.logger.info(self.regions)
-        # Log completion
         self.progress_dict[self.task_id] = {
             "progress": 4,
             "total": 7,
@@ -364,7 +326,7 @@ class SubGraph:
         extracts the segments, and builds the corresponding sequence. The sequences are then stored in `sequences_list`.
         """
         total = len(self.gfa_walk_list)
-        self.logger.info(f"'{self.sample_name}': Build fasta of {total} walks")
+        self.logger.debug(f"'{self.sample_name}': Build fasta of {total} walks")
         # Accumuler les séquences en utilisant une liste pour une meilleure performance
         records = []
         for walk in self.gfa_walk_list:
@@ -378,7 +340,6 @@ class SubGraph:
             reel_walk_chr_start = walk_chromosome_start
             reel_walk_chr_stop = walk_chromosome_stop
 
-            # TODO: calcul of start stop
             # calculate offset for first and last segment
             if self.sample_name == self.sample_name_query:
                 self.offset_first = self.start_query - int(walk_chromosome_start)
@@ -389,7 +350,7 @@ class SubGraph:
             nb_segments = len(segments)
             seq_objs = []
             # Accumulation des séquences
-            self.logger.info(f"'{self.sample_name}': Build fasta of {nb_segments} segments")
+            self.logger.debug(f"'{self.sample_name}': Build fasta of {nb_segments} segments")
             for pos, segment in enumerate(segments):
                 segment_id = segment.strip('+-')
                 orient = segment[0]
@@ -435,7 +396,6 @@ class SubGraph:
             # Concaténation de toutes les séquences en une seule opération
             record.seq = sum(seq_objs, Seq(""))
             records.append(record)
-            self.logger.debug(f"'{self.sample_name}': End of record")
         # Mise à jour de la liste des séquences
         self.sequences_list.extend(records)
         self.logger.info(f"'{self.sample_name}': End of build_fasta")
