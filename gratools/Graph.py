@@ -102,6 +102,8 @@ class SubGraph:
     segment_id_first_strand: str = None
     segment_id_last_query: str = None
     segment_id_last_strand: str = None
+    outdir: Path = None
+    merge: int = None
     gfa_walk_list: list = field(default_factory=list, repr=False)
     gfa_link_list: list = field(default_factory=list, repr=False)
     gfa_segment_list: list = field(default_factory=list, repr=False)
@@ -109,8 +111,9 @@ class SubGraph:
     dict_segments_sequence: defaultdict = field(default_factory=lambda: defaultdict(), repr=False)
     sequences_list: list = field(default_factory=list, repr=False)
     progress_dict = None
-    task_id = None
-    regions = None
+    task_id: int= None
+    regions: dict = None
+
 
 
     def __post_init__(self):
@@ -282,15 +285,13 @@ class SubGraph:
         df_all = filtered_bed_all_bt.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
         #TODO: mettre d en arguement (laisser l'utilisateur choisir un seuil de merge)
-        df_all_collapse = filtered_bed_all_bt.merge(d=10, c=[4, 5, 6],
+        df_all_collapse = filtered_bed_all_bt.merge(d=self.merge, c=[4, 5, 6],
                                                     o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
 
         # save df_merge
-        #TODO: faire un workdir
-        file_output = self.bam_path.parent.parent.parent.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
-        file_output_collapse = self.bam_path.parent.parent.parent.joinpath(
-            f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
+        file_output = self.outdir.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
+        file_output_collapse = self.outdir.joinpath(f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
 
         df_all.to_csv(file_output, index=False, sep="\t")
         df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
@@ -977,7 +978,7 @@ class GratoolsBam:
                            percent_specific_filtered]
         }
         df_segments = DataFrame(data)
-        core_dispensable_ratio_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio.csv")
+        core_dispensable_ratio_file = output_base_path.joinpath(f"_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio.csv")
         self.logger.info(f"Saving segments info to {core_dispensable_ratio_file}")
         df_segments.to_csv(core_dispensable_ratio_file, index=False)
         print(df_segments.to_string(index=False))
@@ -1039,7 +1040,7 @@ class GratoolsBam:
             'Filtered_Segments'].sum()) * 100
 
         df_samples_sorted = df_samples.sort_values(by='Node_depth').reset_index(drop=True)
-        samples_info_file = output_base_path.parent.joinpath(f"{output_base_path.stem}_node_depth_filtered_{filter_len}_stat_samples.csv")
+        samples_info_file = output_base_path.joinpath(f"_node_depth_filtered_{filter_len}_stat_samples.csv")
         self.logger.info(f"Saving segments samples info to {samples_info_file}")
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))
