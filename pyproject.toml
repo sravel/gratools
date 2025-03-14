@@ -33,8 +33,15 @@ authors = [
     { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
     { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
     { name = "François SABOT (DIADE, IRD)", email = "francois.sabot@ird.fr"},
-
 ]
+maintainers = [
+    { name = "Ravel Sebastien (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
+    { name = "Christine Tranchant(DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Camille CARRETTE (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
+    { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
+    { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
+]
+
 dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","rich", "biopython", "pandas"]
 requires-python = ">=3.10"
 readme = "README.rst"
