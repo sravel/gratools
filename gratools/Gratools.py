@@ -22,7 +22,8 @@ from time import sleep
 from shutil import rmtree
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
-from .logger_config import shared_console
+from .logger_config import shared_console, configure_logger
+from .__init__ import header_tool, __version__
 from rich.align import Align
 
 pd.set_option("display.max_rows", None)  # Display all rows
@@ -52,8 +53,10 @@ class Gratools:
         The path to the BAM segments file. Defaults to None.
     dict_samples_chrom : defaultdict
         A dictionary mapping sample names to chromosomes. Defaults to an empty defaultdict of OrderedDict.
+    outdir: Path
+        The path to the create Gratools output directory call GraTools-output_{gfa_name}. Defaults to gfa_path.
     works_path : Path
-        The path to the working directory. Defaults to None.
+        The path to the working directory with GraTools-output_{gfa_name}. Defaults to None.
     bed_path : Path
         The path to the BED files directory. Defaults to None.
     bam_path : Path
@@ -81,9 +84,10 @@ class Gratools:
     gfa_path: Path
     threads: int = 1
     outdir: Path = None
-    logger: logging.Logger = field(
-        default_factory=lambda: logging.getLogger("GraTools")
-    )
+    logger: logging.Logger = None
+    # logger: logging.Logger = field(
+    #     default_factory=lambda: logging.getLogger("GraTools")
+    # )
     gfa_name: str = None
     bam_segments_file: Path = None
     dict_samples_chrom: defaultdict = field(
@@ -102,9 +106,12 @@ class Gratools:
     build_fasta: bool = False
     gzip_gfa: bool = False
     merge: int = None
+    meta: dict = field(default_factory=dict, repr=False)
+
 
     def __post_init__(self):
-        """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
+        """Initialize paths and directories, logging, and other attributes."""
+        # get GFA name without extension
         suffixes = "".join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
             self.gfa_name = self.gfa_path.name.replace(
@@ -114,13 +121,39 @@ class Gratools:
         elif ".gfa" in suffixes:
             self.gfa_name = self.gfa_path.stem
 
-        self.works_path = self.gfa_path.parent / f"{self.gfa_name}_GraTools"
-        self.bed_path = self.works_path / "bed_files"
-        self.bam_path = self.works_path / "bam_files"
+        # init outdir path
+        if not self.outdir:
+            self.works_path = self.gfa_path.parent / f"GraTools-output_{self.gfa_name}"
+        else:
+            self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
+        self.works_path.mkdir(parents=True, exist_ok=True)
+
+        # update log path to outdir
+        if not self.meta.get('log_path', None):
+            self.meta['log_path'] = self.works_path
+            print(self.meta['log_path'])
+
+        verbosity = self.meta.get('verbosity', 'INFO').upper()
+        self.logger = configure_logger('GraTools', self.meta['log_path'], verbosity)
+
+        threads = self.meta.get('threads', 1)
+        # print to terminal only
+        shared_console.print(f'\n{header_tool}\n')
+        # write to log file
+        self.logger.info(f"Start 'Gratools' v{__version__}")
+        self.logger.info(f'Verbosity: "{verbosity}"')
+        self.logger.info(f'Number of threads: {threads}')
+        self.logger.info(f'Log file path: {self.meta.get('log_path')}')
+        # if all test good create works_path
+        self.logger.info(f"Output files were writting on:{self.works_path}")
+
+        self.index_path = self.gfa_path.parent / f"{self.gfa_name}_GraTools_INDEX"
+        self.bed_path = self.index_path / "bed_files"
+        self.bam_path = self.index_path / "bam_files"
 
         self.bam_segments_file = self.bam_path / f"{self.gfa_name}.bam"
-        self.header_gfa_file = self.works_path / f"header_{self.gfa_name}.txt"
-        self.samples_chrom_path = self.works_path / "samples_chrom.txt"
+        self.header_gfa_file = self.index_path / f"header_{self.gfa_name}.txt"
+        self.samples_chrom_path = self.index_path / "samples_chrom.txt"
 
         if not self.suffix:
             if self.chromosome_query:
@@ -141,11 +174,7 @@ class Gratools:
         self._validate_bed_files()
         self._check_query_infos()
         self._check_merge_params()
-        # if all test good create outdir
-        if not self.outdir:
-            self.outdir = self.gfa_path.parent / f"GraTools-output_{self.gfa_name}{self.suffix}"
-        self.outdir.mkdir(parents=True, exist_ok=True)
-        self.logger.info(f"Output files were writting on:{self.outdir}")
+
 
     def _check_query_infos(self):
         if self.sample_name_query:
@@ -191,46 +220,46 @@ class Gratools:
 
     def _check_gratools_files(self):
         """Check if Gratools files exist, if not create them."""
-        if not self.works_path.exists():
+        if not self.index_path.exists():
             self.logger.debug(
-                f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.works_path}"
+                f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.index_path}"
             )
             try:
                 gfa = GFA(gfa_path=self.gfa_path, threads=self.threads)
             except Exception as e:
-                rmtree(self.works_path)
+                rmtree(self.index_path)
                 self.logger.error(f"Error: {e}", exc_info=True)
         else:
-            self.logger.debug(f"Check if all Gratools files {self.works_path} exist")
+            self.logger.debug(f"Check if all Gratools files {self.index_path} exist")
             # Check if bam_segments_file file does not exist, is a file, and is empty
             if (
                 not self.bam_segments_file.exists()
                 or self.bam_segments_file.stat().st_size == 0
             ):
-                rmtree(self.works_path)
+                rmtree(self.index_path)
                 self.logger.error(
-                    f"BAM file {self.bam_segments_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                    f"BAM file {self.bam_segments_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
             elif (
                 not self.header_gfa_file.exists()
                 or self.header_gfa_file.stat().st_size == 0
             ):
-                rmtree(self.works_path)
+                rmtree(self.index_path)
                 self.logger.error(
-                    f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                    f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
             elif (
                 not self.samples_chrom_path.exists()
                 or self.samples_chrom_path.stat().st_size == 0
             ):
-                rmtree(self.works_path)
+                rmtree(self.index_path)
                 self.logger.error(
-                    f"Samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, Auto-clean up Gratools files: {self.works_path} so try again"
+                    f"Samples_chrom file {self.samples_chrom_path.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
             elif not self.bed_path.exists():
-                rmtree(self.works_path)
+                rmtree(self.index_path)
                 self.logger.error(
-                    f"BED directory {self.bed_path} does not exist, Auto-clean up Gratools files: {self.works_path} so try again"
+                    f"BED directory {self.bed_path} does not exist, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
 
     def _check_merge_params(self):
@@ -400,7 +429,7 @@ class Gratools:
             header=None,
             names=["SAMPLES", "CHROMOSOMES_LIST", "START", "END"],
         )
-        file_output = self.outdir.joinpath(
+        file_output = self.works_path.joinpath(
             f"{self.gfa_name}_full-chrom-by-sample.csv"
         ).as_posix()
         logging.info(f"Saving to {file_output}")
@@ -415,7 +444,7 @@ class Gratools:
         """Save the chromosome data to a CSV file."""
         # Read the CSV file (assumed structure: SAMPLES, CHROMOSOMES_LIST, START, END)
         df = self.get_chromosomes_by_sample()
-        file_output = self.outdir.joinpath(
+        file_output = self.works_path.joinpath(
             f"{self.gfa_name}_chrom-by-sample.csv"
         ).as_posix()
         logging.info(f"Saving to {file_output}")
@@ -533,7 +562,7 @@ class Gratools:
             chromosome_query=self.chromosome_query,
             start_query=self.start_query,
             stop_query=self.stop_query,
-            outdir=self.outdir,
+            works_path=self.works_path,
             merge=self.merge,
         )
         self.dict_gfa_graph_object[self.sample_name_query] = self.sub_graph_query
@@ -573,7 +602,7 @@ class Gratools:
             offset_last=self.sub_graph_query.offset_last,
             segment_id_first_query=self.sub_graph_query.segment_id_first_query,
             segment_id_last_query=self.sub_graph_query.segment_id_last_query,
-            outdir=self.outdir,
+            works_path=self.works_path,
             merge=self.merge,
         )
 
@@ -693,7 +722,7 @@ class Gratools:
             gfa_walk_list.update(sub_graph.gfa_walk_list)
 
         sub_gfa_path = Path(
-            self.outdir / f"{self.gfa_name}_subgraph_{self.suffix}.gfa.gz"
+            self.works_path / f"{self.gfa_name}_subgraph_{self.suffix}.gfa.gz"
         )
         with gzip.GzipFile(sub_gfa_path.as_posix(), "wb", mtime=0) as f:
             for head in header_list:
@@ -713,7 +742,7 @@ class Gratools:
         Generate a FASTA file.
         """
         fasta_out = Path(
-            self.outdir / f"{self.gfa_name}_subgraph_{self.suffix}.fasta"
+            self.works_path / f"{self.gfa_name}_subgraph_{self.suffix}.fasta"
         )
         sequences_list = list()
         for sample, sub_graph in self.dict_gfa_graph_object.items():
@@ -735,7 +764,7 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         output_base_path = Path(
-                self.outdir / f"{self.gfa_name}"
+                self.works_path / f"{self.gfa_name}"
         )
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         bam.core_dispensable_ratio(
@@ -755,7 +784,7 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
         output_base_path = Path(
-                self.outdir / f"{self.gfa_name}"
+                self.works_path / f"{self.gfa_name}"
         )
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
         bam.depth_nodes_stat(
@@ -830,7 +859,7 @@ class Gratools:
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
             csv_path = Path(
-                self.outdir / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}.csv"
+                self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}.csv"
             )
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:

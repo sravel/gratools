@@ -7,7 +7,7 @@ from pathlib import Path
 from .__init__ import header_tool, __version__
 from .Gratools import Gratools
 from .useful_function import validate_percentage_or_int, CustomGroup, CustomCommand
-from .logger_config import configure_logger, shared_console
+from .logger_config import shared_console
 
 LOG_LEVELS = ['DEBUG', 'INFO', 'ERROR']
 
@@ -51,10 +51,10 @@ def common_options_decorator(func):
     @option_group("GFA Options",
                   option('--gfa', '-g', type=click.Path(exists=True, readable=True, resolve_path=True, path_type=Path),
                          required=True, help='Path to the GFA file (gfa or .gfa.gz).'),
-                  option('--suffix', '-sf', default='', type=str,
+                  option('--suffix', '-su', default='', type=str,
                          required=False, help='Suffix added to output filename.'),
                   option('--outdir', '-o', type=click.Path(writable=True, resolve_path=True), default=None,
-                         required=False, help='Output directory to write all gratools output files.'),
+                         required=False, help='The path to create Gratools output directory call GraTools-output_{gfa_name}. Defaults to gfa_path'),
                   )
     @option_group("Performance Options",
                   option('--threads', '-t', type=int, default=1,
@@ -63,7 +63,7 @@ def common_options_decorator(func):
     @option_group("Logging Options",
                   option('--verbosity', '-vv', default='INFO', type=click.Choice(LOG_LEVELS, case_sensitive=False),
                          required=False, help='Log verbosity level.'),
-                  option('--log-path', '-l', default='.', type=click.Path(writable=True, resolve_path=True),
+                  option('--log-path', '-l', default=None, type=click.Path(writable=True, resolve_path=True),
                          required=False, help='Directory path of log files.'),
                   )
     @wraps(func)
@@ -72,21 +72,6 @@ def common_options_decorator(func):
 
     return wrapper
 
-# Decorator to apply logger configuration
-def configure_logging(func):
-    @wraps(func)
-    def wrapper(ctx, *args, **kwargs):
-        verbosity = ctx.params.get('verbosity', 'INFO').upper()
-        log_path = ctx.params.get('log_path', Path(".").resolve())
-        threads = ctx.params.get('threads', 1)
-        logger = configure_logger('GraTools', log_path, verbosity)
-        shared_console.print(f'\n{header_tool}\n')
-        logger.info(f'Verbosity: "{verbosity}"')
-        logger.info(f'Number of threads: {threads}')
-        logger.info(f'Log file path: {log_path}')
-        return func(ctx, *args, **kwargs)
-
-    return wrapper
 
 # ==========================
 # MAIN COMMAND GROUP
@@ -114,12 +99,11 @@ def main_command(ctx):
          no_args_is_help=True)
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def list_samples(ctx, **kwargs):
     Gratools(gfa_path=kwargs.get('gfa'),
              threads=kwargs.get('threads'),
-             outdir = kwargs.get('outdir')
-             ).display_sample_names()
+             outdir = kwargs.get('outdir'),
+             meta=kwargs).display_sample_names()
 
 @command("list_chr", cls=CustomCommand,
          short_help="List chromosomes in a GFA",
@@ -136,12 +120,11 @@ def list_samples(ctx, **kwargs):
                      help='Save the chromosome list to a file.'))
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def list_chr(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
-                        outdir=kwargs.get('outdir')
-                        )
+                        outdir=kwargs.get('outdir'),
+                        meta=kwargs)
     if kwargs.get('full'):
         gratools.display_full_chromosome_data()
         if kwargs.get('save'):
@@ -167,7 +150,7 @@ def list_chr(ctx, **kwargs):
               option('--chr', '-c', type=str, required=True, help='Name of the chromosome to extract.'),
               option('--start', '-s', type=click.IntRange(0, None), default=0, show_default=True, help='Start position on the chromosome.'),
               option('--end', '-e', type=click.IntRange(1, None), help='End position on the chromosome.'),
-              option('--merge', '-d', type=click.IntRange(-1, None), default=-1, help='Controlling how close two features must be in order to merge. if -1 use 90% of len. cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
+              option('--merge', '-d', type=click.IntRange(-1, None), default=-1, help='Controlling how close two features must be in order to merge. if -1 use 10% of len. cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
               option('--samples_list', '-l',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
                      help='Path to a file listing samples to include in the subgraph (one sample per line).'),
@@ -175,7 +158,6 @@ def list_chr(ctx, **kwargs):
                      help='Generate a FASTA file from the extracted subgraph.'))  # Grouped options here
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def extract_sub_graph(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
@@ -185,7 +167,8 @@ def extract_sub_graph(ctx, **kwargs):
                         chromosome_query=kwargs.get('chr'),
                         start_query=kwargs.get('start'),
                         stop_query=kwargs.get('end'),
-                        merge=kwargs.get('merge')
+                        merge=kwargs.get('merge'),
+                        meta=kwargs
                         )
     gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=kwargs.get('build_fasta'), all=True)
     if kwargs.get('build_fasta'):
@@ -224,7 +207,6 @@ mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
 )
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def get_fasta(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
@@ -233,7 +215,8 @@ def get_fasta(ctx, **kwargs):
                         chromosome_query=kwargs.get('chr'),
                         start_query=kwargs.get('start'),
                         stop_query=kwargs.get('end'),
-                        merge=kwargs.get('merge')
+                        merge=kwargs.get('merge'),
+                        meta=kwargs
                         )
     gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=True, all=all)
     gratools.generate_fasta()
@@ -258,11 +241,11 @@ def get_fasta(ctx, **kwargs):
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def core_dispensable_ratio(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
-                        outdir=kwargs.get('outdir')
+                        outdir=kwargs.get('outdir'),
+                        meta=kwargs
                         )
     gratools.core_dispensable_ratio(input_as_number=kwargs.get('input_as_number') ,shared_min=kwargs.get('shared_samples_min'), specific_max=kwargs.get('specific_samples_max'),
                            filter_len=kwargs.get('filter_len'))
@@ -280,11 +263,11 @@ def core_dispensable_ratio(ctx, **kwargs):
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'))
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def depth_node_stat(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
-                        outdir=kwargs.get('outdir')
+                        outdir=kwargs.get('outdir'),
+                        meta=kwargs
                         )
     gratools.depth_nodes_stat(filter_len=kwargs.get('filter_len'))
 
@@ -306,11 +289,11 @@ def depth_node_stat(ctx, **kwargs):
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def specific_and_shared_segments(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
-                        outdir=kwargs.get('outdir')
+                        outdir=kwargs.get('outdir'),
+                        meta=kwargs
                         )
     gratools.specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
                                           sample_list_b_path=kwargs.get('sample_list_b_path'),
@@ -332,9 +315,8 @@ def specific_and_shared_segments(ctx, **kwargs):
               option('--saved_file/--terminal_output', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
 @common_options_decorator
 @click.pass_context
-@configure_logging
 def get_segment_by_depth(ctx, **kwargs):
-    gratools = Gratools(gfa_path=kwargs.get('gfa'), threads=kwargs.get('threads'))
+    gratools = Gratools(gfa_path=kwargs.get('gfa'), threads=kwargs.get('threads'),meta=kwargs)
     gratools.display_segment_by_depth(kwargs.get('input_as_number'),lower_bound=kwargs.get('lower_bound'), upper_bound=kwargs.get('upper_bound'), filter_len=kwargs.get('filter_len'), output_file=kwargs.get('saved_file'))
 
 
