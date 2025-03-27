@@ -1,18 +1,17 @@
 import logging
-import sys
 from collections import defaultdict, OrderedDict, Counter
 from pathlib import Path
 from dataclasses import dataclass, field
 import gzip
-from rich import print, get_console
+from rich import print
 from pysam import AlignmentFile, AlignedSegment, qualitystring_to_array, index, view
 import tempfile
 from  pybedtools import BedTool
-from pandas import read_csv, set_option, concat, DataFrame
+from pandas import set_option, DataFrame
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
-from concurrent.futures import ThreadPoolExecutor, as_completed, FIRST_COMPLETED, wait
+from concurrent.futures import ThreadPoolExecutor, wait
 
 
 def human_sort_key(s):
@@ -102,7 +101,7 @@ class SubGraph:
     segment_id_first_strand: str = None
     segment_id_last_query: str = None
     segment_id_last_strand: str = None
-    outdir: Path = None
+    works_path: Path = None
     merge: int = None
     gfa_walk_list: list = field(default_factory=list, repr=False)
     gfa_link_list: list = field(default_factory=list, repr=False)
@@ -290,8 +289,8 @@ class SubGraph:
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
 
         # save df_merge
-        file_output = self.outdir.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
-        file_output_collapse = self.outdir.joinpath(f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
+        file_output = self.works_path.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
+        file_output_collapse = self.works_path.joinpath(f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
 
         df_all.to_csv(file_output, index=False, sep="\t")
         df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
@@ -478,7 +477,7 @@ class GFA:
         elif ".gfa" in suffixes:
             self.gfa_name = self.gfa_path.stem
 
-        self.works_path = self.gfa_path.parent / f"{self.gfa_name}_GraTools"
+        self.works_path = self.gfa_path.parent / f"{self.gfa_name}_GraTools_INDEX"
         self.bed_path = self.works_path / "bed_files"
         self.bed_path.mkdir(exist_ok=True, parents=True)
         self.bam_path = self.works_path / "bam_files"
