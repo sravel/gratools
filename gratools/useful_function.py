@@ -1,9 +1,8 @@
 from click_extra import Group, Command
-from click import style, BadParameter
+from click import style, BadParameter, exceptions
 from .__init__ import header_tool
-from rich.text import Text
-from rich.theme import Theme
 from .logger_config import shared_console
+
 
 class CustomCommand(Command):
     """Custom command to add a specific header to the help."""
