@@ -8,7 +8,7 @@ from pathlib import Path
 from functools import wraps
 
 mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
-    help="""The get_fasta command cannot be used with both '--samples_list' and '--all' at the same time.
+    help="""The get_fasta command cannot be used with both '--samples_list' and '--all_samples' at the same time.
             If neither option is provided, the command will extract sequences only for the sample specified with '--sample.'""",
     error=f'The following parameters are mutually exclusive:\n{ErrorFmt.param_list}'
 )
@@ -29,8 +29,8 @@ def common_extract_decorator(func):
                       option('--samples_list', '-l',
                              type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True,
                                              path_type=Path),
-                             help='Path to a file with a list of samples (one sample per line). This option is mutually exclusive with --all.'),
-                      option('--all', is_flag=True, default=False, show_default=True,
+                             help='Path to a file with a list of samples (one sample per line). This option is mutually exclusive with --all_samples.'),
+                      option('--all_samples', is_flag=True, default=False, show_default=True,
                              help='Use all samples in the graph. This option is mutually exclusive with --samples_list.')
                   )
                   )
@@ -66,7 +66,7 @@ def extract_sub_graph(ctx, **kwargs):
                         merge=kwargs.get('merge'),
                         meta=kwargs
                         )
-    gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=kwargs.get('build_fasta'), all=True)
+    gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=kwargs.get('build_fasta'), all_samples=kwargs.get('all_samples'))
     if kwargs.get('build_fasta'):
         gratools.generate_fasta()
 
@@ -91,5 +91,5 @@ def get_fasta(ctx, **kwargs):
                         merge=kwargs.get('merge'),
                         meta=kwargs
                         )
-    gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=True, all=all)
+    gratools.extract_sub_graph(samples_list_path=kwargs.get('samples_list'), build_fasta=True, all_samples=kwargs.get('all_samples'))
     gratools.generate_fasta()

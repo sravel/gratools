@@ -31,6 +31,7 @@ set_option('display.precision', 2)
 
 LinkInfo = namedtuple('LinkInfo', ('seg_id_1', 'orient_seg_1', 'orient_key_seg_1', 'seg_id_2', 'orient_seg_2', 'orient_key_seg_2'))
 
+
 class GfaDatabase:
     """
     A class to manage a SQLite database for storing and querying GFA (Graphical Fragment Assembly) link data.
@@ -213,6 +214,8 @@ class SubGraph:
     segment_id_first_strand: str = None
     segment_id_last_query: str = None
     segment_id_last_strand: str = None
+    segment_id_first: str = None
+    segment_id_last: str = None
     works_path: Path = None
     merge: int = None
     gfa_walk_list: list = field(default_factory=list, repr=False)
@@ -225,7 +228,6 @@ class SubGraph:
     task_id: int= None
     regions: list = None
     intersected_results_by_regions: list = None
-
 
     def __post_init__(self):
         """Initialize paths and directories."""
@@ -320,7 +322,6 @@ class SubGraph:
                 fragment_data["stop"] = segment_stop
 
             for chr_name_haplo, fragments in walk_dict.items():
-                walk_list_fragment=[]
                 chr_name, haplotype_index = chr_name_haplo.split(':')
                 for fragment, data in fragments.items():
                     chromosome_start = data["start"]
@@ -578,9 +579,11 @@ class GFA:
 
 
     def __post_init__(self):
-        start_time = datetime.now()
-
         """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
+        start_time = datetime.now()
+        if not self.gfa_path.exists() or not self.gfa_path.is_file():
+            self.logger.error(f"File '{self.gfa_path}' does not exist or is not a file.")
+
         suffixes = ''.join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
             self.gfa_name = self.gfa_path.name.replace(''.join(self.gfa_path.suffixes[-2:]),'')
@@ -663,7 +666,7 @@ class GFA:
             f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed,
             visible=True)
 
-        def process_bed_file(sample, bed_file):
+        def process_bed_file(bed_file):
             # Close the file before proceeding with sorting
             bed_file.close()
             bed_path = bed_file.name
@@ -677,7 +680,7 @@ class GFA:
 
         with self.progress:
             with ThreadPoolExecutor() as executor:
-                futures = [executor.submit(process_bed_file, sample, bed_file) for sample, bed_file in
+                futures = [executor.submit(process_bed_file, bed_file) for sample, bed_file in
                            self.dict_samples_bed.items()]
                 wait(futures)
 
@@ -692,9 +695,7 @@ class GFA:
         self.logger.info(f"Creating Gratools files into: {self.works_path}")
         self.logger.info(f"Reading GFA '{self.gfa_path.name}'")
         header = {'HD': {'VN': f'1.0'}}
-        if self.gfa_path.exists() and self.gfa_path.is_file():
-            open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
-
+        open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
 
         # Définition du batch pour les insertions (par exemple 10 000 lignes par commit)
@@ -766,7 +767,6 @@ class GFA:
 
         # Parse the segments order and process each segment
         for seg_id in segments_order.replace('>', ',+').replace('<', ',-').split(',')[1:]:
-            is_positive_strand = '+' in seg_id
             seg_id_only = seg_id.strip('+-')
 
             # Ensure the segment entry exists in the segments dictionary
@@ -804,7 +804,7 @@ class GFA:
         # Convertir les orientations en entier : 1 pour "+" et -1 pour "-"
         orient_seg_1 = 1 if orient_char_1 == "+" else -1
         orient_seg_2 = 1 if orient_char_2 == "+" else -1
-        # On définit l'orientation clé identique à l'orientation (à adapter si besoin)
+        # On définit l'orientation clé identique à l'orientation (à adapter si besoin.)
         return LinkInfo(seg_id_1, orient_seg_1, orient_seg_1, seg_id_2, orient_seg_2, orient_seg_2)
 
     def _write_bam(self, line, bam_file_out):
@@ -869,7 +869,7 @@ class GFA:
             None
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file)
-        self.bam_segments_file = bam.tag(self.dict_segments_samples)
+        self.bam_segments_file = bam.tag(dict_segments_samples=self.dict_segments_samples)
 
 
 @dataclass
@@ -960,7 +960,6 @@ class GratoolsBam:
             bam_temp.flush()  # Save to file
 
             # Read bam as AlignmentFile
-            total_segments = sum(1 for _ in AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads))
             with AlignmentFile(bam_temp.name, "rb", check_sq=False, threads=self.threads) as bam_file_filter:
                 for segment in bam_file_filter.fetch(until_eof=True):
                     txt_segment = f"S\t{segment.query_name}\t{segment.query_sequence}\t{segment.get_tag('SU')}"
@@ -1038,7 +1037,7 @@ class GratoolsBam:
         with (AlignmentFile(self.bam_path, "rb", check_sq=False, threads=self.threads) as bam_file,
               self.progress):
             for segment in bam_file.fetch(until_eof=True):
-                seg_id = segment.query_name
+                # seg_id = segment.query_name
                 seg_length = len(segment.query_sequence)
                 txt_samples = segment.get_tag('SW')
                 samples_list = set(elm.split(";")[0] for elm in txt_samples.split(','))
@@ -1081,9 +1080,7 @@ class GratoolsBam:
         core_dispensable_ratio_file = output_base_path.joinpath(f"_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio.csv")
         self.logger.info(f"Saving segments info to {core_dispensable_ratio_file}")
         df_segments.to_csv(core_dispensable_ratio_file, index=False)
-        print(df_segments.to_string(index=False))
-
-
+        shared_console.print(df_segments.to_string(index=False))
 
     def depth_nodes_stat(self, output_base_path, nb_samples_gfa, filter_len=1):
         """

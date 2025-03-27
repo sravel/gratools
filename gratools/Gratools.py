@@ -226,7 +226,7 @@ class Gratools:
                 f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.index_path}"
             )
             try:
-                gfa = GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
+                GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
             except Exception as e:
                 rmtree(self.index_path)
                 self.logger.error(f"Error: {e}", exc_info=True)
@@ -301,21 +301,22 @@ class Gratools:
                 f"Sample '{sample}' not found in '{self.gfa_path.name}'. Available: {self.get_sample_names}"
             )
 
-    def _check_samples_file(self, samples_list_path=None, all=False):
+    def _check_samples_file(self, samples_list_path=None, all_samples=False):
         """
         Read and check if the sample in the file_path exists in the GFA file if file_path is not None.
         Return a list of samples.
         Else return a list of samples in the GFA file if all.
         """
+        samples_list = []
         if samples_list_path:
             samples_list = samples_list_path.open("r").read().splitlines()
             for smp in samples_list:
                 self._check_sample_in_GFA(sample=smp)
-        elif not samples_list_path and all:
+        elif not samples_list_path and all_samples:
             samples_list = list(self.dict_samples_chrom.keys())
             samples_list.remove(self.sample_name_query)
-        elif not samples_list_path and not all:
-            samples_list = None
+        elif not samples_list_path and not all_samples:
+            samples_list = []
         return samples_list
 
     def _check_chrom_in_GFA(self, sample, chrom):
@@ -349,7 +350,7 @@ class Gratools:
             list: A list of unique sample names extracted from the dataset.
 
         Example:
-            >>> sample_names = self.get_sample_names()
+            >>> sample_names = self.get_sample_names
             >>> print(sample_names)
             ['CG14', 'Og103', 'Og182', 'Og20', 'Tog5681']
         """
@@ -531,24 +532,19 @@ class Gratools:
         # Print the table using rich's console
         shared_console.print(table)
 
-    def extract_sub_graph(
-        self,
-        samples_list_path=None,
-        build_fasta=False,
-        all=False,
-    ):
+    def extract_sub_graph(self, samples_list_path=None, build_fasta=False, all_samples=False):
         """
         Extract a subgraph from the GFA file.
 
         Args:
             samples_list_path (Path, optional): File with a list of samples to include in the subgraph.
+            build_fasta (bool, optional): build fasta file of subgraph.
+            all_samples (bool, optional): flag to use all samples on GFA. Default False
         """
         self.build_fasta = build_fasta
 
         # Check samples_list_path
-        samples_list = self._check_samples_file(
-            samples_list_path=samples_list_path, all=all
-        )
+        samples_list = self._check_samples_file(samples_list_path=samples_list_path, all_samples=all_samples)
 
         self.dict_gfa_graph_object = {}
         self.logger.info(
@@ -904,8 +900,6 @@ if __name__ == "__main__":
     # gfa_path_input = Path("/shared/home/sravel/annotation_fijiensism2/2024/mashtree/pangenome/Pf_graphv0/Pf_graphv0.d2.gfa.gz")
     # print(gfa_path_input)
     gfa = Gratools(gfa_path=gfa_path_input)
-    gfa.show_samples_names
-    gfa.show_chroms_names
 
     # bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
     # print(bam_path_input)
