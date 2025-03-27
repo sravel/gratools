@@ -107,6 +107,7 @@ class Gratools:
     gzip_gfa: bool = False
     merge: int = None
     meta: dict = field(default_factory=dict, repr=False)
+    index_links :bool = False
 
 
     def __post_init__(self):
@@ -225,7 +226,7 @@ class Gratools:
                 f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.index_path}"
             )
             try:
-                gfa = GFA(gfa_path=self.gfa_path, threads=self.threads)
+                gfa = GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
             except Exception as e:
                 rmtree(self.index_path)
                 self.logger.error(f"Error: {e}", exc_info=True)

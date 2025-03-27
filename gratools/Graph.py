@@ -12,6 +12,11 @@ from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
 from concurrent.futures import ThreadPoolExecutor, wait
+from collections import namedtuple
+import sqlite3
+from .logger_config import shared_console
+from rich.table import Table
+from datetime import datetime
 
 
 def human_sort_key(s):
@@ -24,37 +29,144 @@ def human_sort_key(s):
 # configure display precision of floats
 set_option('display.precision', 2)
 
-@dataclass
-class LinkInfo:
+LinkInfo = namedtuple('LinkInfo', ('seg_id_1', 'orient_seg_1', 'orient_key_seg_1', 'seg_id_2', 'orient_seg_2', 'orient_key_seg_2'))
+
+class GfaDatabase:
     """
-    Class for storing link information between segments in a GFA file.
-
-    This class is used to store the link information for segments in a GFA file, including the IDs and orientations
-    of the segments that are linked to a given segment. It provides a structured way to manage and access this
-    information for further processing and analysis.
-
-    Attributes
-    ----------
-    ID_plus : list
-        List of segment IDs that are linked to the current segment in the positive orientation.
-    Orient_plus : list
-        List of orientations for the segments in the `ID_plus` list.
-    OrientKey_plus : list
-        List of orientation keys for the segments in the `ID_plus` list.
-    ID_minus : list
-        List of segment IDs that are linked to the current segment in the negative orientation.
-    Orient_minus : list
-        List of orientations for the segments in the `ID_minus` list.
-    OrientKey_minus : list
-        List of orientation keys for the segments in the `ID_minus` list.
+    A class to manage a SQLite database for storing and querying GFA (Graphical Fragment Assembly) link data.
+    This class handles database creation, indexing, insertion, and retrieval operations efficiently.
     """
-    ID_plus: list
-    Orient_plus: list
-    OrientKey_plus: list
-    ID_minus: list
-    Orient_minus: list
-    OrientKey_minus: list
 
+    def __init__(self, db_file: Path):
+        """
+        Initialize the database connection and create the database if it does not exist.
+
+        Args:
+            db_file (str): The file path of the SQLite database.
+        """
+        self.db_file = db_file
+        self.conn = self.create_db()
+
+    def create_db(self):
+        """
+        Create the SQLite database and the links table if they do not exist.
+        Sets up the database for efficient operations by configuring PRAGMA settings.
+
+        Returns:
+            sqlite3.Connection: The connection object to the SQLite database.
+        """
+        conn = sqlite3.connect(self.db_file.as_posix())
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA synchronous = OFF")
+        cursor.execute("PRAGMA journal_mode = MEMORY")
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS links (
+                seg_id_1 TEXT,
+                orient_seg_1 INTEGER,
+                orient_key_seg_1 INTEGER,
+                seg_id_2 TEXT,
+                orient_seg_2 INTEGER,
+                orient_key_seg_2 INTEGER
+            )
+        ''')
+        conn.commit()
+        return conn
+
+    def create_indexes(self):
+        """
+        Create indexes on the database columns to speed up segment queries.
+        Indexes are created on seg_id_1 and seg_id_2 for efficient lookups.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_seg_id_1 ON links(seg_id_1)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_seg_id_2 ON links(seg_id_2)')
+        self.conn.commit()
+
+    def db_is_not_empty(self) -> bool:
+        """
+        Check if the database already contains any link data.
+
+        Returns:
+            bool: True if the database contains link data, False otherwise.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM links")
+        return cursor.fetchone()[0] > 0
+
+    def batch_insert_links(self, links_batch):
+        """
+        Insert a batch of links into the database using efficient bulk insertion.
+
+        Args:
+            links_batch (list of LinkInfo): A list of LinkInfo namedtuples to be inserted into the database.
+        """
+        cursor = self.conn.cursor()
+        cursor.executemany('''
+            INSERT INTO links (seg_id_1, orient_seg_1, orient_key_seg_1, seg_id_2, orient_seg_2, orient_key_seg_2)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', [
+            (link.seg_id_1, link.orient_seg_1, link.orient_key_seg_1,
+             link.seg_id_2, link.orient_seg_2, link.orient_key_seg_2)
+            for link in links_batch
+        ])
+        self.conn.commit()
+
+    def query_links_by_segment(self, segment_id: str):
+        """
+        Retrieve all links associated with a given segment ID.
+
+        Args:
+            segment_id (str): The segment ID to query.
+
+        Returns:
+            list of tuples: A list of tuples containing the link data associated with the segment ID.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute('''
+            SELECT * FROM links WHERE seg_id_1 = ? OR seg_id_2 = ?
+        ''', (segment_id, segment_id))
+        return cursor.fetchall()
+
+    def test_query_links(self, segment_id: str):
+        """
+        Retrieve and display all links associated with a given segment ID.
+        Links are categorized as "before" (where the segment appears in seg_id_2) or "after" (where it appears in seg_id_1).
+        The results are presented in a formatted table for better readability.
+
+        Args:
+            segment_id (str): The segment ID to query.
+
+        Returns:
+            list of tuples: A list of tuples containing the link data categorized as "before" or "after".
+        """
+        cursor = self.conn.cursor()
+
+        cursor.execute('''SELECT seg_id_1, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_2 = ?''', (segment_id,))
+        before = cursor.fetchall()
+        cursor.execute('''SELECT seg_id_2, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_1 = ?''', (segment_id,))
+        after = cursor.fetchall()
+
+        merged = [(seg, "before", o1, o2) for seg, o1, o2 in before] + [(seg, "after", o1, o2) for seg, o1, o2 in after]
+        merged.sort(key=lambda x: x[0])
+
+        table = Table(title=f"Links for segment {segment_id}")
+        table.add_column("Segment", style="cyan")
+        table.add_column("Position", style="green")
+        table.add_column("Orient 1", justify="center")
+        table.add_column("Orient 2", justify="center")
+
+        for seg, position, orient1, orient2 in merged:
+            table.add_row(seg, position, str(orient1), str(orient2))
+
+        shared_console.print(table)
+        return merged
+
+    def close(self):
+        """
+        Close the database connection properly.
+        Ensures that all resources are released.
+        """
+        self.conn.close()
 
 
 @dataclass
@@ -67,9 +179,9 @@ class SubGraph:
         bed_path (Path): The file path to the BED file.
         logger (logging.Logger): The logger instance for logging messages. Defaults to a logger named "GraTools".
         sample_name (str): The name of the sample. Defaults to None.
-        chromosome (str): The chromosome name. Defaults to None.
-        start (int): The start position on the chromosome. Defaults to None.
-        stop (int): The stop position on the chromosome. Defaults to None.
+        chromosome_query (str): The chromosome name. Defaults to None.
+        start_query (int): The start position on the chromosome. Defaults to None.
+        stop_query (int): The stop position on the chromosome. Defaults to None.
         intersect_bed (BedTool): The BedTool object for intersected BED regions. Defaults to None.
         segment_id_set (set): A set of segment IDs. Defaults to an empty set.
         segment_id_first (str): The first segment ID. Defaults to None.
@@ -96,7 +208,7 @@ class SubGraph:
     offset_last: int = 0
     add_start_bases_first_segment: int = 0
     intersect_bed: BedTool = None
-    segment_id_set: set = field(default_factory=set, repr=False)
+    segment_id_set: OrderedDict = field(default_factory=OrderedDict, repr=False)
     segment_id_first_query: str = None
     segment_id_first_strand: str = None
     segment_id_last_query: str = None
@@ -111,8 +223,8 @@ class SubGraph:
     sequences_list: list = field(default_factory=list, repr=False)
     progress_dict = None
     task_id: int= None
-    regions: dict = None
-
+    regions: list = None
+    intersected_results_by_regions: list = None
 
 
     def __post_init__(self):
@@ -128,10 +240,6 @@ class SubGraph:
     def compute_intersection(self):
         """
         Compute the intersection of BED regions for each region in the list/dict of regions.
-
-        Args:
-            regions (list[dict], optional): List of regions dictionaries, each with 'chromosome', 'start', and 'stop' keys.
-               If None, uses the chromosome, start, and stop attributes of the object. Defaults to None.
         """
         if not self.regions:
             self.regions = [{"chromosome": self.chromosome_query, "start": self.start_query, "stop": self.stop_query}]
@@ -258,7 +366,7 @@ class SubGraph:
         self.gfa_segment_list, self.dict_segments_samples, self.dict_segments_sequence = bam.build_segments(
             list_segments=list(self.segment_id_set))
 
-    def get_chr_pos(self, progress_dict: dict, task_id: str):
+    def get_chr_pos(self, progress_dict: dict, task_id: int):
 
         self.progress_dict = progress_dict
         self.task_id = task_id
@@ -283,7 +391,6 @@ class SubGraph:
 
         df_all = filtered_bed_all_bt.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
-        #TODO: mettre d en arguement (laisser l'utilisateur choisir un seuil de merge)
         df_all_collapse = filtered_bed_all_bt.merge(d=self.merge, c=[4, 5, 6],
                                                     o=["collapse", "distinct", "distinct"]).to_dataframe(
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
@@ -431,8 +538,6 @@ class GFA:
         Reference sample name extracted from the GFA header. Defaults to None.
     bam_segments_file : Path
         Path to the BAM file corresponding to extracted segments. Defaults to None.
-    dict_link_SA_SB : defaultdict
-        Dictionary for storing links between segments in the GFA file. Defaults to an empty defaultdict.
     dict_samples_chrom : defaultdict
         Dictionary mapping samples to their chromosomes with fragment details. Defaults to an empty defaultdict of OrderedDict.
     dict_segments_size : defaultdict
@@ -449,16 +554,17 @@ class GFA:
         Path to the folder where BAM files will be stored. Defaults to None.
     found_minigraph : bool
         Flag to indicate detection of 'MINIGRAPH' in the samples. Defaults to False.
+    index_links: bool
+        save links to database
     """
     gfa_path: Path
     threads: int = 1
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
     gfa_name: str = None
-    version: float = None
+    version: str = None
     header_gfa: list = field(default_factory=list, repr=True)
     sample_reference: str = None
     bam_segments_file: Path = None
-    dict_link_SA_SB: defaultdict = field(default_factory=lambda: defaultdict(), repr=False)
     dict_samples_chrom: defaultdict = field(default_factory=lambda: defaultdict(OrderedDict), repr=True)
     dict_segments_size: defaultdict = field(default_factory=lambda: defaultdict(int), repr=False)
     dict_segments_samples: defaultdict = field(default_factory=lambda: defaultdict(list), repr=False)
@@ -466,10 +572,14 @@ class GFA:
     works_path: Path = None
     bed_path: Path = None
     bam_path: Path = None
-    found_minigraph = False
+    found_minigraph: bool = False
+    index_links: bool = False
+    db_links: GfaDatabase = None
 
 
     def __post_init__(self):
+        start_time = datetime.now()
+
         """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
         suffixes = ''.join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
@@ -486,8 +596,12 @@ class GFA:
         self.bam_segments_file = self.bam_path / f'{self.gfa_name}.bam'
         self.header_gfa_file = self.works_path / f'header_{self.gfa_name}.txt'
 
-        # Initialisation spécifique pour dict_link_SA_SB avec des structures par défaut
-        #self.dict_link_SA_SB = defaultdict(lambda: LinkInfo([], [], [], [], [], []))
+        if self.index_links:
+            self.db_file_path = self.works_path / f'links_{self.gfa_name}.db'
+            self.db_links = GfaDatabase(self.db_file_path)
+            if self.db_links.db_is_not_empty():
+                self.logger.error("Database links already contains data.")
+
         # Initialize line type counter
         self.line_type_counts = Counter()
 
@@ -507,10 +621,18 @@ class GFA:
         self.save_samples_chrom()
         self.save_header()
         self.save_samples_bed()
+        if self.index_links:
+            # Création des index après les insertions pour améliorer les performances des requêtes
+            self.db_links.create_indexes()
+            self.db_links.close()
         # Display final statistics
         # print("Summary of line types:")
         # for line_type, count in self.line_type_counts.items():
         #     print(f"{line_type}: {count} lines")
+
+        end_time = datetime.now()
+        elapsed_time = end_time - start_time
+        self.logger.info(f"Index execution time: {str(elapsed_time)}")
 
     def save_header(self):
         """Save the header information in a text file."""
@@ -575,6 +697,10 @@ class GFA:
 
         total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
 
+        # Définition du batch pour les insertions (par exemple 10 000 lignes par commit)
+        batch_size = 100000
+        links_batch = set()
+
         # Create the progress task
         task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
         with (open_fn(self.gfa_path, "rt") as gfa_file_in,
@@ -603,7 +729,12 @@ class GFA:
                     self._write_bam(line, bam_file_out)
                 # Select Link line
                 elif line.startswith("L"):
-                    self._parse_link_line(line)
+                    link = self._parse_link_line(line)
+                    if self.index_links and link:
+                        links_batch.add(link)
+                        if len(links_batch) >= batch_size:
+                            self.db_links.batch_insert_links(links_batch)
+                            links_batch = set()
                 # Select Walk line
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
@@ -662,25 +793,19 @@ class GFA:
 
     def _parse_link_line(self, line):
         """Build a dictionary to store the links between segments in a GFA file."""
-        type_line, seg_id_1, orient_seg_1, seg_id_2, orient_seg_2, *_ = line.split("\t")
+        parts = line.split("\t")
+        if len(parts) < 5:
+            return None  # Ligne malformée ou incomplète
+        type_line, seg_id_1, orient_char_1, seg_id_2, orient_char_2, *rest = parts
         # Update the line type counter
         self.line_type_counts[type_line] += 1
-        return
-        # Replace orientation with 1 for "+" and -1 for "-"
-        orient_seg_1 = 1 if orient_seg_1 == "+" else -1
-        orient_seg_2 = 1 if orient_seg_2 == "+" else -1
-
-        # Access lists in the LinkInfo structure for seg_id_1
-        link_info_1 = self.dict_link_SA_SB[seg_id_1]
-        link_info_1.ID_plus.append(seg_id_2)
-        link_info_1.Orient_plus.append(orient_seg_2)
-        link_info_1.OrientKey_plus.append(orient_seg_1)
-
-        # Access lists in the LinkInfo structure for seg_id_2
-        link_info_2 = self.dict_link_SA_SB[seg_id_2]
-        link_info_2.ID_minus.append(seg_id_1)
-        link_info_2.Orient_minus.append(orient_seg_1)
-        link_info_2.OrientKey_minus.append(orient_seg_2)
+        if not self.index_links:
+            return
+        # Convertir les orientations en entier : 1 pour "+" et -1 pour "-"
+        orient_seg_1 = 1 if orient_char_1 == "+" else -1
+        orient_seg_2 = 1 if orient_char_2 == "+" else -1
+        # On définit l'orientation clé identique à l'orientation (à adapter si besoin)
+        return LinkInfo(seg_id_1, orient_seg_1, orient_seg_1, seg_id_2, orient_seg_2, orient_seg_2)
 
     def _write_bam(self, line, bam_file_out):
         """
@@ -734,7 +859,7 @@ class GFA:
         Tags the BAM file with the given dictionary of segment links and segment samples.
 
         This function takes the `self.bam_segments_file` and uses the `Bam` class to tag it with the
-        `self.dict_link_SA_SB` and `self.dict_segments_samples` dictionaries. The resulting tagged BAM file
+        `self.dict_segments_samples` dictionary. The resulting tagged BAM file
         is then assigned to `self.bam_segments_file`.
 
         Parameters:
@@ -744,7 +869,7 @@ class GFA:
             None
         """
         bam = GratoolsBam(bam_path=self.bam_segments_file)
-        self.bam_segments_file = bam.tag(self.dict_link_SA_SB, self.dict_segments_samples)
+        self.bam_segments_file = bam.tag(self.dict_segments_samples)
 
 
 @dataclass
@@ -847,12 +972,11 @@ class GratoolsBam:
                     dict_segments_sequence[segment.query_name] = segment.query_sequence
         return gfa_segments_list, dict_segments_samples, dict_segments_sequence
 
-    def tag(self, dict_link_SA_SB: dict, dict_segments_samples: dict):
+    def tag(self, dict_segments_samples: dict):
         """
         Add tags to the BAM file with the given dictionary data.
 
         Parameters:
-            dict_link_SA_SB (dict): Dictionary containing link information for SA and SB.
             dict_segments_samples (dict): Dictionary containing segment samples.
 
         Returns:
@@ -865,36 +989,13 @@ class GratoolsBam:
         with (AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file_in,
               AlignmentFile(segment_tag_path.as_posix(), "wb", template=bam_file_in, threads=self.threads) as bam_file_out):
             for segment in bam_file_in.fetch(until_eof=True):
-                #progress.advance(task_id, advance=1)
-                # if segment not in dict_link_SA_SB:
-                #     txt_before = txt_after = ""
-                # else:
-                #     link_info = dict_link_SA_SB[segment.query_name]
-                #
-                #     # Générer les chaînes pour segments après
-                #     txt_after = ",".join((f"({C},{A},{B})" for A, B, C in zip(
-                #         link_info.ID_plus,
-                #         link_info.Orient_plus,
-                #         link_info.OrientKey_plus
-                #     )))
-                #
-                #     # Générer les chaînes pour segments avant
-                #     txt_before = ",".join((f"({C},{A},{B})" for A, B, C in zip(
-                #         link_info.ID_minus,
-                #         link_info.Orient_minus,
-                #         link_info.OrientKey_minus
-                #     )))
                 # add SW tag
                 txt_seg_samples = ",".join(dict_segments_samples[segment.query_name])
-
-                # add list of tuple with segment orientation, segment_before id, segment orientation of segment_before id
-                # segment.set_tag("SB", f"{txt_before}", replace=False)  # segments before
-                # segment.set_tag("SA", f"{txt_after}", replace=False)  # segments after
                 segment.set_tag("SW", f"{txt_seg_samples}", replace=False)  # Samples walks
                 bam_file_out.write(segment)
         segment_tag_path.rename(self.bam_path)
         self.index_bam()
-        return segment_tag_path
+        return Path(segment_tag_path)
 
     def core_dispensable_ratio(self, output_base_path, nb_samples_gfa, input_as_number, shared_min=1, specific_max=None, filter_len=1):
         """
