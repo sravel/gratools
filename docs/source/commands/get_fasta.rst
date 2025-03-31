@@ -67,17 +67,17 @@ Illustrated Example
 
    1. **Linear Reference:**  The ``--sample`` and ``--chr`` options specify the linear reference genome and chromosome.  ``--start`` and ``--end`` define the region of interest.
 
-      .. graphviz:: ../sequences.dot
+      .. graphviz:: ../dot_files/sequences.dot
 
    2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph. Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
 
-      .. graphviz:: ../pan_graph.dot
+      .. graphviz:: ../dot_files/pan_graph.dot
 
    3. **Extracted Sequence:** ``get_fasta`` follows the paths in the graph corresponding to the specified region, generating a FASTA sequence for each selected sample.  The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=4`, and `end=18`.
 
-      .. graphviz:: ../pan_graph_sub.dot
+      .. graphviz:: ../dot_files/pan_graph_sub.dot
 
 
    The following diagram illustrates how the linear reference guides sequence extraction from the pangenome graph:
 
-      .. graphviz:: ../sub_sequences.dot
+      .. graphviz:: ../dot_files/sub_sequences.dot
