@@ -575,6 +575,49 @@ class Gratools:
         if samples_list:
             self.parallelize_samples(samples_list)
         self.concat_generate_sub_graph()
+        self.merge_df()
+
+    def merge_df(self):
+        """Merge df of all samples into one"""
+        # save df_merge
+        file_output = self.works_path.joinpath(f'{self.gfa_name}_regions_all_samples.csv')
+        file_output_collapse = self.works_path.joinpath(f'{self.gfa_name}_regions_collapse_{self.merge}_all_samples.csv')
+
+        # Utiliser glob pour obtenir tous les fichiers CSV dans le répertoire
+        csv_files_regions = self.works_path.glob('*_regions.csv')
+        csv_files_regions_collapse = self.works_path.glob('*_regions_collapse.csv')
+
+        # Liste pour stocker les DataFrames
+        dataframes = []
+        dataframes_collapse = []
+
+        # Lire chaque fichier CSV et l'ajouter à la liste des DataFrames
+        for csv_file, csv_file_collapse in zip(csv_files_regions, csv_files_regions_collapse):
+            df = pd.read_csv(csv_file, sep="\t", header=0)
+            if not df.empty:
+                dataframes.append(df)
+            df_collapse = pd.read_csv(csv_file_collapse, sep="\t", header=0)
+            if not df_collapse.empty:
+                dataframes_collapse.append(df_collapse)
+            csv_file.unlink(missing_ok=True)
+            csv_file_collapse.unlink(missing_ok=True)
+
+        # Vérifiez que tous les DataFrames ont les mêmes colonnes
+        common_columns = set(dataframes[0].columns)
+        for df in dataframes + dataframes_collapse:
+            if set(df.columns) != common_columns:
+                raise ValueError(f"Mismatched columns in dataframe with columns: {df.columns} {set(df.columns)}")
+
+        # Concaténer tous les DataFrames
+        concatenated_df = pd.concat(dataframes, axis=0, ignore_index=True)
+        concatenated_df.sort_values(by=concatenated_df.columns[0], inplace=True)
+        concatenated_df_collapse = pd.concat(dataframes_collapse, axis=0, ignore_index=True)
+        concatenated_df_collapse.sort_values(by=concatenated_df_collapse.columns[0], inplace=True)
+
+        # Sauvegarder le DataFrame concaténé dans un fichier CSV
+        concatenated_df.to_csv(file_output.as_posix(), index=False)
+        concatenated_df_collapse.to_csv(file_output_collapse.as_posix(), index=False)
+        self.logger.info(f"Generated csv files: '{file_output.name}' and '{file_output_collapse.name}'")
 
     def process_sample(self, sample, shared_progress, task_id):
         """Process a sample in multiple steps with progress updates via a shared dictionary."""

@@ -397,8 +397,8 @@ class SubGraph:
             names=["chromosome", "start", "stop", "segment_id", "fragment", "haplotype_index"])
 
         # save df_merge
-        file_output = self.works_path.joinpath(f'{self.bam_path.stem}_regions.csv').as_posix()
-        file_output_collapse = self.works_path.joinpath(f'{self.bam_path.stem}_regions_collapse.csv').as_posix()
+        file_output = self.works_path.joinpath(f'{self.bam_path.stem}_{self.sample_name}_regions.csv').as_posix()
+        file_output_collapse = self.works_path.joinpath(f'{self.bam_path.stem}_{self.sample_name}_regions_collapse.csv').as_posix()
 
         df_all.to_csv(file_output, index=False, sep="\t")
         df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
@@ -775,7 +775,7 @@ class GFA:
 
             # Append the segment information to the relevant dictionaries
             # TODO: fix segment duplicated on same walk => dict of dict?
-            sample_chromosome = f"{sample_name};{chromosome_name}"
+            sample_chromosome = f"{sample_name};{chromosome_name};{haplotype_index}"
             self.dict_segments_samples[seg_id_only].append(sample_chromosome)
 
             segment_size = self.dict_segments_size[seg_id_only]
@@ -966,7 +966,7 @@ class GratoolsBam:
                     gfa_segments_list.append(txt_segment)
                     # Get samples on segment
                     txt_samples = segment.get_tag('SW')
-                    dict_segments_samples[segment.query_name] = txt_samples.replace(',', ';').split(";")
+                    dict_segments_samples[segment.query_name] = txt_samples.replace(',', ';').split(";")[:-1]
                     # Get sequence
                     dict_segments_sequence[segment.query_name] = segment.query_sequence
         return gfa_segments_list, dict_segments_samples, dict_segments_sequence
