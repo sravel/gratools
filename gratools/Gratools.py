@@ -438,7 +438,7 @@ class Gratools:
         file_output = self.works_path.joinpath(
             f"{self.gfa_name}_full-chrom-by-sample.csv"
         ).as_posix()
-        logging.info(f"Saving to {file_output}")
+        self.logger.info(f"Saving to {file_output}")
         df.to_csv(
             file_output,
             index=False,
@@ -453,7 +453,7 @@ class Gratools:
         file_output = self.works_path.joinpath(
             f"{self.gfa_name}_chrom-by-sample.csv"
         ).as_posix()
-        logging.info(f"Saving to {file_output}")
+        self.logger.info(f"Saving to {file_output}")
         df.to_csv(
             file_output,
             index=False,
@@ -486,7 +486,7 @@ class Gratools:
             )
 
         # Print the table using rich's console
-        console.print(table)
+        shared_console.print(table)
 
     def display_full_chromosome_data(self):
         """Display the full chromosome data (SAMPLES, CHROMOSOMES_LIST, START, END) using rich."""
