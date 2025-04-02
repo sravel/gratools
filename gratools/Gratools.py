@@ -25,6 +25,7 @@ from concurrent.futures import ProcessPoolExecutor
 from .logger_config import shared_console, configure_logger
 from .__init__ import header_tool, __version__
 from rich.align import Align
+from sys import argv
 
 pd.set_option("display.max_rows", None)  # Display all rows
 pd.set_option("display.max_columns", None)  # Display all columns
@@ -155,6 +156,7 @@ class Gratools:
         shared_console.print(f'\n{header_tool}\n')
         # write to log file
         self.logger.info(f"Start 'Gratools' v{__version__}")
+        self.logger.info(f"'Gratools' command line run {' '.join(argv)}")
         self.logger.info(f'Verbosity: "{verbosity}"')
         self.logger.info(f'Number of threads: {threads}')
         self.logger.info(f'Log file path: {self.meta.get('log_path')}')

@@ -110,7 +110,7 @@ list_chr:
   extends: .template_gratools_test
   stage: test
   script:
-    - gratools list_chr -g $INPUT_GRAPH --save
+    - gratools list_chr -t 6 -g $INPUT_GRAPH --save
     - *anchor_after_script_one_output
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
