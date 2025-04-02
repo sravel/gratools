@@ -9,4 +9,4 @@ gratools subcommands
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd)
+    invoke(gratools_cmd, color='forced')

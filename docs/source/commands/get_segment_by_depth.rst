@@ -12,4 +12,4 @@ Options
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd, args=["get_segment_by_depth"])
+    invoke(gratools_cmd, args=["get_segment_by_depth"], color='forced')

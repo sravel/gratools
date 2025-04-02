@@ -12,4 +12,4 @@ Options
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd, args=["core_dispensable_ratio"])
+    invoke(gratools_cmd, args=["core_dispensable_ratio"], color='forced')

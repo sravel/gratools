@@ -12,7 +12,7 @@ Options
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd, args=["list_samples"])
+    invoke(gratools_cmd, args=["list_samples"], color='forced')
 
 
 Usage Examples

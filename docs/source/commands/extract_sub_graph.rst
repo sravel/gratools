@@ -12,7 +12,7 @@ Options
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd, args=["extract_sub_graph"])
+    invoke(gratools_cmd, args=["extract_sub_graph"], color='forced')
 
 Usage Examples
 --------------
@@ -108,3 +108,68 @@ Illustrated Example
     Note that ``extract_sub_graph`` does not cut the nodes. If the query position is in a middle of a node, the all node is extract.
     This choice was made in order to preserve node ids through gratools manipulations.
 
+
+GFA exemple of merge option
+---------------------------
+
+The ``--merge``, ``-d`` option is to controlling how close two features must be in order to merge.
+if -1 (default value) it use 10% of len of the query size.
+cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge
+
+So considering GFA bellow:
+
+.. code-block:: python
+
+    H	VN:Z:1.1	RS:Z:genomeA
+    S	1	ACGTA
+    S	2	CGTAC
+    S	3	GTACG
+    S	4	TACGT
+    S	5	AAAAA
+    S	6	CCCCC
+    S	7	GGGGG
+    S	8	TTTTT
+    S	9	AACCG
+    S	10	GTTAA
+    S	11	CCGGT
+    S	12	TAACC
+    S	13	GGTTA
+    S	14	ACCGG
+    S	15	TTAAC
+    S	16	CGGTT
+    S	17	AACGT
+    S	18	ACCGT
+    S	19	ACGGT
+    S	20	ACGTT
+    S	21	TGCAT
+    S	22	GCATG
+    S	23	CATGC
+    S	24	ATGCA
+    S	25	AACAA
+    S	26	AAGAA
+    S	27	AATAA
+    S	28	CCACC
+    S	29	CCTCC
+    S	30	CCGCC
+    W	genomeA	0	genomeA_chr1	0	150	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>26>27>28>29>30
+    W	genomeB	0	genomeB_chr1	0	140	>1>2>3>4>5>6>7>8>9>11>12>13>14>15>16>17>18>19>21>22>23>24>25>26>27>28>29>30
+    W	genomeC	0	genomeC_chr1_1	0	100	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20
+    W	genomeC	0	genomeC_chr1_2	0	100	>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>26>27>28>29>30
+    W	genomeD	0	genomeD_chr1	0	150	>1>2>3>4>5>6>7>8>9<20<19<18<17<16<15<14<13<12<11<10>21>22>23>24>25>26>27>28>29>30
+    W	genomeE	0	genomeE_chr1	0	205	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
+    W	genomeF	0	genomeF_chr1	0	260	>1>2>3>4>5>10>11>12>13>14>15>16>17>18>19>20>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
+    W	genomeG	0	genomeG_chr1	0	205	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25<20<19<18<17<16<15<14<13<12<11<10>26>27>28>29>30
+    W	genomeH	0	genomeH_chr1	0	195	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>21>22>23>24>25>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
+    W	genomeI	0	genomeI_chr1	0	195	>1>2>3>4>5>6>7>8>9>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>26>27>28>29>30
+    W	genomeJ	0	genomeJ_chr1	0	195	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>21>22>23>24>25<20<19<18<17<16<15<14<13<12<11>26>27>28>29>30
+
+if you request is
+
+.. code-block:: bash
+
+    gratools extract_sub_graph -g all_test.gfa --sample genomeA --chr genomeA_chr1 -s 45 -e 100 --all_samples
+
+
+.. code-block:: bash
+
+    gratools extract_sub_graph -g all_test.gfa --sample genomeA --chr genomeA_chr1 -s 45 -e 100 --all_samples -d 10000
