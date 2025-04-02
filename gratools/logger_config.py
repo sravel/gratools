@@ -107,7 +107,7 @@ class MyRichLogHandler(RichHandler):
         return super().close()
 
 
-def configure_logger(name, log_path, verbosity):
+def configure_logger(name, log_path, verbosity, suffix):
     """
     Configure the logger with the specified name, log path, and verbosity level.
 
@@ -126,7 +126,7 @@ def configure_logger(name, log_path, verbosity):
         The configured logger.
     """
     # Define the base path for log files
-    basenameLog = Path(log_path).joinpath(f"{name}_log")
+    basenameLog = Path(log_path).joinpath(f"{name}{suffix}_log")
     verbosity = verbosity.upper()
     debug = False
     if verbosity == 'DEBUG':
@@ -167,7 +167,7 @@ def configure_logger(name, log_path, verbosity):
     logger.addHandler(log_file_handler)
     logger.addHandler(error_file_handler)
     logger.addHandler(rich_handler)
-    logger.propagate = True  # Ensure no propagation
+    logger.propagate = False  # Ensure no propagation
 
     return logger
 

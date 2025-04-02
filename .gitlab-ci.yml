@@ -29,7 +29,7 @@ variables:
 
 .temp_after_script_one_output: &anchor_after_script_one_output
   # récuperer le fichier de sortie le plus récent
-  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/ | head -n 1`
+  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n 1`
   - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
   # effectuer la comparaison
   - diff ${DATA_TEST}/Rice/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out

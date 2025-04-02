@@ -889,6 +889,9 @@ class GratoolsBam:
     bam_path: Path
     threads: int = 1
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("GraTools"))
+    suffix: str = None
+    works_path: Path = None
+    gfa_name: str = None
 
     def __post_init__(self):
         """Initialize the progress tracker and index the BAM file."""
@@ -996,12 +999,11 @@ class GratoolsBam:
         self.index_bam()
         return Path(segment_tag_path)
 
-    def core_dispensable_ratio(self, output_base_path, nb_samples_gfa, input_as_number, shared_min=1, specific_max=None, filter_len=1):
+    def core_dispensable_ratio(self, nb_samples_gfa, input_as_number, shared_min=1, specific_max=None, filter_len=1):
         """
         Analyze and save segments core and dispensable ratio to CSV files.
 
         Parameters:
-            output_base_path (Path): Base path for the output CSV files.
             nb_samples_gfa (int): Number of samples in the GFA file.
             shared_min (int): Minimum number of shared samples. Defaults to 1.
             specific_max (int): Maximum number of specific samples. Defaults to None.
@@ -1077,17 +1079,17 @@ class GratoolsBam:
                            percent_specific_filtered]
         }
         df_segments = DataFrame(data)
-        core_dispensable_ratio_file = output_base_path.joinpath(f"_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio.csv")
+        core_dispensable_ratio_file = self.works_path.joinpath(f'{self.gfa_name}_shared_by_{shared_min}_specific_to_{specific_max}_filtered_{filter_len}_ratio{self.suffix}.csv')
         self.logger.info(f"Saving segments info to {core_dispensable_ratio_file}")
         df_segments.to_csv(core_dispensable_ratio_file, index=False)
         shared_console.print(df_segments.to_string(index=False))
 
-    def depth_nodes_stat(self, output_base_path, nb_samples_gfa, filter_len=1):
+    def depth_nodes_stat(self, nb_samples_gfa, filter_len=1):
         """
         Display general statistics about segments in the graph
 
         Parameters:
-            output_base_path (Path): Base path for the output CSV files.
+            nb_samples_gfa (int): Number of samples in the GFA file.
             filter_len (int): Minimum length of segments to be considered. Defaults to 1.
         Returns:
             None
@@ -1137,7 +1139,7 @@ class GratoolsBam:
             'Filtered_Segments'].sum()) * 100
 
         df_samples_sorted = df_samples.sort_values(by='Node_depth').reset_index(drop=True)
-        samples_info_file = output_base_path.joinpath(f"_node_depth_filtered_{filter_len}_stat_samples.csv")
+        samples_info_file = self.works_path.joinpath(f'{self.gfa_name}_node_depth_filtered_{filter_len}_stat_samples{self.suffix}.csv')
         self.logger.info(f"Saving segments samples info to {samples_info_file}")
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))

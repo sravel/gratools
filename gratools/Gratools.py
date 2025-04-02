@@ -129,13 +129,26 @@ class Gratools:
             self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
         self.works_path.mkdir(parents=True, exist_ok=True)
 
+        # check suffix to add to log file name
+        if not self.suffix:
+            if self.chromosome_query:
+                self.suffix = (
+                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}"
+                )
+            else:
+                self.suffix = (
+                    f""
+                )
+        else:
+            self.suffix = f"_{self.suffix}"
+
+
         # update log path to outdir
         if not self.meta.get('log_path', None):
             self.meta['log_path'] = self.works_path
-            print(self.meta['log_path'])
 
         verbosity = self.meta.get('verbosity', 'INFO').upper()
-        self.logger = configure_logger('GraTools', self.meta['log_path'], verbosity)
+        self.logger = configure_logger('GraTools', self.meta['log_path'], verbosity, self.suffix)
 
         threads = self.meta.get('threads', 1)
         # print to terminal only
@@ -156,17 +169,6 @@ class Gratools:
         self.header_gfa_file = self.index_path / f"header_{self.gfa_name}.txt"
         self.samples_chrom_path = self.index_path / "samples_chrom.txt"
 
-        if not self.suffix:
-            if self.chromosome_query:
-                self.suffix = (
-                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}"
-                )
-            else:
-                self.suffix = (
-                    f""
-                )
-        else:
-            self.suffix = f"_{self.suffix}"
 
         self.logger.info(f"Suffix use: {self.suffix}")
         self._check_bedtools_avail()
@@ -580,8 +582,8 @@ class Gratools:
     def merge_df(self):
         """Merge df of all samples into one"""
         # save df_merge
-        file_output = self.works_path.joinpath(f'{self.gfa_name}_regions_all_samples.csv')
-        file_output_collapse = self.works_path.joinpath(f'{self.gfa_name}_regions_collapse_{self.merge}_all_samples.csv')
+        file_output = self.works_path.joinpath(f'{self.gfa_name}_regions{self.suffix}.csv')
+        file_output_collapse = self.works_path.joinpath(f'{self.gfa_name}_regions_collapse_d{self.merge}{self.suffix}.csv')
 
         # Utiliser glob pour obtenir tous les fichiers CSV dans le répertoire
         csv_files_regions = self.works_path.glob('*_regions.csv')
@@ -762,7 +764,7 @@ class Gratools:
             gfa_walk_list.update(sub_graph.gfa_walk_list)
 
         sub_gfa_path = Path(
-            self.works_path / f"{self.gfa_name}_subgraph_{self.suffix}.gfa.gz"
+            self.works_path / f"{self.gfa_name}_subgraph{self.suffix}.gfa.gz"
         )
         with gzip.GzipFile(sub_gfa_path.as_posix(), "wb", mtime=0) as f:
             for head in header_list:
@@ -782,7 +784,7 @@ class Gratools:
         Generate a FASTA file.
         """
         fasta_out = Path(
-            self.works_path / f"{self.gfa_name}_subgraph_{self.suffix}.fasta"
+            self.works_path / f"{self.gfa_name}_subgraph{self.suffix}.fasta"
         )
         sequences_list = list()
         for sample, sub_graph in self.dict_gfa_graph_object.items():
@@ -803,12 +805,10 @@ class Gratools:
             specific_max (int, optional): Maximum number of specific samples. Defaults to None.
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
-        output_base_path = Path(
-                self.works_path / f"{self.gfa_name}"
-        )
-        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
+                          suffix=self.suffix, works_path=self.works_path,
+                          gfa_name=self.gfa_name)
         bam.core_dispensable_ratio(
-            output_base_path=output_base_path,
             nb_samples_gfa=len(self.dict_samples_chrom),
             input_as_number=input_as_number,
             shared_min=shared_min,
@@ -823,12 +823,10 @@ class Gratools:
         Args:
             filter_len (int, optional): Minimum length of segments to be considered. Defaults to None.
         """
-        output_base_path = Path(
-                self.works_path / f"{self.gfa_name}"
-        )
-        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
+                          suffix=self.suffix, works_path=self.works_path,
+                          gfa_name=self.gfa_name)
         bam.depth_nodes_stat(
-            output_base_path=output_base_path,
             nb_samples_gfa=len(self.dict_samples_chrom),
             filter_len=filter_len,
         )
@@ -844,7 +842,9 @@ class Gratools:
             sample_list_b_path (Path, optional): Path to the file containing the list of samples to check for specific segments.
             filter_len (int, optional): Minimum length of segments to be considered.
         """
-        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
+                          suffix=self.suffix, works_path=self.works_path,
+                          gfa_name=self.gfa_name)
         sample_list_A = self._check_samples_file(sample_list_a_path)
         sample_list_B = None
         if sample_list_b_path:
@@ -870,7 +870,9 @@ class Gratools:
         Returns:
             dict: A dictionary of segments with their shared sample percentages.
         """
-        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads)
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
+                          suffix=self.suffix, works_path=self.works_path,
+                          gfa_name=self.gfa_name)
         total_samples = len(self.get_sample_names)
 
         # Get dict infos of segments and percent shared nodes
@@ -899,7 +901,7 @@ class Gratools:
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
             csv_path = Path(
-                self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}.csv"
+                self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}{self.suffix}.csv"
             )
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
