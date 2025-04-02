@@ -38,6 +38,7 @@ class MyRichLogHandler(RichHandler):
         self.worker = threading.Thread(target=self.handle_records)
         self.worker.daemon = True
         self.worker.start()
+        self.critical_error_occurred = False
 
     def _handle_queue(self):
         """
@@ -87,6 +88,13 @@ class MyRichLogHandler(RichHandler):
         self.queue.put(record)
         # If the log level is ERROR or higher, stop the program
         if record.levelno >= logging.ERROR:
+            self.critical_error_occurred = True
+            self.stop_processing()
+
+    def stop_processing(self):
+        self.running = False
+        self.worker.join()
+        if self.critical_error_occurred:
             sys.exit(1)
 
     def close(self) -> None:
@@ -95,11 +103,11 @@ class MyRichLogHandler(RichHandler):
 
         This method stops the worker thread and waits for it to finish processing any remaining log records.
         """
-        self.running = False
-        self.worker.join()
+        self.stop_processing()
         return super().close()
 
-def configure_logger(name, log_path, verbosity):
+
+def configure_logger(name, log_path, verbosity, suffix):
     """
     Configure the logger with the specified name, log path, and verbosity level.
 
@@ -118,7 +126,7 @@ def configure_logger(name, log_path, verbosity):
         The configured logger.
     """
     # Define the base path for log files
-    basenameLog = Path(log_path).joinpath(f"{name}_log")
+    basenameLog = Path(log_path).joinpath(f"{name}{suffix}_log")
     verbosity = verbosity.upper()
     debug = False
     if verbosity == 'DEBUG':
@@ -156,46 +164,21 @@ def configure_logger(name, log_path, verbosity):
     # Configure the main logger
     logger = logging.getLogger(name)
     logger.setLevel(verbosity)
-    logger.addHandler(rich_handler)
     logger.addHandler(log_file_handler)
     logger.addHandler(error_file_handler)
+    logger.addHandler(rich_handler)
+    logger.propagate = False  # Ensure no propagation
 
     return logger
 
-def update_logger_file_paths(logger, new_log_path, name):
-    """
-    Update the file paths for the logger's file handlers.
-
-    Parameters
-    ----------
-    logger : logging.Logger
-        The logger whose file handlers need to be updated.
-    new_log_path : str
-        The new path where the log files will be stored.
-    name : str
-        The name of the logger.
-    """
-    basenameLog = Path(new_log_path).joinpath(f"{name}_log")
-
-    # Replace existing file handlers with new ones
-    for handler in logger.handlers:
-        if isinstance(handler, logging.FileHandler):
-            if handler.level == logging.WARNING:
-                new_handler = logging.FileHandler(f"{basenameLog}.e", mode='w')
-            else:
-                new_handler = logging.FileHandler(f"{basenameLog}.o", mode='w')
-            new_handler.setFormatter(handler.formatter)
-            new_handler.setLevel(handler.level)
-            logger.removeHandler(handler)
-            logger.addHandler(new_handler)
 
 # Example usage
 if __name__ == "__main__":
-    logger = configure_logger('my_logger', '.', 'DEBUG')
-    logger.info("Hello, world!")
-    logger.debug("This is a debug message")
-    try:
-        # Code that may generate an exception
-        1 / 0
-    except Exception as e:
-        logger.error("An error occurred", exc_info=True)
+    # Example usage
+    logger = configure_logger("GraTools", "/shared/ifbstor1/projects/glp701/sandbox/gratools/nina/", "DEBUG")
+    logger.info(
+        "Output files were written to: /shared/ifbstor1/projects/glp701/sandbox/gratools/nina/GraTools-output_all_test")
+    logger.debug("TEST debug")
+    logger.warning("TEST warning")
+    logger.error("TEST error")
+    logger.critical("TEST critical")

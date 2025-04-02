@@ -23,7 +23,7 @@ Extracting a subgraph for a specific region
     .. code-block:: bash
 
         $ gratools extract_sub_graph -g Og_cactus.gfa.gz \
-                    --sample CG14 --chr CG14_Chr07 --start 100000 --end 150000 -t 4
+                    --sample CG14 --chr CG14_Chr07 --start 100000 --end 150000 -t 4 --all_samples
         ╭──────────────────────────────────────── Global Tracker ──────────────────────────────────────╮
         │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:04 0:00:00 │
         ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -42,7 +42,7 @@ Extracting a subgraph for a specific region and generate a FASTA file from the s
     .. code-block:: bash
 
         $ gratools extract_sub_graph -g Og_cactus.gfa.gz \
-                -sn CG14 -c CG14_Chr07 -s 0 -e 50000 --build_fasta
+                -sn CG14 -c CG14_Chr07 -s 0 -e 50000 --build_fasta --all_samples
         ╭──────────────────────────────────── Global Tracker ──────────────────────────────────────────╮
         │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:17 0:00:00 │
         ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -97,12 +97,12 @@ Illustrated Example
    2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph.
         Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
 
-      .. graphviz:: ../pan_graph_sub_extract_sub_graph_1.dot
+      .. graphviz:: ../dot_files/pan_graph_sub_extract_sub_graph_1.dot
 
    3. **Extracted Subgraph:** ``extract_sub_graph`` follows the paths in the graph corresponding to the specified region, generating a GFA.
         The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=5`, and `end=16`.
 
-      .. graphviz:: ../pan_graph_sub_extract_sub_graph_2.dot
+      .. graphviz:: ../dot_files/pan_graph_sub_extract_sub_graph_2.dot
 
 
     Note that ``extract_sub_graph`` does not cut the nodes. If the query position is in a middle of a node, the all node is extract.

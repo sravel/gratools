@@ -53,6 +53,7 @@ For example, to list the chromosomes per sample in a GFA file
    :maxdepth: 3
 
    commands/gratools_all
+   commands/index
    commands/list_samples
    commands/list_chr
    commands/extract_sub_graph
