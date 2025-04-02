@@ -8,10 +8,9 @@ def get_version():
 __version__ = get_version()
 
 
-header_tool = fr"""
+header_tool = fr"""[bright_blue]
 Welcome to GraTools version: '{__version__}'
-@author: GraTools team's
-
+@author: GraTools team's[bright_cyan]
         ____                 __________               ____          
       6MMMMMb/               MMMMMMMMMM               `MM          
      8P    YM               /   MM     \               MM          
@@ -22,11 +21,10 @@ Welcome to GraTools version: '{__version__}'
     MM     `M' MM     ,6MM9'MM  MM MM     MM MM     MM MM  YMMMMb  
     YM      M  MM     MM'   MM  MM MM     MM MM     MM MM      `Mb 
      8b    d9  MM     MM.  ,MM  MM YM.   ,M9 YM.   ,M9 MM L    ,MM 
-      YMMMMM9  _MM_    `YMMM9'Yb_MM_ YMMMMM9   YMMMMM9 _MM_MYMMMM9 
+      YMMMMM9  _MM_   `YMMM9'Yb_MM_ YMMMMM9   YMMMMM9 _MM_MYMMMM9 
         \                                    /                /
-        /''A''\          /''''''\           /     /''''A'''''\
-   ..GC|       |..ATG...C...CG...T....TAG..'..GC|            |..
-        \..C../      \.............../            \...TATA.../
-
-Please cite our gitlab: https://forge.ird.fr/diade/gratools.git
-"""
+        /''[bright_red]A[/bright_red]''\          /''''''\           /     /''''[bright_red]A[/bright_red]'''''\
+  ...[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green]|       |..[bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_yellow]G[/bright_yellow]...[bright_green]C[/bright_green]...[bright_green]C[/bright_green][bright_yellow]G[/bright_yellow]...[bright_blue]T[/bright_blue]....[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_yellow]G[/bright_yellow]..'..[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green].|            |...
+        \..[bright_green]C[/bright_green]../      \.............../            \...[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_red]A[/bright_red].../[/bright_cyan]
+ 
+Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]"""
