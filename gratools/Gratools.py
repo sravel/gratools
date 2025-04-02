@@ -171,8 +171,8 @@ class Gratools:
         self.header_gfa_file = self.index_path / f"header_{self.gfa_name}.txt"
         self.samples_chrom_path = self.index_path / "samples_chrom.txt"
 
-
-        self.logger.info(f"Suffix use: {self.suffix}")
+        if self.suffix:
+            self.logger.info(f"Suffix use: {self.suffix}")
         self._check_bedtools_avail()
         self._check_gratools_files()
         self._read_samples_chrom()
