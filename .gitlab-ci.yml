@@ -18,8 +18,8 @@ variables:
     - install
   artifacts:
     paths:
-      - ${CI_PROJECT_DIR}/GraTools_log.e
-      - ${CI_PROJECT_DIR}/GraTools_log.o
+      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e
+      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o
     expire_in: 20 days
     when: always
   rules:
