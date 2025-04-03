@@ -90,12 +90,11 @@ class MyRichLogHandler(RichHandler):
         if record.levelno >= logging.ERROR:
             self.critical_error_occurred = True
             self.stop_processing()
+            sys.exit(1)
 
     def stop_processing(self):
         self.running = False
         self.worker.join()
-        if self.critical_error_occurred:
-            sys.exit(1)
 
     def close(self) -> None:
         """
