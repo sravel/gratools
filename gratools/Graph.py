@@ -746,7 +746,11 @@ class GFA:
 
     def _parse_walk_line(self, line):
         """Parse a walk line from a GFA file to extract relevant information."""
-        type_line, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
+        try:
+            type_line, sample_name, haplotype_index, chromosome_name, chromosome_start, chromosome_stop, segments_order = line.split("\t")
+        except ValueError:
+            raise ValueError(f"Invalid walk line: '{line}'")
+
         if "MINIGRAPH" in sample_name.upper():
             if not self.found_minigraph:
                 self.found_minigraph = True
@@ -795,7 +799,7 @@ class GFA:
         """Build a dictionary to store the links between segments in a GFA file."""
         parts = line.split("\t")
         if len(parts) < 5:
-            return None  # Ligne malformée ou incomplète
+            raise ValueError(f"Invalid link line: '{line}'")
         type_line, seg_id_1, orient_char_1, seg_id_2, orient_char_2, *rest = parts
         # Update the line type counter
         self.line_type_counts[type_line] += 1
@@ -831,7 +835,11 @@ class GFA:
             - The "SW" tag is commented out in the AlignedSegment object.
 
         """
-        type_line, seg_id, sequence, *supp = line.split("\t")
+        try:
+            type_line, seg_id, sequence, *supp = line.split("\t")
+        except ValueError:
+            raise ValueError(f"Invalid segment line: '{line}'")
+
         # Update the line type counter
         self.line_type_counts[type_line] += 1
         # Add segment size to dict
