@@ -109,6 +109,7 @@ class Gratools:
     merge: int = None
     meta: dict = field(default_factory=dict, repr=False)
     index_links :bool = False
+    debug: bool = False
 
 
     def __post_init__(self):
@@ -130,11 +131,14 @@ class Gratools:
             self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
         self.works_path.mkdir(parents=True, exist_ok=True)
 
+        # check merge param to add to syffix params, function return None if no logging need, else logging value
+        merge_log = self._check_merge_params()
+
         # check suffix to add to log file name
         if not self.suffix:
             if self.chromosome_query:
                 self.suffix = (
-                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}"
+                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}-d{self.merge}"
                 )
             else:
                 self.suffix = (
@@ -149,6 +153,9 @@ class Gratools:
             self.meta['log_path'] = self.works_path
 
         verbosity = self.meta.get('verbosity', 'INFO').upper()
+        if verbosity == 'DEBUG':
+            self.debug = True
+
         self.logger = configure_logger('GraTools', self.meta['log_path'], verbosity, self.suffix)
 
         threads = self.meta.get('threads', 1)
@@ -173,12 +180,16 @@ class Gratools:
 
         if self.suffix:
             self.logger.info(f"Suffix use: {self.suffix}")
+        if merge_log:
+            self.logger.info(f"{merge_log}")
+        else:
+            self.logger.info(f"Close two regions merge value: {self.merge}")
+
         self._check_bedtools_avail()
         self._check_gratools_files()
         self._read_samples_chrom()
         self._validate_bed_files()
         self._check_query_infos()
-        self._check_merge_params()
 
 
     def _check_query_infos(self):
@@ -233,7 +244,7 @@ class Gratools:
                 GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
             except Exception as e:
                 rmtree(self.index_path)
-                self.logger.error(f"Error: {e}", exc_info=True)
+                self.logger.error(f"{e}\nAuto-clean up Gratools files: {self.index_path} fix and try again", exc_info=True if self.debug else False)
         else:
             self.logger.debug(f"Check if all Gratools files {self.index_path} exist")
             # Check if bam_segments_file file does not exist, is a file, and is empty
@@ -271,8 +282,8 @@ class Gratools:
         """Check the -d --merge params if is valid or calculate percentage if not add"""
         if self.merge == -1:
             self.merge = int(((self.stop_query - self.start_query)*10)/100)    # use 10 % of query size
-            self.logger.info(f"Merge value: {self.merge} [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]")
-
+            return f"Close two regions merge value: {self.merge} [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
+        return None
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
