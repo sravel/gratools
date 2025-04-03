@@ -24,7 +24,7 @@ def common_extract_decorator(func):
                          help='Start position on the chromosome.'),
                   option('--end', '-e', type=click.IntRange(1, None), help='End position on the chromosome.'),
                   option('--merge', '-d', type=click.IntRange(-1, None), default=-1,
-                         help='Controlling how close two features must be in order to merge. if -1 use 10% of len. cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
+                         help='Controlling how close two regions must be in order to merge. if -1 use 10% of len. cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
                   mutually_exclusive_fasta(
                       option('--samples_list', '-l',
                              type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True,
