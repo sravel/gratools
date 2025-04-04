@@ -399,6 +399,16 @@ class Gratools:
         # Print the table to the console
         shared_console.print(table)
 
+    def save_samples(self):
+        """Save the samples data to a CSV file."""
+        file_output = self.works_path.joinpath(
+            f"{self.gfa_name}_samples.csv"
+        ).as_posix()
+        self.logger.info(f"Saving to {file_output}")
+        with open(file_output, "w") as file_out:
+            for smp in self.get_sample_names:
+                file_out.write(f"{smp}\n")
+
     @property
     def get_chromosome_data(self):
         """
