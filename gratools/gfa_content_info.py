@@ -12,14 +12,19 @@ from .useful_function import CustomCommand
          no_args_is_help=True)
 @option_group("List samples Options",
               *option_GFA[:-1],
+              option('--save/--no-save', is_flag=True, default=False, show_default=True,
+                     help='Save the sample list to a file.')
               )
 @common_options_decorator
 @click.pass_context
 def list_samples(ctx, **kwargs):
-    Gratools(gfa_path=kwargs.get('gfa'),
+    gratools = Gratools(gfa_path=kwargs.get('gfa'),
              threads=kwargs.get('threads'),
              outdir = kwargs.get('outdir'),
-             meta=kwargs).display_sample_names()
+             meta=kwargs)
+    gratools.display_sample_names()
+    if kwargs.get('save'):
+        gratools.save_samples()
 
 @command("list_chr", cls=CustomCommand,
          short_help="List chromosomes in a GFA",
