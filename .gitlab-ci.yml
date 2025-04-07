@@ -110,7 +110,7 @@ list_chr:
   extends: .template_gratools_test
   stage: test
   script:
-    - gratools list_chr -t 6 -g $INPUT_GRAPH --save
+    - pytest test_cmd.py --gfa=$GFA_FILE --command_base="list_chr --save -t 6" --reference_md5_file="md5sum_list_chr.txt"
     - *anchor_after_script_one_output
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
@@ -120,17 +120,17 @@ list_chr:
 # TODO: select regions and add new file on drive
 #test one md5sum
 # fix test
-#extract_sub_graph:
-#  extends: .template_gratools_test
-#  stage: test
-#  needs:
-#     - list_chr
-#  script:
-#    - gratools extract_sub_graph -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07
-#    - *anchor_after_script_one_output_md5sum
-#  rules:
-#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#    - *anchor_rules
+extract_sub_graph:
+  extends: .template_gratools_test
+  stage: test
+  variables:
+     NUMBER_FILES: 3
+  script:
+    - gratools extract_sub_graph -t 6 -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples
+    - *anchor_after_script_one_output_md5sum
+  rules:
+    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
+    - *anchor_rules
 
 # COMMENT BY Mourdas
 #test multi md5sum

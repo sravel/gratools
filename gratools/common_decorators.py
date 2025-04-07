@@ -5,6 +5,7 @@ from pathlib import Path
 
 LOG_LEVELS = ['DEBUG', 'INFO', 'ERROR']
 
+# warning suffix need keep on end option
 option_GFA = [    option('--gfa', '-g', type=click.Path(exists=True, readable=True, resolve_path=True, path_type=Path),
                          required=True, help='Path to the GFA file (gfa or .gfa.gz).'),
                   option('--outdir', '-o', type=click.Path(writable=True, resolve_path=True), default=None,

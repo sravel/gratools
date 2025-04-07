@@ -85,6 +85,8 @@ docs = [
     "toml",
     "click_extra[sphinx]"
 ]
+test = ["pytest"
+]
 
 # setup scripts links
 [project.scripts]
@@ -97,3 +99,9 @@ gratools = "__init__"
 where = ["."]
 include = ["gratools"]
 exclude = ["Contributors"]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore::DeprecationWarning"
+]
+addopts = "--tb=short -v" # --maxfail=1 kill if one fail
