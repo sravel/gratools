@@ -73,7 +73,9 @@ all_tests:
 ####################################
 # Ancres pour les règles
 .temp_rules: &anchor_rules
-  - if: ('$CI_PIPELINE_SOURCE == "web"' or '$CI_MERGE_REQUEST_ID') and '$CI_COMMIT_MESSAGE !~ /all_tests/'
+  - if: '$CI_COMMIT_MESSAGE !~ /all_tests/'
+  - if: '$CI_PIPELINE_SOURCE == "web"'
+  - if: '$CI_MERGE_REQUEST_ID'
 
 
 index:
