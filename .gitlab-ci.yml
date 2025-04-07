@@ -35,15 +35,14 @@ before_script:
     - install
   artifacts:
     paths:
-      - artifacts/
+      - ${CI_PROJECT_DIR}/artifacts"
     expire_in: 20 days
     when: on_failure
   script:
    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
    - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=\"${INPUT_GRAPH}\" --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
-   - "mkdir -p artifacts"
-   - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
-   - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
+   - "mkdir -p ${CI_PROJECT_DIR}/artifacts"
+   - "cp -r ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ ${CI_PROJECT_DIR}/artifacts/"
 
 ############################
 # Job d'installation
@@ -74,6 +73,7 @@ all_tests:
 # Ancres pour les règles
 .temp_rules: &anchor_rules
   - if: '$CI_COMMIT_MESSAGE !~ /all_tests/'
+  - when: never
   - if: '$CI_PIPELINE_SOURCE == "web"'
   - if: '$CI_MERGE_REQUEST_ID'
 
