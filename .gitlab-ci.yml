@@ -5,13 +5,11 @@ stages:
   - install
   - test
 
-# Global variables
+# Global variables (les variables statiques restent inchangées)
 variables:
-  DATA_TEST: "/usr/local/gratools/data-gratools" 
+  DATA_TEST: "/usr/local/gratools/data-gratools"
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
-  # Répertoire où se trouvent les fichiers MD5 (où GraTools est installé)
-  MD5_DIR: "${CI_PROJECT_DIR}/gratools/tests"
 
 ############################
 # before_script: Préparation de l'environnement
@@ -22,8 +20,13 @@ before_script:
   - "echo \"Pipeline source: ${CI_PIPELINE_SOURCE}\""
   - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
   - "echo \"Installation de GraTools :\""
-  - "python3 -c \"import GraTools; print('GraTools est installé dans :', GraTools.__file__)\""
-  - "python3 -m pip show GraTools"
+  - "python3 -c \"import gratools; print('GraTools est installé dans :', gratools.__file__)\""
+  - "python3 -m pip show gratools"
+  # Récupération dynamique du répertoire d'installation de GraTools et définition de MD5_DIR
+  - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
+  - "export MD5_DIR=${GRA_TOOLS_PATH}/tests"
+  - "echo \"GraTools installation directory: $GRATOOLS_PATH\""
+  - "echo \"MD5 directory: $MD5_DIR\""
 
 ############################
 # Template pour tous les jobs de test
@@ -37,9 +40,9 @@ before_script:
     expire_in: 20 days
     when: always
   script:
-    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
-    - "pytest tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}' -v"
-    # Copie des fichiers artefacts dans le répertoire artifacts du projet
+    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${MD5_DIR}/${REFERENCE_MD5_FILE}'"
+    - "pytest tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${MD5_DIR}/${REFERENCE_MD5_FILE}' -v"
+    # Copie des artefacts dans le dossier artifacts (optionnel)
     - "mkdir -p artifacts"
     - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
     - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
@@ -47,7 +50,7 @@ before_script:
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_MERGE_REQUEST_ID
 
-# Ancres pour les règles (à réutiliser dans chaque job de test)
+# Ancres pour les règles
 .temp_rules: &anchor_rules
   - if: $CI_PIPELINE_SOURCE == 'web'
   - if: $CI_MERGE_REQUEST_ID
@@ -59,8 +62,8 @@ install:
   script:
     - "gratools --version"
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_MESSAGE =~ \"/.*-TEST.*/i\"
+    - if: $CI_PIPELINE_SOURCE == \"web\"
     - if: $CI_MERGE_REQUEST_ID
 
 ############################
@@ -70,8 +73,7 @@ index:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "index -t 6"
-    # Utilisation de la variable MD5_DIR pour définir le chemin du fichier MD5
-    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_index.txt"
+    REFERENCE_MD5_FILE: "md5sum_index.txt"
   rules:
     - *anchor_rules
 
@@ -79,7 +81,7 @@ list_samples:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_samples --save -t 6"
-    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_samples.txt"
+    REFERENCE_MD5_FILE: "md5sum_list_samples.txt"
   rules:
     - *anchor_rules
 
@@ -87,7 +89,7 @@ list_chr:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_chr --save -t 6"
-    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_chr.txt"
+    REFERENCE_MD5_FILE: "md5sum_list_chr.txt"
   rules:
     - *anchor_rules
 
@@ -95,7 +97,7 @@ list_chr_full:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_chr --save -t 6 --full"
-    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_chr_full.txt"
+    REFERENCE_MD5_FILE: "md5sum_list_chr_full.txt"
   rules:
     - *anchor_rules
 
@@ -103,6 +105,6 @@ extract_sub_graph:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
-    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_extract.txt"
+    REFERENCE_MD5_FILE: "md5sum_extract.txt"
   rules:
     - *anchor_rules
