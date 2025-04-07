@@ -9,10 +9,23 @@ stages:
 variables:
   DATA_TEST: "/usr/local/gratools/data-gratools" 
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
-  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT" 
+  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
+  # Répertoire où se trouvent les fichiers MD5 (où GraTools est installé)
+  MD5_DIR: "${CI_PROJECT_DIR}/gratools/tests"
 
 ############################
-# Template for all test jobs
+# before_script: Préparation de l'environnement
+before_script:
+  - export PATH="/opt/venv/bin:$PATH"
+  - echo "Project directory: ${CI_PROJECT_DIR}"
+  - echo "Branch: ${CI_COMMIT_REF_NAME}"
+  - echo "Pipeline source: ${CI_PIPELINE_SOURCE}"
+  - gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
+  - test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip
+  - (test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo "ERROR:TEST_CI_GRATOOLS NOT FOUND"
+
+############################
+# Template pour tous les jobs de test
 .template_gratools_test:
   stage: test
   needs:
@@ -25,18 +38,18 @@ variables:
     when: always
   script:
     - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
-    - "pytest test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}' -v"
+    - "pytest tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}' -v"
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_MERGE_REQUEST_ID
 
-# Shared rules anchor
+# Ancres pour les règles (à réutiliser dans chaque job de test)
 .temp_rules: &anchor_rules
   - if: $CI_PIPELINE_SOURCE == 'web'
   - if: $CI_MERGE_REQUEST_ID
 
 ############################
-# Installation job
+# Job d'installation
 install:
   stage: install
   script:
@@ -47,13 +60,14 @@ install:
     - if: $CI_MERGE_REQUEST_ID
 
 ############################
-# Test jobs per command
+# Jobs de tests pour chaque commande
 
 index:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "index -t 6"
-    REFERENCE_MD5_FILE: "md5sum_index.txt"
+    # Utilisation de la variable MD5_DIR pour définir le chemin du fichier MD5
+    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_index.txt"
   rules:
     - *anchor_rules
 
@@ -61,7 +75,7 @@ list_samples:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_samples --save -t 6"
-    REFERENCE_MD5_FILE: "md5sum_list_samples.txt"
+    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_samples.txt"
   rules:
     - *anchor_rules
 
@@ -69,7 +83,7 @@ list_chr:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_chr --save -t 6"
-    REFERENCE_MD5_FILE: "md5sum_list_chr.txt"
+    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_chr.txt"
   rules:
     - *anchor_rules
 
@@ -77,7 +91,7 @@ list_chr_full:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "list_chr --save -t 6 --full"
-    REFERENCE_MD5_FILE: "md5sum_list_chr_full.txt"
+    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_list_chr_full.txt"
   rules:
     - *anchor_rules
 
@@ -85,6 +99,6 @@ extract_sub_graph:
   extends: .template_gratools_test
   variables:
     COMMAND_BASE: "extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
-    REFERENCE_MD5_FILE: "md5sum_extract.txt"
+    REFERENCE_MD5_FILE: "${MD5_DIR}/md5sum_extract.txt"
   rules:
     - *anchor_rules
