@@ -5,14 +5,14 @@ stages:
   - install
   - test
 
-# Variables globales
+# Global variables
 variables:
-  DATA_TEST: "/usr/local/gratools/data-gratools"
+  DATA_TEST: "/usr/local/gratools/data-gratools" 
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
-  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
+  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT" 
 
 ############################
-# Template pour tous les jobs de test
+# Template for all test jobs
 .template_gratools_test:
   stage: test
   needs:
@@ -24,30 +24,30 @@ variables:
     expire_in: 20 days
     when: always
   script:
-    # Appel de pytest avec les options passées via des variables d'environnement
-    - echo "Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
-    - pytest test_cmd.py --gfa=${INPUT_GRAPH} --command_base="${COMMAND_BASE}" --reference_md5_file="${REFERENCE_MD5_FILE}" -v
+    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
+    - "pytest test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}' -v"
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_MERGE_REQUEST_ID
 
-# Ancres pour les règles et after script (à réutiliser si nécessaire)
+# Shared rules anchor
 .temp_rules: &anchor_rules
   - if: $CI_PIPELINE_SOURCE == 'web'
   - if: $CI_MERGE_REQUEST_ID
 
-# Exécution de l'installation
+############################
+# Installation job
 install:
   stage: install
   script:
-    - gratools --version
+    - "gratools --version"
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_MERGE_REQUEST_ID
 
 ############################
-# Jobs de tests par commande
+# Test jobs per command
 
 index:
   extends: .template_gratools_test
