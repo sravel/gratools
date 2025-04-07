@@ -20,9 +20,10 @@ before_script:
   - "echo Project directory: ${CI_PROJECT_DIR}"
   - "echo Branch: ${CI_COMMIT_REF_NAME}"
   - "echo Pipeline source: ${CI_PIPELINE_SOURCE}"
+  - "python3 -m pip install pytest"
   - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
-  - "test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip"
-  - "(test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo 'ERROR:TEST_CI_GRATOOLS NOT FOUND'"
+#  - "test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip"
+#  - "(test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo 'ERROR:TEST_CI_GRATOOLS NOT FOUND'"
 
 
 ############################
@@ -33,13 +34,16 @@ before_script:
     - install
   artifacts:
     paths:
-      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e
-      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o
+      - artifacts/
     expire_in: 20 days
     when: always
   script:
     - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
     - "pytest tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}' -v"
+    # Copie des fichiers artefacts dans le répertoire artifacts du projet
+    - "mkdir -p artifacts"
+    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
+    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_MERGE_REQUEST_ID
