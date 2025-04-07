@@ -23,22 +23,22 @@ echo "Exécution des tests avec pytest..."
 
 # Test pour la commande 'index'
 echo "Test pour la commande 'index'..."
-pytest test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="index -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_index.txt'\"
+pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="index -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_index.txt'\"
 
 # Test pour la commande 'list_samples'
 echo "Test pour la commande 'list_samples'..."
-pytest test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_samples --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_samples.txt'\"
+pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_samples --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_samples.txt'\"
 
 # Test pour la commande 'list_chr'
 echo "Test pour la commande 'list_chr'..."
-pytest test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr.txt'\"
+pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr.txt'\"
 
 # Test pour la commande 'list_chr_full'
 echo "Test pour la commande 'list_chr_full'..."
-pytest test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6 --full" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr_full.txt'\"
+pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6 --full" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr_full.txt'\"
 
 # Test pour la commande 'extract_sub_graph'
 echo "Test pour la commande 'extract_sub_graph'..."
-pytest test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_extract.txt'\"
+pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_extract.txt'\"
 
 echo "Tous les tests ont été exécutés."
