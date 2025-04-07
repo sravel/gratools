@@ -39,11 +39,11 @@ before_script:
     expire_in: 20 days
     when: always
   script:
-    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${MD5_DIR}/${REFERENCE_MD5_FILE}'"
-    - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${MD5_DIR}/${REFERENCE_MD5_FILE}'"
-    - "mkdir -p artifacts"
-    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
-    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
+   - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${MD5_DIR}/${REFERENCE_MD5_FILE}'"
+   - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
+   - "mkdir -p artifacts"
+   - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
+   - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - if: '$CI_MERGE_REQUEST_ID'
