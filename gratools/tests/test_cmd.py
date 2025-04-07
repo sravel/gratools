@@ -2,7 +2,7 @@ import pytest
 from click.testing import CliRunner
 from gratools.main import main_command
 from pathlib import Path
-from .tests_functions import get_generated_files_from_md5, calculate_md5_mmap, load_reference_md5
+from gratools.tests.tests_functions import get_generated_files_from_md5, calculate_md5_mmap, load_reference_md5
 
 
 # find GraTools-output_Og_cactus/Og* -type f -print0 | xargs -0 md5sum > md5sum_list_samples.txt
