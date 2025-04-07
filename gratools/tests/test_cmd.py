@@ -10,11 +10,10 @@ from gratools.tests.tests_functions import get_generated_files_from_md5, calcula
 @pytest.fixture(scope="session")
 def command_options(request):
     """Fixture to retrieve command options from pytest configuration."""
-    gfa_file = Path(request.config.getoption("--gfa"))
+    gfa_file = Path(request.config.getoption("--gfa").strip('"'))
     work_dir = gfa_file.parent
     command_base = request.config.getoption("--command_base")
-    print(command_base)
-    reference_md5_file = request.config.getoption("--reference_md5_file")
+    reference_md5_file = request.config.getoption("--reference_md5_file").strip('"')
     return work_dir, command_base, gfa_file, reference_md5_file
 
 # Run the command once before all tests
@@ -22,7 +21,10 @@ def command_options(request):
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def run_gratools_command(command_options):
     """Fixture to run the command once before all tests."""
-    work_dir, command_base, gfa_file, _ = command_options
+    work_dir, command_base, gfa_file, reference_md5_file = command_options
+    print(command_base)
+    print(gfa_file)
+    print(reference_md5_file)
     runner = CliRunner()
 
     # Ensure the GFA file exists
@@ -45,9 +47,9 @@ def pytest_generate_tests(metafunc):
     """Generate test parameters dynamically based on the MD5 reference file."""
     if "output_file" in metafunc.fixturenames:
         # Retrieve options from the config
-        gfa_file = Path(metafunc.config.getoption("--gfa"))
+        gfa_file = Path(metafunc.config.getoption("--gfa").strip('"'))
         work_dir = gfa_file.parent
-        reference_md5_file = metafunc.config.getoption("--reference_md5_file")
+        reference_md5_file = metafunc.config.getoption("--reference_md5_file").strip('"')
         # Generate the list of files using your utility function
         files = get_generated_files_from_md5(reference_md5_file, work_dir)
         metafunc.parametrize("output_file", files)
