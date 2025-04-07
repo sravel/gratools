@@ -635,9 +635,16 @@ class Gratools:
 
         # Concaténer tous les DataFrames
         concatenated_df = pd.concat(dataframes, axis=0, ignore_index=True)
-        concatenated_df.sort_values(by=concatenated_df.columns[0], inplace=True)
+        # Tri sur la 1ère et 2ème colonne
+        concatenated_df.sort_values(
+            by=[concatenated_df.columns[0], concatenated_df.columns[1]],
+            inplace=True
+        )
         concatenated_df_collapse = pd.concat(dataframes_collapse, axis=0, ignore_index=True)
-        concatenated_df_collapse.sort_values(by=concatenated_df_collapse.columns[0], inplace=True)
+        concatenated_df_collapse.sort_values(
+            by=[concatenated_df_collapse.columns[0], concatenated_df_collapse.columns[1]],
+            inplace=True
+        )
 
         # Sauvegarder le DataFrame concaténé dans un fichier CSV
         concatenated_df.to_csv(file_output.as_posix(), index=False)
