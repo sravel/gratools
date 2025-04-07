@@ -62,7 +62,7 @@ install:
   script:
     - "gratools --version"
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ \"/.*-TEST.*/i\"
+    - if: '$CI_COMMIT_MESSAGE =~ /.*-TEST.*/'
     - if: $CI_PIPELINE_SOURCE == \"web\"
     - if: $CI_MERGE_REQUEST_ID
 
