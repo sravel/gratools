@@ -117,3 +117,11 @@ extract_sub_graph:
     REFERENCE_MD5_FILE: "md5sum_extract.txt"
   rules:
     - *anchor_rules
+
+get_fasta:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
+    REFERENCE_MD5_FILE: "md5sum_get_fasta.txt"
+  rules:
+    - *anchor_rules

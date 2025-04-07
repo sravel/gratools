@@ -52,7 +52,14 @@ def pytest_generate_tests(metafunc):
         reference_md5_file = metafunc.config.getoption("--reference_md5_file").strip('"')
         # Generate the list of files using your utility function
         files = get_generated_files_from_md5(reference_md5_file, work_dir)
-        metafunc.parametrize("output_file", files)
+        # Récupérer la commande pour l'afficher dans l'ID du test
+        command_base = metafunc.config.getoption("--command_base").split(" ")[0]
+        # Utiliser les noms de fichiers et la commande dans l'ID
+        metafunc.parametrize(
+            "output_file",
+            files,
+            ids=[f"{command_base} - {f.name}" for f in files]
+        )
 
 # --- Tests ---
 def test_file_exists(run_gratools_command, output_file):

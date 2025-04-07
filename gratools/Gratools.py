@@ -599,7 +599,8 @@ class Gratools:
         )
         if samples_list:
             self.parallelize_samples(samples_list)
-        self.concat_generate_sub_graph()
+        if "extract_sub_graph" in argv:
+            self.concat_generate_sub_graph()
         self.merge_df()
 
     def merge_df(self):
