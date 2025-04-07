@@ -5,15 +5,16 @@ stages:
   - install
   - test
 
-# variables global
+# Variables globales
 variables:
-  DATA_TEST: "/usr/local/gratools/data-gratools" 
+  DATA_TEST: "/usr/local/gratools/data-gratools"
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
-  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT" 
+  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
 
 ############################
-# Template use for all rules
+# Template pour tous les jobs de test
 .template_gratools_test:
+  stage: test
   needs:
     - install
   artifacts:
@@ -22,159 +23,68 @@ variables:
       - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o
     expire_in: 20 days
     when: always
+  script:
+    # Appel de pytest avec les options passées via des variables d'environnement
+    - echo "Running pytest with: --gfa=${INPUT_GRAPH} --command_base='${COMMAND_BASE}' --reference_md5_file='${REFERENCE_MD5_FILE}'"
+    - pytest test_cmd.py --gfa=${INPUT_GRAPH} --command_base="${COMMAND_BASE}" --reference_md5_file="${REFERENCE_MD5_FILE}" -v
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_MERGE_REQUEST_ID
 
-
-.temp_after_script_one_output: &anchor_after_script_one_output
-  # récuperer le fichier de sortie le plus récent
-  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n 1`
-  - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
-  # effectuer la comparaison
-  - diff ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out
-  - echo "Test passed - Output file is correct."
-
-.temp_after_script_one_output_md5sum: &anchor_after_script_one_output_md5sum
-  # récuperer le fichier de sortie le plus récent
-  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n 1`
-  - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
-  # effectuer la comparaison
-  - md5sum ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u
-  - if [ `md5sum -b ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u | wc -l` -eq 1 ]; then
-      echo "Test passed - Output file is correct.";
-    else
-      echo "ERROR:TEST FAILED";
-      exit 0;
-    fi;
-
-
-.temp_after_script_multi_output_md5sum: &anchor_after_script_multi_output_md5sum
-  # récuperer le fichier de sortie le plus récent
-  - i=1;
-  - for file in `ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n ${NUMBER_FILES}`;
-    do
-      OUTPUT_FILE=${DATA_TEST}/Rice/GraTools-output_Og_cactus/${file};
-      echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out]";
-      if [ `md5sum -b ${OUTPUT_FILE} ${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out | cut -d " " -f 1 | sort -u | wc -l` -eq 1 ]; then
-        echo "[TEST] OK:${CI_JOB_NAME}-${i}.out";
-      else
-        echo "ERROR:TEST FAILED";
-        exit 1;
-      fi;
-      i=$((i+1));
-    done;
-
-.temp_after_script_multi_output_diff_with_path: &anchor_after_script_multi_output_diff_with_path
-  # récuperer le fichier de sortie le plus récent
-  - echo "OUTPUTS:$OUTPUTS_PATH"
-  - i=1;
-  - for output in `echo "$OUTPUTS_PATH" | tr "," "\n"`; 
-    do
-      echo "[$output] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out]";
-      diff $output ${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out;
-      i=$((i+1));
-    done;
-
+# Ancres pour les règles et after script (à réutiliser si nécessaire)
 .temp_rules: &anchor_rules
   - if: $CI_PIPELINE_SOURCE == 'web'
   - if: $CI_MERGE_REQUEST_ID
 
-# Functions that should be executed before the build script is run
-############################
-# Functions that should be
-# executed before the build script is run
-before_script:
-  - export PATH="/opt/venv/bin:$PATH"
-  - echo ${CI_PROJECT_DIR}
-  - echo ${CI_COMMIT_REF_NAME}
-  - echo ${CI_PIPELINE_SOURCE}
-  - gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
-  - test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip
-  - (test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo "ERROR:TEST_CI_GRATOOLS NOT FOUND"
-
-############################
-# Test for installation
+# Exécution de l'installation
 install:
   stage: install
   script:
-    # Install test with version check
     - gratools --version
   rules:
     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_MERGE_REQUEST_ID
 
-#test on diff
+############################
+# Jobs de tests par commande
+
+index:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "index -t 6"
+    REFERENCE_MD5_FILE: "md5sum_index.txt"
+  rules:
+    - *anchor_rules
+
+list_samples:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "list_samples --save -t 6"
+    REFERENCE_MD5_FILE: "md5sum_list_samples.txt"
+  rules:
+    - *anchor_rules
+
 list_chr:
   extends: .template_gratools_test
-  stage: test
-  script:
-    - pytest test_cmd.py --gfa=$GFA_FILE --command_base="list_chr --save -t 6" --reference_md5_file="md5sum_list_chr.txt"
-    - *anchor_after_script_one_output
+  variables:
+    COMMAND_BASE: "list_chr --save -t 6"
+    REFERENCE_MD5_FILE: "md5sum_list_chr.txt"
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - *anchor_rules
 
-# COMMENT BY SEB MERGE 7/03
-# TODO: select regions and add new file on drive
-#test one md5sum
-# fix test
+list_chr_full:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "list_chr --save -t 6 --full"
+    REFERENCE_MD5_FILE: "md5sum_list_chr_full.txt"
+  rules:
+    - *anchor_rules
+
 extract_sub_graph:
   extends: .template_gratools_test
-  stage: test
   variables:
-     NUMBER_FILES: 3
-  script:
-    - gratools extract_sub_graph -t 6 -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples
-    - *anchor_after_script_one_output_md5sum
+    COMMAND_BASE: "extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
+    REFERENCE_MD5_FILE: "md5sum_extract.txt"
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
     - *anchor_rules
-
-# COMMENT BY Mourdas
-#test multi md5sum
-# get_fasta:
-#   extends: .template_gratools_test
-#   stage: test
-#   needs:
-#     - extract_sub_graph
-#   variables:
-#     NUMBER_FILES: 2
-#   script:
-#     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-#     - *anchor_after_script_multi_output_md5sum
-#   rules:
-#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#     - *anchor_rules
-
-# COMMENT BY SEB MERGE 7/03
-# TODO: change output file on drive
-#get_fasta:
-#  extends: .template_gratools_test
-#  stage: test
-#  needs:
-#    - extract_sub_graph
-#  variables:
-#    OUTPUTS_PATH: "/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta,/usr/local/gratools/data-gratools/Rice/#Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.gfa.gz"
-#  script:
-#    - echo "$OUTPUTS_PATH"
-#    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-#    - *anchor_after_script_multi_output_diff_with_path
-#  rules:
-#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#    - *anchor_rules
-
-# COMMENT BY Mourdas
-# list_samples:
-#   extends: .template_gratools_test
-#   needs:
-#     - list_chr
-#   stage: test
-#   script:
-#     - gratools list_samples -g $INPUT_GRAPH --verbosity ERROR | sed '1,26d' | tee `dirname $INPUT_GRAPH`/out.txt
-#     - *anchor_after_script_one_output_md5sum
-#   rules:
-#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#     - *anchor_rules
-
