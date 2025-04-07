@@ -17,14 +17,13 @@ variables:
 # before_script: Préparation de l'environnement
 before_script:
   - "export PATH=\"/opt/venv/bin:$PATH\""
-  - "echo Project directory: ${CI_PROJECT_DIR}"
-  - "echo Branch: ${CI_COMMIT_REF_NAME}"
-  - "echo Pipeline source: ${CI_PIPELINE_SOURCE}"
-  - "python3 -m pip install pytest"
+  - "echo \"Project directory: ${CI_PROJECT_DIR}\""
+  - "echo \"Branch: ${CI_COMMIT_REF_NAME}\""
+  - "echo \"Pipeline source: ${CI_PIPELINE_SOURCE}\""
   - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
-#  - "test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip"
-#  - "(test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo 'ERROR:TEST_CI_GRATOOLS NOT FOUND'"
-
+  - "echo \"Installation de GraTools :\""
+  - "python3 -c \"import GraTools; print('GraTools est installé dans :', GraTools.__file__)\""
+  - "python3 -m pip show GraTools"
 
 ############################
 # Template pour tous les jobs de test
