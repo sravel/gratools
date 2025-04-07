@@ -18,7 +18,7 @@ before_script:
   - "echo 'Project directory:' ${CI_PROJECT_DIR}"
   - "echo 'Branch:' ${CI_COMMIT_REF_NAME}"
   - "echo 'Pipeline source:' ${CI_PIPELINE_SOURCE}"
-  -  "python3 -m pip install pytest"
+  - "python3 -m pip install pytest"
   - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
   - "echo 'Installation de GraTools :'"
   - "python3 -c \"import gratools; print('GraTools est installé dans :', gratools.__file__)\""
@@ -40,18 +40,10 @@ before_script:
     when: on_failure
   script:
    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
-   - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
+   - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=\"${INPUT_GRAPH}\" --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
    - "mkdir -p artifacts"
    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e artifacts/"
    - "cp ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o artifacts/"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_MERGE_REQUEST_ID'
-
-# Ancres pour les règles
-.temp_rules: &anchor_rules
-  - if: '$CI_PIPELINE_SOURCE == "web"'
-  - if: '$CI_MERGE_REQUEST_ID'
 
 ############################
 # Job d'installation
@@ -65,7 +57,25 @@ install:
     - if: '$CI_MERGE_REQUEST_ID'
 
 ############################
+# Job pour exécuter tous les tests
+all_tests:
+  stage: test
+  needs:
+    - install
+  script:
+    - echo "Running all tests..."
+    - bash ${GRATOOLS_PATH}/tests/run_tests.sh
+  rules:
+    - if: '$CI_COMMIT_MESSAGE =~ /all_tests/'
+
+####################################
 # Jobs de tests pour chaque commande
+####################################
+# Ancres pour les règles
+.temp_rules: &anchor_rules
+  - if: '$CI_PIPELINE_SOURCE == "web"'
+  - if: '$CI_MERGE_REQUEST_ID'
+  - if: '$CI_COMMIT_MESSAGE =~ /all_tests/'
 
 index:
   extends: .template_gratools_test
