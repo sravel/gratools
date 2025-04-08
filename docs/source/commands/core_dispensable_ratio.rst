@@ -38,14 +38,14 @@ Illustrated Example
 
 .. admonition::  Understanding the Process
 
-   1. **The shared min and specific max options**  The ``--shared_samples_min`` and ``--specific_samples_max`` options specify the amount of individual that the user consider to be the core and dispensable genome.
+   1. **The shared min and specific max options :**  The ``--shared_samples_min`` (``-sh``) and ``--specific_samples_max`` (``-sp``) options specify the number of individuals that the user considers to be the core and dispensable genome.
 
-      .. image:: ../png_files/core_dispensable_ratio_test_2.png
-        :width: 300
-        :alt: Une belle image
+   2. **Input mode :** The user can specify the number or percentage to indicate the amount of individuals. With ``--input_as_percentage``, the user can specify -sh 10 and -sp 90, then the nodes that are in 90% or more individuals of the graphs will be considered in the core genome and those in 10% or less will be in the dispensable genome. With ``--input_as_number`` the user specifies the exact number to consider as the number of individuals that are core and dispensable in the graph.
 
-   2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph. Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
+   3. **Example :** For the command ``Gratools Core_dispensable_ratio --input_in_number --specific_samples_max 2 --shared_samples_min 4``, the minimum number of individuals that the user considers to be the core genome is 4 and the maximum number of individuals that the user considers to be the dispensable genome is 2.
 
       .. image:: ../png_files/core_dispensable_ratio_test.png
-        :width: 300
-        :alt: Une belle image
+        :width: 500
+        :alt: Core_dispensable_ratio command example
+
+   4. **Length filter :** The ``--filter_len`` (``-f``) applies a filter to nodes that are below the value specified by the user in integer format.
