@@ -1,29 +1,29 @@
 # The Docker image that will be used to build your app
 image: registry.forge.ird.fr/diade/gratools/podman/gitlab-runner:0.0.2
 
-#Empeche tout le pipeline de se lancer pour un simple push "normal" (genre mise à jour de readme).
-workflow:
-  rules:
-    - if: '$CI_MERGE_REQUEST_ID'
-      when: always
-    - if: '$CI_COMMIT_MESSAGE =~ /.*TEST.*/'
-      when: always
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-
 stages:
   - install
   - test
 
-# Global variables (les variables statiques restent inchangées)
+# Global regex variables to easily change trigger messages in one place.
 variables:
   DATA_TEST: "/usr/local/gratools/data-gratools"
   INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
 
+# Prevent the whole pipeline from being launched for a normal push (e.g. README update)
+workflow:
+  rules:
+    - if: '$CI_MERGE_REQUEST_ID'
+      when: always
+    - if: "$CI_COMMIT_MESSAGE =~ /.*TEST.*/"
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+
 ############################
-# before_script: Préparation de l'environnement
+# before_script: Environment preparation
 before_script:
   - "export PATH=\"/opt/venv/bin:$PATH\""
   - "echo 'Project directory:' ${CI_PROJECT_DIR}"
@@ -32,14 +32,81 @@ before_script:
   - "python3 -m pip install pytest"
   - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
   - "echo 'Installation de GraTools :'"
-  - "python3 -c \"import gratools; print('GraTools est installé dans :', gratools.__file__)\""
+  - "python3 -c \"import gratools; print('GraTools is installed in:', gratools.__file__)\""
   - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
   - "export MD5_DIR=${GRATOOLS_PATH}/tests"
   - "echo 'GraTools installation directory:' $GRATOOLS_PATH"
   - "echo 'MD5 directory:' $MD5_DIR"
 
+####################################
+# Common rule anchors for all jobs
+####################################
+# Each anchor below defines one condition. If you need to change the commit message trigger, update REGEX_TEST or REGEX_QUICK above.
+
+.mr_rule: &mr_rule
+  if: '$CI_MERGE_REQUEST_ID'
+  when: always
+
+.test_rule: &test_rule
+  if: '$CI_COMMIT_MESSAGE =~ /.*TEST.*/'
+  when: always
+
+.web_rule: &web_rule
+  if: '$CI_PIPELINE_SOURCE == "web"'
+  when: always
+
+.quick_disable: &quick_disable
+  if: '$CI_COMMIT_MESSAGE =~ /.*quick_tests.*/'   # disable individual tests if quick_tests is present
+  when: never
+
+# Anchor for install (note: no quick_disable here, install must run always if conditions are met)
+.install_rules: &install_rules
+  - *mr_rule
+  - *test_rule
+  - *web_rule
+  - when: never  # fallback: disable for all other cases
+
+# Anchor for quick_tests job rules
+.quick_tests_rules: &quick_tests_rules
+  - if: '$CI_COMMIT_MESSAGE =~ /.*quick_tests.*/'
+    when: always
+  - when: never
+
+# Anchor for individual tests job rules: include a disable rule if quick_tests is present
+.individual_test_rules: &individual_test_rules
+  - *quick_disable
+  - *mr_rule
+  - *test_rule
+  - *web_rule
+  - when: never
+
+####################################
+# Jobs definitions
+####################################
+
 ############################
-# Template pour tous les jobs de test
+# Install job
+install:
+  stage: install
+  script:
+    - gratools --version
+  rules:
+    - *install_rules
+
+############################
+# Quick tests job: runs only if the commit message contains "quick_tests"
+quick_tests:
+  stage: test
+  script:
+    - echo "Running all tests..."
+    - bash ${GRATOOLS_PATH}/tests/run_tests.sh
+  rules:
+    - *quick_tests_rules
+
+############################
+# Individual test jobs (using .template_gratools_test)
+############################
+# Template for all test jobs (individual tests)
 .template_gratools_test:
   stage: test
   needs:
@@ -50,56 +117,10 @@ before_script:
     expire_in: 20 days
     when: on_failure
   script:
-   - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
-   - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=\"${INPUT_GRAPH}\" --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
-   - "mkdir -p ${CI_PROJECT_DIR}/artifacts"
-   - "cp -r ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ ${CI_PROJECT_DIR}/artifacts/"
-
-############################
-# Job d'installation
-install:
-  stage: install
-  script:
-    - gratools --version
-  rules:
-    - if: '$CI_MERGE_REQUEST_ID'       # Merge Request → toujours
-      when: always
-    - if: '$CI_COMMIT_MESSAGE =~ /.*TEST.*/'  # Message contenant "TEST"
-      when: always
-    - if: '$CI_PIPELINE_SOURCE == "web"'       # Lancement manuel via l’UI
-      when: always
-    - when: never # désactiver ce job pour tout autre cas non précisé
-
-############################
-# Job pour exécuter tous les tests
-one_tests:
-  stage: test
-  needs:
-    - install
-  script:
-    - echo "Running all tests..."
-    - bash ${GRATOOLS_PATH}/tests/run_tests.sh
-  rules:
-    - if: '$CI_COMMIT_MESSAGE =~ /one_tests/'
-      when: always
-    - when: never # désactiver ce job pour tout autre cas non précisé
-
-####################################
-# Jobs de tests pour chaque commande
-####################################
-# Ancres pour les règles
-.temp_rules: &anchor_rules
-  - if: '$CI_COMMIT_MESSAGE =~ /one_tests/' # désactive les tests individuels si one_tests est présent
-    when: never
-  - if: '$CI_MERGE_REQUEST_ID'       # Merge Request → toujours
-    when: always
-  - if: '$CI_COMMIT_MESSAGE =~ /.*TEST.*/'  # Message contenant "TEST"
-    when: always
-  - if: '$CI_PIPELINE_SOURCE == "web"'       # Lancement manuel via l’UI
-    when: always
-  - when: never # fallback : tout le reste est ignoré
-
-
+    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
+    - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=\"${INPUT_GRAPH}\" --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
+    - "mkdir -p ${CI_PROJECT_DIR}/artifacts"
+    - "cp -r ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ ${CI_PROJECT_DIR}/artifacts/"
 
 index:
   extends: .template_gratools_test
@@ -107,7 +128,7 @@ index:
     COMMAND_BASE: "index -t 6"
     REFERENCE_MD5_FILE: "md5sum_index.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
 
 list_samples:
   extends: .template_gratools_test
@@ -115,7 +136,7 @@ list_samples:
     COMMAND_BASE: "list_samples --save -t 6"
     REFERENCE_MD5_FILE: "md5sum_list_samples.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
 
 list_chr:
   extends: .template_gratools_test
@@ -123,7 +144,7 @@ list_chr:
     COMMAND_BASE: "list_chr --save -t 6"
     REFERENCE_MD5_FILE: "md5sum_list_chr.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
 
 list_chr_full:
   extends: .template_gratools_test
@@ -131,7 +152,7 @@ list_chr_full:
     COMMAND_BASE: "list_chr --save -t 6 --full"
     REFERENCE_MD5_FILE: "md5sum_list_chr_full.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
 
 extract_sub_graph:
   extends: .template_gratools_test
@@ -139,7 +160,7 @@ extract_sub_graph:
     COMMAND_BASE: "extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
     REFERENCE_MD5_FILE: "md5sum_extract.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
 
 get_fasta:
   extends: .template_gratools_test
@@ -147,4 +168,4 @@ get_fasta:
     COMMAND_BASE: "get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
     REFERENCE_MD5_FILE: "md5sum_get_fasta.txt"
   rules:
-    - *anchor_rules
+    - *individual_test_rules
