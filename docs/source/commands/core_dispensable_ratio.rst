@@ -44,7 +44,7 @@ Illustrated Example
 
    3. **Example :** For the command ``Gratools Core_dispensable_ratio --input_in_number --specific_samples_max 2 --shared_samples_min 4``, the minimum number of individuals that the user considers to be the core genome is 4 and the maximum number of individuals that the user considers to be the dispensable genome is 2.
 
-      .. image:: ../png_files/core_dispensable_ratio_test.png
+      .. image:: ../png_files/core_dispensable_ratio_diagram.png
         :width: 500
         :alt: Core_dispensable_ratio command example
 
