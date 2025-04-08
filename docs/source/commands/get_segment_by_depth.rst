@@ -18,7 +18,7 @@ Usage Examples
 --------------
 
 List nodes shared between percentages or numbers of individuals
-......................................................
+...............................................................
 
 .. code-block:: bash
 
@@ -32,23 +32,18 @@ Illustrated Example
 
 .. admonition::  Understanding the Process
 
-   1. **Linear Reference:**  The ``--sample`` and ``--chr`` options specify the linear reference genome and chromosome.  ``--start`` and ``--end`` define the region of interest.
+   1. **Input mode :** The user can specify the number or percentage to indicate the amount of individuals. With ``--input_as_percentage``, the user can specify -min 0 and -max 20, then the nodes that are in 20% or less individuals of the graph will be extract as a list. With ``--input_as_number`` the user specifies the exact low and up number of individuals that nodes are shared in will be extract.
 
-      .. graphviz:: ../dot_files/sequences.dot
+   2. **Get the segments in core genome:** The following command ``get_segment_by_depth --input_as_number –low 4 –up 6`` will extract nodes that are shared between 4 and 6 individuals in the graph.
 
-   2. **Get the segments in core genome:** The following command ``get_segment_by_depth --input_as_number –min 4 –max 6`` 
-
-      .. image:: ../png_files/get_segment_diagram_1.png.png
+      .. image:: ../png_files/get_segment_diagram_2.png
         :width: 500
-        :alt: Core_dispensable_ratio command example
+        :alt: get_segment command example 1
 
-   3. **Get the segments in dispensable genome:** ``get_fasta`` follows the paths in the graph corresponding to the specified region, generating a FASTA sequence for each selected sample.  The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=4`, and `end=18`.
+   3. **Get the segments in dispensable genome:** The following command ``get_segment_by_depth --input_as_number –low 0 –up 2`` will extract nodes that are shared between 0 and 2 individuals in the graph.
 
-      .. image:: ../png_files/get_segment_diagram_2.png.png
+      .. image:: ../png_files/get_segment_diagram_1.png
         :width: 500
-        :alt: Core_dispensable_ratio command example
+        :alt: get_segment command example 2
 
-
-   The following diagram illustrates how the linear reference guides sequence extraction from the pangenome graph:
-
-      .. graphviz:: ../dot_files/sub_sequences.dot
+   4. **Length filter :** The ``--filter_len`` (``-f``) applies a filter to nodes that are below the value specified by the user in integer format.
