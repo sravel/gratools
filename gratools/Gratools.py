@@ -182,8 +182,6 @@ class Gratools:
             self.logger.info(f"Suffix use: {self.suffix}")
         if merge_log:
             self.logger.info(f"{merge_log}")
-        else:
-            self.logger.info(f"Close two regions merge value: {self.merge}")
 
         self._check_bedtools_avail()
         self._check_gratools_files()
@@ -283,7 +281,7 @@ class Gratools:
         if self.merge == -1:
             self.merge = int(((self.stop_query - self.start_query)*10)/100)    # use 10 % of query size
             return f"Close two regions merge value: {self.merge} [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
-        return None
+        return f"Close two regions merge value: {self.merge}"
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
@@ -599,7 +597,8 @@ class Gratools:
         )
         if samples_list:
             self.parallelize_samples(samples_list)
-        if "extract_sub_graph" in argv:
+
+        if "extract_sub_graph" in ' '.join(argv):
             self.concat_generate_sub_graph()
         self.merge_df()
 
