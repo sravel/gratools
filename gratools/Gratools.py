@@ -899,11 +899,11 @@ class Gratools:
         total_samples = len(self.get_sample_names)
 
         # Get dict infos of segments and percent shared nodes
-        segments = bam.get_segment_by_depth(
+        segments, sample_loc_by_segement = bam.get_segment_by_depth(
             total_samples, input_as_number, lower_bound, upper_bound, filter_len
         )
 
-        return segments
+        return segments, sample_loc_by_segement
 
     def display_segment_by_depth(
         self, input_as_number, lower_bound, upper_bound, filter_len, output_file
@@ -917,7 +917,7 @@ class Gratools:
             upper_bound (int): Upper bound of the interval.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_segment_by_depth(
+        segments, _ = self.get_segment_by_depth(
             input_as_number, lower_bound, upper_bound, filter_len
         )
 
