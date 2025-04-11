@@ -30,16 +30,32 @@ def main_command(ctx):
          no_args_is_help=True)
 @option_group("Index Options",
               *option_GFA[:-2],
-              option('--index_links/--no_index_links', is_flag=True, default=False, show_default=True,
-                             help='index links to database for PG_stats tools')
               )
 @common_options_decorator
 @click.pass_context
 def index(ctx, **kwargs):
     Gratools(gfa_path=kwargs.get('gfa'),
              threads=kwargs.get('threads'),
+             meta=kwargs)
+
+
+@command("stats", cls=CustomCommand,
+         short_help="Read GFA file and calculate some statistiques",
+         help="""Generate stats for a GFA file.
+                 For more details, see the full documentation:
+                 https://gratools.readthedocs.io/en/latest/commands/stats.html""",
+         no_args_is_help=True)
+@option_group("Index Options",
+              *option_GFA[:-2],
+              )
+@common_options_decorator
+@click.pass_context
+def stats(ctx, **kwargs):
+    gfa = Gratools(gfa_path=kwargs.get('gfa'),
+             threads=kwargs.get('threads'),
              index_links=kwargs.get('index_links'),
              meta=kwargs)
+    gfa.display_stats()
 
 # ==========================
 # SECTIONS AND REGISTRY
@@ -48,6 +64,7 @@ main_command.section('GFA content info', list_samples, list_chr)
 main_command.section('GFA extract', extract_sub_graph, get_fasta)
 main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, get_segment_by_depth)
 main_command.add_command(index)
+main_command.add_command(stats)
 main_command.add_command(shell_completion)
 main_command.add_command(secret_command)
 

@@ -108,7 +108,7 @@ class Gratools:
     gzip_gfa: bool = False
     merge: int = None
     meta: dict = field(default_factory=dict, repr=False)
-    index_links :bool = False
+    index_links :bool = True
     debug: bool = False
 
 
@@ -176,6 +176,7 @@ class Gratools:
 
         self.bam_segments_file = self.bam_path / f"{self.gfa_name}.bam"
         self.header_gfa_file = self.index_path / f"header_{self.gfa_name}.txt"
+        self.stats_gfa_file = self.index_path / f"stats_{self.gfa_name}.txt"
         self.samples_chrom_path = self.index_path / "samples_chrom.txt"
 
         if self.suffix:
@@ -263,6 +264,14 @@ class Gratools:
                     f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
             elif (
+                not self.stats_gfa_file.exists()
+                or self.stats_gfa_file.stat().st_size == 0
+            ):
+                rmtree(self.index_path)
+                self.logger.error(
+                    f"Stats file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
+                )
+            elif (
                 not self.samples_chrom_path.exists()
                 or self.samples_chrom_path.stat().st_size == 0
             ):
@@ -338,6 +347,26 @@ class Gratools:
             self.logger.error(
                 f"Chromosome '{chrom}' not found in sample '{sample}'. Available: {list(self.dict_samples_chrom[sample].keys())}"
             )
+    def get_stats(self):
+        """Get gfa stats"""
+        return pd.read_csv(self.stats_gfa_file, sep="\t", header=0)
+
+    def display_stats(self):
+        # Créer une table rich
+        from rich import box
+        df_stats = self.get_stats()
+        table = Table(title="GFA Statistics", box=box.ROUNDED)
+
+        # Ajouter les colonnes à la table
+        table.add_column("Metric", justify="left", style="cyan")
+        table.add_column("Value", justify="left", style="magenta")
+
+        # Ajouter les lignes à la table
+        for index, row in df_stats.iterrows():
+            table.add_row(row['Metric'], str(row['Value']))
+
+        # Afficher la table
+        shared_console.print(table)
 
     def get_chromosome_size(self, sample, chrom):
         """Get the size of the chromosome for a given sample."""
