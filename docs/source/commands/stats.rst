@@ -4,7 +4,7 @@ gratools stats
 ===============
 
 .. contents:: Table of Contents
-   :depth: 2
+   :depth: 3
    :backlinks: entry
 
 Options
