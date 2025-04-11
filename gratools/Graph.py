@@ -3,6 +3,8 @@ from collections import defaultdict, OrderedDict, Counter
 from pathlib import Path
 from dataclasses import dataclass, field
 import gzip
+from unittest.mock import inplace
+
 from rich import print
 from pysam import AlignmentFile, AlignedSegment, qualitystring_to_array, index, view
 import tempfile
@@ -17,6 +19,7 @@ import sqlite3
 from .logger_config import shared_console
 from rich.table import Table
 from datetime import datetime
+import numpy as np
 
 
 def human_sort_key(s):
@@ -602,15 +605,26 @@ class GFA:
     found_minigraph: bool = False
     index_links: bool = True
     db_links: GfaDatabase = None
-    # Comptages pour statistiques (initialement à zéro)
+
+    # Comptages et accumulations pour statistiques
     segment_count = 0
     total_segment_length = 0
     link_count = 0
-    sum_rank0_length = 0
-    max_path_rank = 0
     degrees = defaultdict(int)
-    path_count = 0
-    isolated_segments = set()  # on ajoutera tous les segments ici et on retirera ceux connectés
+    walks_count = 0
+    max_walk_rank = 0
+    sum_rank0_length = 0
+    input_genome_size = 0  # Cumul de la taille de tous les chemins (paths)
+    walks_info = []  # Liste des infos sur chaque chemin (dict avec nom, taille, nombre de nœuds)
+
+    # Compteurs pour links spécifiques
+    inverted_links_count = 0
+    negative_links_count = 0
+    self_links_count = 0
+
+    # Pour suivre les segments n'ayant jamais été connectés
+    isolated_segments = set()  # On ajoute chaque segment et on retire s'il est connecté
+
     def __post_init__(self):
         """Initialize paths and directories, then parse the GFA file and tag the BAM file."""
         start_time = datetime.now()
@@ -662,6 +676,7 @@ class GFA:
         if self.index_links and self.db_links is not None:
             # Création des index après les insertions pour améliorer les performances des requêtes
             self.db_links.create_indexes()
+            self.logger.info(f"Save database links to {self.db_file_path.name}")
             # On peut garder la DB ouverte pour la connectivité
         self.compute_statistics()
         self.db_links.close()
@@ -692,7 +707,6 @@ class GFA:
     def save_samples_bed(self):
         """Save and sort the sample segments in a BED file."""
         nb_bed = len(self.dict_samples_bed)
-        self.logger.info(f"Sorting samples chromosomes, and segments in {nb_bed} BED file")
         # Initialize the progress bar
         task_id = self.progress.add_task(
             f"GFA parsing progress: Sorting samples chromosomes, and segments in {nb_bed} BED file", total=nb_bed,
@@ -772,11 +786,10 @@ class GFA:
                         # Lorsqu'un lien est traité, les segments sont considérés connectés
                         self.isolated_segments.discard(link.seg_id_1)
                         self.isolated_segments.discard(link.seg_id_2)
-                        if self.index_links:
-                            links_batch.add(link)
-                            if len(links_batch) >= batch_size:
-                                self.db_links.batch_insert_links(links_batch)
-                                links_batch = set()
+                        links_batch.add(link)
+                        if len(links_batch) >= batch_size:
+                            self.db_links.batch_insert_links(links_batch)
+                            links_batch = set()
                 elif line.startswith("W"):
                     self._parse_walk_line(line)
         self.progress.remove_task(task_id)
@@ -799,46 +812,53 @@ class GFA:
         if "MINIGRAPH" in sample_name.upper():
             self.found_minigraph = True
             return
-        # Ensure the sample and chromosome entries exist in the dictionary
-        if sample_name not in self.dict_samples_chrom:
-            self.dict_samples_chrom[sample_name] = {}
-        if chromosome_name not in self.dict_samples_chrom[sample_name]:
-            self.dict_samples_chrom[sample_name][chromosome_name] = []
 
-        # Add the chromosome range to the sample's chromosome dictionary
-        chrom_range = f"{chromosome_start}\t{chromosome_stop}"
-        self.dict_samples_chrom[sample_name][chromosome_name].append(chrom_range)
-        segment_start_chr = int(chromosome_start)
+        # Ensure that sample/chromosome entries exist using setdefault
+        self.dict_samples_chrom.setdefault(sample_name, {}).setdefault(chromosome_name, []).append(
+            f"{chromosome_start}\t{chromosome_stop}")
 
-        # Mise à jour des statistiques spécifiques aux walks
-        # (Les traitements des segments du chemin sont appliqués dans la boucle ci-dessous)
-        segments_in_path = segments_order.replace('>', ',+').replace('<', ',-').split(",")[1:]  # Ignorer la première valeur si nécessaire
-        self.path_count += 1
-        # Ajout de la longueur du segment en rang 0 (si connu)
-        first_seg = segments_in_path[0].strip("+-")
+        # Convert starting chromosome coordinate to int
+        seg_start_chr = int(chromosome_start)
 
+        # Process the segments in the path.
+        # Replace '>' with ',+' and '<' with ',-', then split on commas.
+        # Here, we ignore the first element if needed.
+        segments = segments_order.replace('>', ',+').replace('<', ',-').split(",")[1:]
+        current_rank = len(segments)
+        self.walks_count += 1
+        if current_rank > self.max_walk_rank:
+            self.max_walk_rank = current_rank
+
+        # Add the length of the segment at rank 0 (if available)
+        first_seg = segments[0].strip("+-")
         if first_seg in self.dict_segments_size:
             self.sum_rank0_length += self.dict_segments_size[first_seg]
-        # Mise à jour pour chaque segment dans le chemin (permet éventuellement de compléter self.dict_segments_samples)
-        for seg_id in segments_in_path:
-            seg_id_only = seg_id.strip("+-")
-            # Ensure the segment entry exists in the segments dictionary
-            if seg_id_only not in self.dict_segments_samples:
-                self.dict_segments_samples[seg_id_only] = []
-            self.dict_segments_samples[seg_id_only].append(f"{sample_name};{chromosome_name};{haplotype_index}")
 
-            segment_size = self.dict_segments_size[seg_id_only]
-            segment_stop_chr = segment_start_chr + segment_size
+        # Open the BED file for the sample only once, if not already open.
+        bed_file = self.dict_samples_bed.setdefault(sample_name, open(self.bed_path / f"{sample_name}.bed", "a"))
 
-            line_bed = f"{chromosome_name}\t{segment_start_chr}\t{segment_stop_chr}\t{seg_id}\t{chromosome_start}:{chromosome_stop}\t{haplotype_index}"
-            # Open the file in append mode if not already done
-            if sample_name not in self.dict_samples_bed:
-                self.dict_samples_bed[sample_name] = open(self.bed_path / f"{sample_name}.bed", "a")
-            # Write the line to the corresponding sample file
-            self.dict_samples_bed[sample_name].write(f"{line_bed}\n")
+        # Loop through each segment in the path and update statistics and BED file
+        walk_length = 0
+        for seg in segments:
+            seg_only = seg.strip("+-")
+            # Update dict_segments_samples: list of occurrences per segment.
+            self.dict_segments_samples.setdefault(seg_only, []).append(
+                f"{sample_name};{chromosome_name};{haplotype_index}")
+            # Get segment size (default to 0 if unknown)
+            seg_size = self.dict_segments_size.get(seg_only, 0)
+            walk_length += seg_size
+            seg_stop_chr = seg_start_chr + seg_size
+            # Create the BED line
+            line_bed = f"{chromosome_name}\t{seg_start_chr}\t{seg_stop_chr}\t{seg}\t{chromosome_start}:{chromosome_stop}\t{haplotype_index}"
+            bed_file.write(line_bed + "\n")
+            seg_start_chr = seg_stop_chr
 
-            segment_start_chr = segment_stop_chr
-
+        self.input_genome_size += walk_length
+        self.walks_info.append({
+            "Path": f"{sample_name}_{chromosome_name}_{haplotype_index}",
+            "Sequence [bp]": walk_length,
+            "Segments": current_rank
+        })
     def _parse_link_line(self, line):
         """Build a dictionary to store the links between segments in a GFA file."""
         parts = line.split("\t")
@@ -847,11 +867,16 @@ class GFA:
         type_line, seg_id_1, orient_char_1, seg_id_2, orient_char_2, *rest = parts
         # Update the line type counter
         self.line_type_counts[type_line] += 1
-        if not self.index_links:
-            return
         # Convertir les orientations en entier : 1 pour "+" et -1 pour "-"
         orient_seg_1 = 1 if orient_char_1 == "+" else -1
         orient_seg_2 = 1 if orient_char_2 == "+" else -1
+        # Comptabiliser les links spécifiques
+        if seg_id_1 == seg_id_2:
+            self.self_links_count += 1
+        if orient_seg_1 * orient_seg_2 < 0:
+            self.inverted_links_count += 1
+        if orient_seg_1 == -1 and orient_seg_2 == -1:
+            self.negative_links_count += 1
         # On définit l'orientation clé identique à l'orientation (à adapter si besoin.)
         return LinkInfo(seg_id_1, orient_seg_1, orient_seg_1, seg_id_2, orient_seg_2, orient_seg_2)
 
@@ -944,18 +969,139 @@ class GFA:
         cursor.execute(query, (start_seg,))
         return set(row[0] for row in cursor.fetchall())
 
+    # def compute_statistics(self):
+    #     """
+    #     Retourne un dictionnaire contenant l'ensemble des statistiques calculées
+    #     pendant le parsing (sans avoir à re-parcourir le fichier).
+    #     La connectivité est calculée via une requête SQL récursive si l'indexation est activée.
+    #     """
+    #     self.logger.info("Computing statistics")
+    #     avg_segment_length = self.total_segment_length / self.segment_count if self.segment_count else 0
+    #     avg_degree = (2 * self.link_count) / self.segment_count if self.segment_count else 0
+    #     max_degree = max(self.degrees.values()) if self.degrees else 0
+    #
+    #     # Connectivité (uniquement si l'index DB est activée)
+    #     components = []
+    #     if self.index_links and self.db_links is not None:
+    #         visited = set()
+    #         for seg in self.dict_segments_size.keys():
+    #             if seg not in visited:
+    #                 comp = self._get_connected_component(seg)
+    #                 components.append(comp)
+    #                 visited.update(comp)
+    #         num_connected_components = len(components)
+    #         largest_cc_length = max((sum(self.dict_segments_size[s] for s in comp) for comp in components), default=0)
+    #         largest_comp = max(components, key=lambda comp: len(comp)) if components else set()
+    #         disconnected_components = [comp for comp in components if comp != largest_comp]
+    #         num_disconnected_components = len(disconnected_components)
+    #         total_length_disconnected = sum(
+    #             sum(self.dict_segments_size[s] for s in comp) for comp in disconnected_components)
+    #     else:
+    #         num_connected_components = 0
+    #         largest_cc_length = 0
+    #         num_disconnected_components = 0
+    #         total_length_disconnected = 0
+    #
+    #     dead_ends = sum(1 for d in self.degrees.values() if d == 1)
+    #     num_isolated_components = len(self.isolated_segments)
+    #     num_bubbles = 0  # Détection de bubbles non implémentée ici
+    #
+    #     # Regroupement des statistiques par catégorie
+    #     stats = {
+    #         "Segments": {
+    #             "Segments Count": self.segment_count,
+    #             "Total Segment Length": self.total_segment_length,
+    #             "Average Segment Length": avg_segment_length,
+    #             "Sum of Rank-0 Segment Lengths": self.sum_rank0_length,
+    #         },
+    #         "Links": {
+    #             "Links Count": self.link_count,
+    #             "Max Degree": max_degree,
+    #             "Average Degree": avg_degree,
+    #         },
+    #         "Walks": {  # Anciennement "Paths"
+    #             "Walks Count": self.walks_count,
+    #             "Max Walk Rank": self.max_walk_rank,
+    #         },
+    #         "Graph Structure": {
+    #             "Connected Components Count": num_connected_components,
+    #             "Largest Connected Component Length": largest_cc_length,
+    #             "Dead Ends Count": dead_ends,
+    #             "Disconnected Components Count": num_disconnected_components,
+    #             "Total Length of Disconnected Components": total_length_disconnected,
+    #             "Isolated Components Count": num_isolated_components,
+    #         }
+    #     }
+    #     # Aplatir les stats groupées pour construire un DataFrame
+    #     flat_stats = [
+    #         (group, metric, value)
+    #         for group, metrics in stats.items()
+    #         for metric, value in metrics.items()
+    #     ]
+    #     df_stats = DataFrame(flat_stats, columns=['Category', 'Metric', 'Value'])
+    #     df_stats['Value'] = df_stats['Value'].round(2)
+    #     df_stats.to_csv(self.stats_file, sep="\t", index=False)
+    #
+    #     self.logger.info(f"Saved categorized statistics to {self.stats_file.name}")
+
+
     def compute_statistics(self):
         """
-        Retourne un dictionnaire contenant l'ensemble des statistiques calculées
-        pendant le parsing (sans avoir à re-parcourir le fichier).
-        La connectivité est calculée via une requête SQL récursive si l'indexation est activée.
+        Retourne un dictionnaire contenant l'ensemble des statistiques calculées pendant le parsing,
+        réparties par catégories. Certaines statistiques additionnelles sont calculées ici.
         """
         self.logger.info("Computing statistics")
         avg_segment_length = self.total_segment_length / self.segment_count if self.segment_count else 0
         avg_degree = (2 * self.link_count) / self.segment_count if self.segment_count else 0
         max_degree = max(self.degrees.values()) if self.degrees else 0
 
-        # Connectivité (uniquement si l'index DB est activée)
+        # Graph basic stats
+        ne_ratio = self.segment_count / self.link_count if self.link_count else 0
+        # Graph size [bp] = total segment length
+        graph_size = self.total_segment_length
+        # Input genomes size [bp] = total sequence of all paths
+        input_genome_size = self.input_genome_size
+        compress_ratio = input_genome_size / graph_size if graph_size else 0
+
+        # Segment length: average and median
+        node_lengths = list(self.dict_segments_size.values())
+        median_node_length = np.median(node_lengths) if node_lengths else 0
+
+        # Top 5% node lengths
+        if node_lengths:
+            top5_count = max(1, int(0.05 * len(node_lengths)))
+            top5_nodes = sorted(node_lengths, reverse=True)[:top5_count]
+            avg_top5_length = np.mean(top5_nodes)
+            median_top5_length = np.median(top5_nodes)
+        else:
+            avg_top5_length = median_top5_length = 0
+
+        # Histogram: Définir quelques bins simples
+        bins = [0, 500, 1000, 2000, float('inf')]
+        bin_labels = ["0-500", "500-1000", "1000-2000", "2000+"]
+        hist, _ = np.histogram(node_lengths, bins=bins)
+        bin_counts = dict(zip(bin_labels, hist))
+
+        # Similarity & Depth: pour chaque node, similarity = nombre de samples uniques, depth = nombre total d'occurrences
+        similarities = []
+        depths = []
+        for seg, samples in self.dict_segments_samples.items():
+            similarities.append(len(set(samples)))
+            depths.append(len(samples))
+        sim_mean = np.mean(similarities) if similarities else 0
+        sim_median = np.median(similarities) if similarities else 0
+        sim_std = np.std(similarities) if similarities else 0
+        depth_mean = np.mean(depths) if depths else 0
+        depth_median = np.median(depths) if depths else 0
+        depth_std = np.std(depths) if depths else 0
+
+        # Graph density: pour un graphe non orienté
+        if self.segment_count > 1:
+            graph_density = (2 * self.link_count) / (self.segment_count * (self.segment_count - 1))
+        else:
+            graph_density = 0
+
+        # Connectivité via DB (si activée)
         components = []
         if self.index_links and self.db_links is not None:
             visited = set()
@@ -979,31 +1125,71 @@ class GFA:
 
         dead_ends = sum(1 for d in self.degrees.values() if d == 1)
         num_isolated_components = len(self.isolated_segments)
-        num_bubbles = 0  # Détection de bubbles non implémentée ici
 
+        # Regroupement des statistiques par catégories
         stats = {
-            "Segments Count": self.segment_count,
-            "Total Segment Length": self.total_segment_length,
-            "Average Segment Length": avg_segment_length,
-            "Links Count": self.link_count,
-            "Max Path Rank": self.max_path_rank,
-            "Sum of Rank-0 Segment Lengths": self.sum_rank0_length,
-            "Max Degree": max_degree,
-            "Paths Count": self.path_count,
-            "Average Degree": avg_degree,
-            "Connected Components Count": num_connected_components,
-            "Largest Connected Component Length": largest_cc_length,
-            "Dead Ends Count": dead_ends,
-            "Disconnected Components Count": num_disconnected_components,
-            "Total Length of Disconnected Components": total_length_disconnected,
-            "Isolated Components Count": num_isolated_components,
+            "Graph Stats": {
+                "Walks Count": self.walks_count,
+                "Samples Count": len(self.dict_samples_chrom),
+                "Segments Count": self.segment_count,
+                "Links Count": self.link_count,
+                "N/E Ratio": ne_ratio,
+                "Graph Size [bp]": graph_size,
+                "Input Genomes Size [bp]": input_genome_size,
+                "Compress Ratio": compress_ratio,
+                "Graph Density": graph_density,
+            },
+            "Segment Stats": {
+                "Average Segment Length": avg_segment_length,
+                "Median Segment Length": median_node_length,
+                "Top 5% Avg Segment Length": avg_top5_length,
+                "Top 5% Median Segment Length": median_top5_length,
+            },
+            "Bins (Segment Length)": bin_counts,
+            "Similarity & Depth": {
+                "Similarity Mean": sim_mean,
+                "Similarity Median": sim_median,
+                "Similarity Std": sim_std,
+                "Depth Mean": depth_mean,
+                "Depth Median": depth_median,
+                "Depth Std": depth_std,
+            },
+            "Links Stats": {
+                "Max Degree": max_degree,
+                "Average Degree": avg_degree,
+                "Inverted Links": self.inverted_links_count,
+                "Negative Links": self.negative_links_count,
+                "Self Links": self.self_links_count,
+            },
+            "Graph Structure": {
+                "Connected Components Count": num_connected_components,
+                "Largest Connected Component Length": largest_cc_length,
+                "Dead Ends Count": dead_ends,
+                "Disconnected Components Count": num_disconnected_components,
+                "Total Length of Disconnected Components": total_length_disconnected,
+                "Isolated Components Count": num_isolated_components,
+            }
         }
-        # Créer un DataFrame à partir du dictionnaire
-        df_stats = DataFrame(list(stats.items()), columns=['Metric', 'Value'])
-        # Arrondir les valeurs à deux décimales
-        df_stats['Value'] = df_stats['Value'].round(2)
-        df_stats.to_csv(self.stats_file, header=True, sep="\t", index=False)
-        self.logger.info(f"Save statistics on file {self.stats_file.name}")
+
+        # Aplatir le dictionnaire pour construire un DataFrame
+        flat_stats = []
+        for category, metrics in stats.items():
+            if isinstance(metrics, dict):
+                for metric, value in metrics.items():
+                    flat_stats.append((category, metric, value))
+            else:
+                flat_stats.append((category, "", metrics))
+        df_stats = DataFrame(flat_stats, columns=['Category', 'Metric', 'Value'])
+
+        # Appliquer un format intelligent directement sur la colonne 'Value'
+        df_stats['Value'] = df_stats['Value'].apply(
+            lambda x: f"{x:.2e}" if isinstance(x, (int, float)) and x < 1e-3 else f"{x:.2f}" if isinstance(x, (
+            int, float)) else x
+        )
+
+        df_stats.to_csv(self.stats_file, sep="\t", index=False)
+        self.logger.info(f"Saved categorized statistics to {self.stats_file.name}")
+        return stats
 
 @dataclass
 class GratoolsBam:
@@ -1262,16 +1448,16 @@ class GratoolsBam:
                 self.progress.advance(task_id, advance=1)
 
         # Create and save DataFrame for sample count info
-        df_samples = DataFrame(list(dico_count_samples.items()), columns=['Node_depth', 'Segments'])
+        df_samples = DataFrame(list(dico_count_samples.items()), columns=['Segment_depth', 'Segments'])
         df_samples['Percentage'] = (df_samples['Segments'] / df_samples['Segments'].sum()) * 100
 
         df_samples_filtered = DataFrame(list(dico_count_samples_filtered.items()),
-                                        columns=['Node_depth', 'Filtered_Segments'])
-        df_samples = df_samples.merge(df_samples_filtered, on='Node_depth', how='outer').fillna(0)
+                                        columns=['Segment_depth', 'Filtered_Segments'])
+        df_samples = df_samples.merge(df_samples_filtered, on='Segment_depth', how='outer').fillna(0)
         df_samples['Filtered_Percentage'] = (df_samples['Filtered_Segments'] / df_samples[
             'Filtered_Segments'].sum()) * 100
 
-        df_samples_sorted = df_samples.sort_values(by='Node_depth').reset_index(drop=True)
+        df_samples_sorted = df_samples.sort_values(by='Segment_depth').reset_index(drop=True)
         samples_info_file = self.works_path.joinpath(f'{self.gfa_name}_node_depth_filtered_{filter_len}_stat_samples{self.suffix}.csv')
         self.logger.info(f"Saving segments samples info to {samples_info_file}")
         df_samples_sorted.to_csv(samples_info_file, index=False)

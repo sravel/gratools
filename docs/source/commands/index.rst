@@ -25,9 +25,4 @@ Usage Examples
     $ gratools index -g Og_cactus.gfa.gz
 
 
-* If you want to used `GraDiv <https://forge.ird.fr/phim/pg-stats>`_ you need to add --index_links option
-
-.. code-block:: bash
-
-    $ gratools index -g Og_cactus.gfa.gz --index_links
 
