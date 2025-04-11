@@ -131,7 +131,6 @@ class Gratools:
             self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
         self.works_path.mkdir(parents=True, exist_ok=True)
 
-
         # update log path to outdir
         if not self.meta.get('log_path', None):
             self.meta['log_path'] = self.works_path
@@ -241,7 +240,7 @@ class Gratools:
                 f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.index_path}"
             )
             try:
-                GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
+                GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=True)
             except Exception as e:
                 rmtree(self.index_path)
                 self.logger.error(f"{e}\nAuto-clean up Gratools files: {self.index_path} fix and try again", exc_info=True if self.debug else False)
@@ -354,21 +353,44 @@ class Gratools:
         """Get gfa stats"""
         return pd.read_csv(self.stats_gfa_file, sep="\t", header=0)
 
+    # def display_stats(self):
+    #     # Créer une table rich
+    #     from rich import box
+    #     df_stats = self.get_stats()
+    #
+    #     # Obtenir les catégories uniques
+    #     categories = df_stats['Category'].unique()
+    #
+    #     for category in categories:
+    #         # Filtrer les statistiques pour la catégorie actuelle
+    #         df_category = df_stats[df_stats['Category'] == category]
+    #
+    #         # Créer une table pour la catégorie
+    #         table = Table(title=f"{category} Statistics", box=box.ROUNDED)
+    #         table.add_column("Metric", justify="left", style="cyan")
+    #         table.add_column("Value", justify="left", style="magenta")
+    #
+    #         # Ajouter les lignes à la table
+    #         for _, row in df_category.iterrows():
+    #             table.add_row(row['Metric'], str(row['Value']))
+    #         # Afficher la table
+    #         shared_console.print(table)
+    #
     def display_stats(self):
         # Créer une table rich
         from rich import box
         df_stats = self.get_stats()
-        table = Table(title="GFA Statistics", box=box.ROUNDED)
 
-        # Ajouter les colonnes à la table
+        # Créer une table unique avec les colonnes Category, Metric et Value
+        table = Table(title="GFA Statistics", box=box.ROUNDED)
+        table.add_column("Category", justify="left", style="green")
         table.add_column("Metric", justify="left", style="cyan")
-        table.add_column("Value", justify="left", style="magenta")
+        table.add_column("Value", justify="right", style="magenta")
 
         # Ajouter les lignes à la table
-        for index, row in df_stats.iterrows():
-            table.add_row(row['Metric'], str(row['Value']))
+        for _, row in df_stats.iterrows():
+            table.add_row(row['Category'], row['Metric'], str(row['Value']))
 
-        # Afficher la table
         shared_console.print(table)
 
     def get_chromosome_size(self, sample, chrom):
