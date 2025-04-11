@@ -47,6 +47,8 @@ def index(ctx, **kwargs):
          no_args_is_help=True)
 @option_group("Index Options",
               *option_GFA[:-2],
+              option('--split', is_flag=True, default=False, show_default=True,
+                     help='Splits categories into separate tables instead of consolidating them into one large table.')
               )
 @common_options_decorator
 @click.pass_context
@@ -55,7 +57,10 @@ def stats(ctx, **kwargs):
              threads=kwargs.get('threads'),
              index_links=kwargs.get('index_links'),
              meta=kwargs)
-    gfa.display_stats()
+    if kwargs.get('split'):
+        gfa.display_stats_by_categories()
+    else:
+        gfa.display_stats()
 
 # ==========================
 # SECTIONS AND REGISTRY

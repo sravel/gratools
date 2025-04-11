@@ -353,29 +353,29 @@ class Gratools:
         """Get gfa stats"""
         return pd.read_csv(self.stats_gfa_file, sep="\t", header=0)
 
-    # def display_stats(self):
-    #     # Créer une table rich
-    #     from rich import box
-    #     df_stats = self.get_stats()
-    #
-    #     # Obtenir les catégories uniques
-    #     categories = df_stats['Category'].unique()
-    #
-    #     for category in categories:
-    #         # Filtrer les statistiques pour la catégorie actuelle
-    #         df_category = df_stats[df_stats['Category'] == category]
-    #
-    #         # Créer une table pour la catégorie
-    #         table = Table(title=f"{category} Statistics", box=box.ROUNDED)
-    #         table.add_column("Metric", justify="left", style="cyan")
-    #         table.add_column("Value", justify="left", style="magenta")
-    #
-    #         # Ajouter les lignes à la table
-    #         for _, row in df_category.iterrows():
-    #             table.add_row(row['Metric'], str(row['Value']))
-    #         # Afficher la table
-    #         shared_console.print(table)
-    #
+    def display_stats_by_categories(self):
+        # Créer une table rich
+        from rich import box
+        df_stats = self.get_stats()
+
+        # Obtenir les catégories uniques
+        categories = df_stats['Category'].unique()
+
+        for category in categories:
+            # Filtrer les statistiques pour la catégorie actuelle
+            df_category = df_stats[df_stats['Category'] == category]
+
+            # Créer une table pour la catégorie
+            table = Table(title=f"{category} Statistics", box=box.ROUNDED)
+            table.add_column("Metric", justify="left", style="cyan")
+            table.add_column("Value", justify="left", style="magenta")
+
+            # Ajouter les lignes à la table
+            for _, row in df_category.iterrows():
+                table.add_row(row['Metric'], str(row['Value']))
+            # Afficher la table
+            shared_console.print(table)
+
     def display_stats(self):
         # Créer une table rich
         from rich import box

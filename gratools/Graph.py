@@ -1133,7 +1133,7 @@ class GFA:
                 "Samples Count": len(self.dict_samples_chrom),
                 "Segments Count": self.segment_count,
                 "Links Count": self.link_count,
-                "N/E Ratio": ne_ratio,
+                "Segments/Links Ratio": ne_ratio,
                 "Graph Size [bp]": graph_size,
                 "Input Genomes Size [bp]": input_genome_size,
                 "Compress Ratio": compress_ratio,
