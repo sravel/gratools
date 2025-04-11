@@ -22,7 +22,7 @@ from time import sleep
 from shutil import rmtree
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
-from .logger_config import shared_console, configure_logger
+from .logger_config import shared_console, configure_logger, update_logger_suffix
 from .__init__ import header_tool, __version__
 from rich.align import Align
 from sys import argv
@@ -131,22 +131,6 @@ class Gratools:
             self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
         self.works_path.mkdir(parents=True, exist_ok=True)
 
-        # check merge param to add to syffix params, function return None if no logging need, else logging value
-        merge_log = self._check_merge_params()
-
-        # check suffix to add to log file name
-        if not self.suffix:
-            if self.chromosome_query:
-                self.suffix = (
-                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}-d{self.merge}"
-                )
-            else:
-                self.suffix = (
-                    f""
-                )
-        else:
-            self.suffix = f"_{self.suffix}"
-
 
         # update log path to outdir
         if not self.meta.get('log_path', None):
@@ -179,17 +163,34 @@ class Gratools:
         self.stats_gfa_file = self.index_path / f"stats_{self.gfa_name}.txt"
         self.samples_chrom_path = self.index_path / "samples_chrom.txt"
 
-        if self.suffix:
-            self.logger.info(f"Suffix use: {self.suffix}")
-        if merge_log:
-            self.logger.info(f"{merge_log}")
-
         self._check_bedtools_avail()
         self._check_gratools_files()
         self._read_samples_chrom()
-        self._validate_bed_files()
         self._check_query_infos()
+        self._validate_bed_files()
 
+        # check merge param to add to suffix params, function return None if no logging need, else logging value
+        merge_log = self._check_merge_params()
+        if merge_log:
+            self.logger.info(f"{merge_log}")
+
+        # check suffix to add to log file name
+        if not self.suffix:
+            if self.chromosome_query:
+                self.suffix = (
+                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}-d{self.merge}"
+                )
+            else:
+                self.suffix = (
+                    f""
+                )
+        elif not self.suffix.startswith("_"):
+            self.suffix = f"_{self.suffix}"
+
+        self.logger = update_logger_suffix(self.logger, self.suffix)
+
+        if self.suffix:
+            self.logger.info(f"Suffix use: {self.suffix}")
 
     def _check_query_infos(self):
         if self.sample_name_query:
@@ -287,10 +288,12 @@ class Gratools:
 
     def _check_merge_params(self):
         """Check the -d --merge params if is valid or calculate percentage if not add"""
-        if self.merge == -1:
+        if self.merge == -1 and self.stop_query and self.start_query:
             self.merge = int(((self.stop_query - self.start_query)*10)/100)    # use 10 % of query size
-            return f"Close two regions merge value: {self.merge} [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
-        return f"Close two regions merge value: {self.merge}"
+            return f"Close two regions merge value: {self.merge} bp. [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
+        elif not self.start_query and not self.stop_query:
+            return None
+        return f"Close two regions merge value: {self.merge} bp."
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""

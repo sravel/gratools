@@ -663,11 +663,12 @@ class GFA:
             # Création des index après les insertions pour améliorer les performances des requêtes
             self.db_links.create_indexes()
             # On peut garder la DB ouverte pour la connectivité
-
+        self.compute_statistics()
+        self.db_links.close()
         elapsed_time = datetime.now() - start_time
         self.logger.info(f"Index execution time: {str(elapsed_time)}")
-        print(self.compute_statistics())
-        self.db_links.close()
+
+
 
     def save_header(self):
         """Save the header information in a text file."""
@@ -949,6 +950,7 @@ class GFA:
         pendant le parsing (sans avoir à re-parcourir le fichier).
         La connectivité est calculée via une requête SQL récursive si l'indexation est activée.
         """
+        self.logger.info("Computing statistics")
         avg_segment_length = self.total_segment_length / self.segment_count if self.segment_count else 0
         avg_degree = (2 * self.link_count) / self.segment_count if self.segment_count else 0
         max_degree = max(self.degrees.values()) if self.degrees else 0
