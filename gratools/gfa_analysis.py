@@ -68,7 +68,8 @@ def depth_node_stat(ctx, **kwargs):
               option('--sample_list_b_path', '-sp',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
                      help='Maximum samples or percentage'),
-              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'),
+              option('--output_csv', '-csv', is_flag=True, default=False, help='Save the specific and shared segments in a csv file.'))
 @common_options_decorator
 @click.pass_context
 def specific_and_shared_segments(ctx, **kwargs):
@@ -77,9 +78,10 @@ def specific_and_shared_segments(ctx, **kwargs):
                         outdir=kwargs.get('outdir'),
                         meta=kwargs
                         )
-    gratools.specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
+    gratools.save_specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
                                           sample_list_b_path=kwargs.get('sample_list_b_path'),
-                                          filter_len=kwargs.get('filter_len'))
+                                          filter_len=kwargs.get('filter_len'),
+                                          output_csv=kwargs.get('output_csv'))
 
 @command("get_segment_by_depth",
          short_help="List nodes shared between percentages or numbers of individuals",
