@@ -23,7 +23,7 @@ from .logger_config import shared_console
         help='Set the path to save the generated completion script. If not specified, the script will be saved in the current directory')
 def shell_completion(ctx, **kwargs):
     """Generate shell completion scripts."""
-    filename = Path(f"gratools-completion.{kwargs.get('shell')}")
+    filename = Path(f'gratools-completion.{kwargs.get('shell')}')
     if kwargs.get('output'):
         filename = Path(kwargs.get('output')) / filename.name
     completion_script = check_output(f"_GRATOOLS_COMPLETE={kwargs.get('shell')}_source gratools", shell=True, text=True)
