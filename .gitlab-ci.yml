@@ -96,6 +96,8 @@ install:
 # Quick tests job: runs only if the commit message contains "quick_tests"
 quick_tests:
   stage: test
+  variables:
+    FORCE_TEST: 0
   script:
     - echo "Running all tests..."
     - pytest ${GRATOOLS_PATH}/tests/all_test.py
