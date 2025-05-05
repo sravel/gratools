@@ -34,7 +34,7 @@ before_script:
   - "echo 'Installation de GraTools :'"
   - "python3 -c \"import gratools; print('GraTools is installed in:', gratools.__file__)\""
   - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
-  - "export MD5_DIR=${GRATOOLS_PATH}/tests"
+  - "export MD5_DIR=${GRATOOLS_PATH}/tests/md5sum_tests/"
   - "echo 'GraTools installation directory:' $GRATOOLS_PATH"
   - "echo 'MD5 directory:' $MD5_DIR"
 
