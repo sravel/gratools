@@ -117,8 +117,6 @@ quick_tests:
     when: on_failure
   script:
     - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k $COMMAND_BASE"
-    - "mkdir -p ${CI_PROJECT_DIR}/artifacts"
-    - "cp -r ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ ${CI_PROJECT_DIR}/artifacts/"
 
 index:
   extends: .template_gratools_test

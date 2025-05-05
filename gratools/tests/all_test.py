@@ -26,6 +26,7 @@ THREADS = int(os.environ.get("THREADS", 6))
 MD5_DIR = Path(os.environ.get("MD5_DIR", "md5sum_tests"))
 FORCE_TEST = os.environ.get("FORCE_TEST", "1") == "1"
 CAPTURE_OUTPUT = os.environ.get("CAPTURE_OUTPUT", "1") == "1"
+CI_PROJECT_DIR = os.environ.get("CI_PROJECT_DIR",None)
 
 console = Console()
 
@@ -200,9 +201,15 @@ def test_gratools(cmd_template, md5_file, tmp_path):
     if base == "index" and failed == 0:
         INDEX_PASSED = True
     # Fail this test if any file failed
-    assert failed == 0, f"{base}: {failed}/{total} tests failed"
+    if failed > 0 and CI_PROJECT_DIR:
+        # copy output to CI artifact
+        Path(f"{CI_PROJECT_DIR}/artifacts").mkdir(exist_ok=True, parents=True)
+        shutil.copytree(tmp_path, Path(CI_PROJECT_DIR) / "artifacts", dirs_exist_ok=True)
+        console.print(f"[red] Copy temporary directory to artifacts {CI_PROJECT_DIR}/artifacts.")
+        raise AssertionError(f"{base}: {failed}/{total} tests failed")
+
     # Clean up if no fail
-    if tmp_path.exists():
+    elif not failed and tmp_path.exists():
         shutil.rmtree(tmp_path)
         console.print(f"[green]🧹 Cleanup temporary directory: '{tmp_path}'.")
 
