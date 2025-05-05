@@ -134,17 +134,10 @@ list_samples:
   rules:
     - *individual_test_rules
 
-list_chr:
+list_chr_and_full:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "list_chr0"
-  rules:
-    - *individual_test_rules
-
-list_chr_full:
-  extends: .template_gratools_test
-  variables:
-    COMMAND_BASE: "list_chr1"
+    COMMAND_BASE: "list_chr"
   rules:
     - *individual_test_rules
 
