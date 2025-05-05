@@ -1,54 +1,66 @@
 #!/bin/bash
 
-# Définir des valeurs par défaut pour les variables
-DEFAULT_INPUT_GRAPH="/usr/local/gratools/data-gratools/Rice/Og_cactus.gfa.gz"
-DEFAULT_MD5_DIR="$(dirname "$0")/md5_files"  # Utiliser le chemin relatif du script
+# --- Couleurs ---
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m' # Reset
 
-# Utiliser les variables d'environnement si elles sont définies, sinon utiliser les valeurs par défaut
+# Fonction pour les titres visibles
+function print_title() {
+  local msg=">>> $1 <<<"
+  local len=${#msg}
+  local border=$(printf '#%.0s' $(seq 1 $len))
+  echo -e "\n${BOLD}${CYAN}${border}\n${msg}\n${border}${NC}"
+}
+
+# --- Définir des valeurs par défaut ---
+DEFAULT_INPUT_GRAPH="/usr/local/gratools/data-gratools/Rice/Og_cactus.gfa.gz"
+DEFAULT_SCRIPT_DIR="$(dirname "$0")/"
+DEFAULT_MD5_DIR="$(dirname "$0")/md5sum_tests"
+
 INPUT_GRAPH=${INPUT_GRAPH:-$DEFAULT_INPUT_GRAPH}
+SCRIPT_DIR=${SCRIPT_DIR:-$DEFAULT_SCRIPT_DIR}
 MD5_DIR=${MD5_DIR:-$DEFAULT_MD5_DIR}
 
-# Vérifier que les variables nécessaires sont définies
-if [ -z "$INPUT_GRAPH" ] || [ -z "$MD5_DIR" ]; then
-  echo "Les variables INPUT_GRAPH ou MD5_DIR ne sont pas définies."
+# --- Vérification ---
+if [ -z "$INPUT_GRAPH" ] || [ -z "$MD5_DIR" ] || [ -z "$SCRIPT_DIR" ]; then
+  echo -e "${RED}Erreur : Variables non définies.${NC}"
   exit 1
 else
-  echo "Utilisation des chemins suivants :"
+  echo -e "${GREEN}Utilisation des chemins suivants :${NC}"
   echo "INPUT_GRAPH: $INPUT_GRAPH"
+  echo "SCRIPT_DIR: $SCRIPT_DIR"
   echo "MD5_DIR: $MD5_DIR"
 fi
 
-# Exécuter tous les tests avec pytest
-echo "Exécution des tests avec pytest..."
+# --- Lancement des tests ---
+print_title "Exécution des tests avec pytest"
 
-# Test pour la commande 'index'
-echo "Test pour la commande 'index'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="index -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_index.txt'\"
-rm -rf $INPUT_GRAPH'/GraTools-output_Og_cactus'
+# Test 'index'
+print_title "Test : index"
+rm -rf "$INPUT_GRAPH/Og_cactus_GraTools_INDEX"
+pytest --noconftest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="index -t 6" --reference_md5_file="$MD5_DIR/md5sum_index.txt"
 
-# Test pour la commande 'list_samples'
-echo "Test pour la commande 'list_samples'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_samples --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_samples.txt'\"
-rm -rf $INPUT_GRAPH'/GraTools-output_Og_cactus'
+# Test 'list_samples'
+print_title "Test : list_samples"
+pytest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="list_samples --save -t 6" --reference_md5_file="$MD5_DIR/md5sum_list_samples.txt"
 
-# Test pour la commande 'list_chr'
-echo "Test pour la commande 'list_chr'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr.txt'\"
-rm -rf $INPUT_GRAPH'/GraTools-output_Og_cactus'
+# Test 'list_chr'
+print_title "Test : list_chr"
+pytest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="list_chr --save -t 6" --reference_md5_file="$MD5_DIR/md5sum_list_chr.txt"
 
-# Test pour la commande 'list_chr_full'
-echo "Test pour la commande 'list_chr_full'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="list_chr --save -t 6 --full" --reference_md5_file=\"$MD5_DIR'/md5sum_list_chr_full.txt'\"
-rm -rf $INPUT_GRAPH'/GraTools-output_Og_cactus'
+# Test 'list_chr_full'
+print_title "Test : list_chr_full"
+pytest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="list_chr --save -t 6 --full" --reference_md5_file="$MD5_DIR/md5sum_list_chr_full.txt"
 
-# Test pour la commande 'get_fasta'
-echo "Test pour la commande 'extract_sub_graph'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_extract.txt'\"
-rm -rf $INPUT_GRAPH'/GraTools-output_Og_cactus'
+# Test 'extract_sub_graph'
+print_title "Test : extract_sub_graph"
+pytest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file="$MD5_DIR/md5sum_extract.txt"
 
-# Test pour la commande 'get_fasta'
-echo "Test pour la commande 'get_fasta'..."
-pytest $MD5_DIR/test_cmd.py --gfa=\"$INPUT_GRAPH\" --command_base="get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file=\"$MD5_DIR'/md5sum_get_fasta.txt'\"
+# Test 'get_fasta'
+print_title "Test : get_fasta"
+pytest "$SCRIPT_DIR/test_cmd.py" --gfa="$INPUT_GRAPH" --command_base="get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6" --reference_md5_file="$MD5_DIR/md5sum_get_fasta.txt"
 
-
-echo "Tous les tests ont été exécutés."
+print_title "✅ Tous les tests ont été exécutés."

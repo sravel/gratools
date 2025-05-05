@@ -1,11 +1,41 @@
 import pytest
-from click.testing import CliRunner
-from gratools.main import main_command
+import subprocess
 from pathlib import Path
 from gratools.tests.tests_functions import get_generated_files_from_md5, calculate_md5_mmap, load_reference_md5
-
+import shutil
 
 # find GraTools-output_Og_cactus/Og* -type f -print0 | xargs -0 md5sum > md5sum_list_samples.txt
+
+# Couleurs de texte
+BLACK="\033[30m"
+RED="\033[31m"
+GREEN="\033[32m"
+YELLOW="\033[33m"
+BLUE="\033[34m"
+MAGENTA="\033[35m"
+CYAN="\033[36m"
+WHITE="\033[37m"
+RESET = "\033[0m"
+
+def pytest_addoption(parser):
+    """Add custom command-line options to pytest."""
+    parser.addoption("--gfa", action="store", default=None, help="GFA file")
+    parser.addoption("--command_base", action="store", default=None, help="Base command without -g")
+    parser.addoption("--reference_md5_file", action="store", default=None, help="Reference MD5 file")
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        # Remplacer "test_cmd.py::" par "-index::"
+        new_nodeid = item._nodeid.replace("test_cmd.py::", "")
+        item._nodeid = new_nodeid
+
+# add header info
+def pytest_report_header(config):
+    command = config.getoption("--command_base")
+    all_cmd = f"gratools {command} -g {config.getoption('--gfa').strip('"')}"
+    return f"{GREEN}Commande testée: '{all_cmd}'{RESET}"
+
+
 # --- Fixtures and Options ---
 @pytest.fixture(scope="session")
 def command_options(request):
@@ -16,29 +46,31 @@ def command_options(request):
     reference_md5_file = request.config.getoption("--reference_md5_file").strip('"')
     return work_dir, command_base, gfa_file, reference_md5_file
 
-# Run the command once before all tests
+# Exécute la commande une seule fois avant tous les tests
 @pytest.fixture(scope="session", autouse=True)
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def run_gratools_command(command_options):
-    """Fixture to run the command once before all tests."""
+    """Fixture pour exécuter la commande une fois avant tous les tests."""
     work_dir, command_base, gfa_file, reference_md5_file = command_options
-    print(command_base)
-    print(gfa_file)
-    print(reference_md5_file)
-    runner = CliRunner()
 
-    # Ensure the GFA file exists
-    assert gfa_file.exists(), f"The GFA file {gfa_file} does not exist."
+    # Vérifie que le fichier GFA existe
+    assert gfa_file.exists(), f"Le fichier GFA {gfa_file} n'existe pas."
 
-    command = f"{command_base} -g {gfa_file}"
-    # print(f"Executed command: {command}")
+    # Construit la commande complète
+    command = ["gratools"] + command_base.split() + ["-g", str(gfa_file)]
 
-    result = runner.invoke(main_command, command.split())
-    # print(f"Command output: {result.output}")
-    # print(f"Exit code: {result.exit_code}")
+    # Exécute la commande en tant que sous-processus
+    try:
+        result = subprocess.run(
+            command,
+            cwd=work_dir,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+    except subprocess.CalledProcessError as e:
+        pytest.fail(f"Erreur lors de l'exécution de la commande :\n{e.stderr}")
 
-    # Verify that the command executed successfully
-    assert result.exit_code == 0, f"Error executing the command: {result.output}"
     return result
 
 # --- Dynamic Parametrization via pytest_generate_tests ---
@@ -80,3 +112,28 @@ def test_file_md5(run_gratools_command, output_file, command_options):
     )
     expected_md5 = reference_md5[matching_keys[0]]
     assert generated_md5 == expected_md5, f"MD5 mismatch for {output_file.name} (expected: {expected_md5}, got: {generated_md5})"
+
+# --- CLEAN ---
+@pytest.fixture(scope="session", autouse=True)
+def cleanup_generated_files(command_options):
+    """Cleanup generated output files and GraTools-output_* directories after tests are done."""
+    work_dir, _, _, reference_md5_file = command_options
+    generated_files = get_generated_files_from_md5(reference_md5_file, work_dir)
+    if "index" not in generated_files[0].as_posix().lower():
+        # Supprimer les fichiers listés dans le fichier MD5
+        for file_path in generated_files:
+            if file_path.exists():
+                try:
+                    file_path.unlink()
+                    print(f"[CLEANUP] Removed file: {file_path}")
+                except Exception as e:
+                    print(f"[CLEANUP] Failed to remove file {file_path}: {e}")
+
+        # Supprimer les répertoires de sortie correspondant au pattern GraTools-output_*
+        for dir_path in work_dir.iterdir():
+            if dir_path.is_dir() and dir_path.name.startswith("GraTools-output_"):
+                try:
+                    shutil.rmtree(dir_path)
+                    print(f"[CLEANUP] Removed directory: {dir_path}")
+                except Exception as e:
+                    print(f"[CLEANUP] Failed to remove directory {dir_path}: {e}")
