@@ -156,6 +156,3 @@ Graph Structure
      - Sum of the sequence lengths for all disconnected components.
    * - Isolated Components Count
      - Number of segments with no connecting links.
-   * - Bubbles Count
-     - Number of bubble structures (alternative paths) in the graph.
-
