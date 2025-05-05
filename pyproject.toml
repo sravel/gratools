@@ -104,4 +104,4 @@ exclude = ["Contributors"]
 filterwarnings = [
     "ignore::DeprecationWarning"
 ]
-addopts = "--tb=short -v" # --maxfail=1 kill if one fail
+addopts = "--no-header --tb=short -v --color=yes --noconftest --capture=tee-sys -s" # --maxfail=1 kill if one fail

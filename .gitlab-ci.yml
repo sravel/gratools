@@ -8,7 +8,7 @@ stages:
 # Global regex variables to easily change trigger messages in one place.
 variables:
   DATA_TEST: "/usr/local/gratools/data-gratools"
-  INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
+  GFA: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
 
 # Prevent the whole pipeline from being launched for a normal push (e.g. README update)
@@ -98,7 +98,7 @@ quick_tests:
   stage: test
   script:
     - echo "Running all tests..."
-    - bash ${GRATOOLS_PATH}/tests/run_tests.sh
+    - pytest ${GRATOOLS_PATH}/tests/all_test.py
   rules:
     - *quick_tests_rules
 
@@ -116,55 +116,48 @@ quick_tests:
     expire_in: 20 days
     when: on_failure
   script:
-    - "echo Running pytest with: --gfa=${INPUT_GRAPH} --command_base=${COMMAND_BASE} --reference_md5_file=${MD5_DIR}/${REFERENCE_MD5_FILE}"
-    - "pytest ${GRATOOLS_PATH}/tests/test_cmd.py --gfa=\"${INPUT_GRAPH}\" --command_base=\"${COMMAND_BASE}\" --reference_md5_file=\"${MD5_DIR}/${REFERENCE_MD5_FILE}\""
+    - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k $COMMAND_BASE"
     - "mkdir -p ${CI_PROJECT_DIR}/artifacts"
     - "cp -r ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ ${CI_PROJECT_DIR}/artifacts/"
 
 index:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "index -t 6"
-    REFERENCE_MD5_FILE: "md5sum_index.txt"
+    COMMAND_BASE: "index"
   rules:
     - *individual_test_rules
 
 list_samples:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "list_samples --save -t 6"
-    REFERENCE_MD5_FILE: "md5sum_list_samples.txt"
+    COMMAND_BASE: "list_samples"
   rules:
     - *individual_test_rules
 
 list_chr:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "list_chr --save -t 6"
-    REFERENCE_MD5_FILE: "md5sum_list_chr.txt"
+    COMMAND_BASE: "list_chr0"
   rules:
     - *individual_test_rules
 
 list_chr_full:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "list_chr --save -t 6 --full"
-    REFERENCE_MD5_FILE: "md5sum_list_chr_full.txt"
+    COMMAND_BASE: "list_chr1"
   rules:
     - *individual_test_rules
 
 extract_sub_graph:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
-    REFERENCE_MD5_FILE: "md5sum_extract.txt"
+    COMMAND_BASE: "extract_sub_graph"
   rules:
     - *individual_test_rules
 
 get_fasta:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t 6"
-    REFERENCE_MD5_FILE: "md5sum_get_fasta.txt"
+    COMMAND_BASE: "get_fasta"
   rules:
     - *individual_test_rules
