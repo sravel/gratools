@@ -125,6 +125,8 @@ def configure_logger(name, log_path, verbosity, suffix):
         The configured logger.
     """
     # Define the base path for log files
+    if not suffix:
+        suffix = ""
     basenameLog = Path(log_path).joinpath(f"{name}{suffix}_log")
     verbosity = verbosity.upper()
     debug = False
@@ -170,6 +172,66 @@ def configure_logger(name, log_path, verbosity, suffix):
 
     return logger
 
+
+def update_logger_suffix(logger, new_suffix):
+    """
+    Met à jour le logger en remplaçant le FileHandler existant par un nouveau qui
+    écrit dans un fichier dont le nom inclut le suffixe. Les messages précédents sont
+    copiés dans le nouveau fichier.
+
+    Parameters
+    ----------
+    logger : logging.Logger
+        Le logger dont le FileHandler sera remplacé.
+    new_suffix : str
+        Le suffixe à ajouter au nom du fichier de log.
+
+    Returns
+    -------
+    logging.Logger
+        Le logger mis à jour avec le nouveau FileHandler.
+    """
+    # Parcourt une copie de la liste des handlers pour éviter des problèmes de modification en cours d'itération
+    for handler in logger.handlers[:]:
+        # On opère sur les FileHandlers uniquement
+        if isinstance(handler, logging.FileHandler):
+            # Flush et fermeture du handler pour s'assurer que tout le contenu est bien écrit sur disque
+            handler.flush()
+            handler.close()
+            # Chemin du fichier de log courant
+            old_log_file = Path(handler.baseFilename)
+
+            # Construction du nouveau nom
+            parent_dir = old_log_file.parent
+            base_name = old_log_file.stem  # par exemple "GraTools_log" si le fichier était "GraTools_log.o"
+            extension = old_log_file.suffix  # par exemple ".o"
+            # On peut définir la logique de construction du nouveau nom comme suit :
+            new_log_file = parent_dir.joinpath(f"{base_name}{new_suffix}{extension}")
+
+            # Copie du contenu de l'ancien fichier dans le nouveau
+            if old_log_file.exists():
+                with open(old_log_file, 'r', encoding='utf-8') as src:
+                    content = src.read()
+                # Écriture dans le nouveau fichier, mode 'w' pour écraser ou créer
+                with open(new_log_file, 'w', encoding='utf-8') as dst:
+                    dst.write(content)
+
+            # Supprimer l'ancien handler du logger
+            logger.removeHandler(handler)
+
+            # Création d'un nouveau FileHandler sur le nouveau fichier
+            new_handler = logging.FileHandler(new_log_file, mode='a', encoding='utf-8')
+            # On réutilise le même formatter que l'ancien handler
+            new_handler.setFormatter(handler.formatter)
+            # On fixe le même niveau de log
+            new_handler.setLevel(handler.level)
+
+            # Ajout du nouveau FileHandler au logger
+            logger.addHandler(new_handler)
+
+            # Si vous le souhaitez, vous pouvez supprimer l'ancien fichier, ou le garder en backup.
+            Path(old_log_file).unlink(missing_ok=True)
+    return logger
 
 # Example usage
 if __name__ == "__main__":

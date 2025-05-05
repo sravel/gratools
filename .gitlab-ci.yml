@@ -5,176 +5,152 @@ stages:
   - install
   - test
 
-# variables global
+# Global regex variables to easily change trigger messages in one place.
 variables:
-  DATA_TEST: "/usr/local/gratools/data-gratools" 
-  INPUT_GRAPH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
-  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT" 
+  DATA_TEST: "/usr/local/gratools/data-gratools"
+  GFA: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
+  DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
+
+# Prevent the whole pipeline from being launched for a normal push (e.g. README update)
+workflow:
+  rules:
+    - if: '$CI_MERGE_REQUEST_ID'
+      when: always
+    - if: "$CI_COMMIT_MESSAGE =~ /.*TEST.*/"
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
 
 ############################
-# Template use for all rules
+# before_script: Environment preparation
+before_script:
+  - "export PATH=\"/opt/venv/bin:$PATH\""
+  - "echo 'Project directory:' ${CI_PROJECT_DIR}"
+  - "echo 'Branch:' ${CI_COMMIT_REF_NAME}"
+  - "echo 'Pipeline source:' ${CI_PIPELINE_SOURCE}"
+  - "python3 -m pip install pytest"
+  - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
+  - "echo 'Installation de GraTools :'"
+  - "python3 -c \"import gratools; print('GraTools is installed in:', gratools.__file__)\""
+  - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
+  - "export MD5_DIR=${GRATOOLS_PATH}/tests/md5sum_tests/"
+  - "echo 'GraTools installation directory:' $GRATOOLS_PATH"
+  - "echo 'MD5 directory:' $MD5_DIR"
+
+####################################
+# Common rule anchors for all jobs
+####################################
+# Each anchor below defines one condition. If you need to change the commit message trigger, update REGEX_TEST or REGEX_QUICK above.
+
+.mr_rule: &mr_rule
+  if: '$CI_MERGE_REQUEST_ID'
+  when: always
+
+.test_rule: &test_rule
+  if: '$CI_COMMIT_MESSAGE =~ /.*TEST.*/'
+  when: always
+
+.web_rule: &web_rule
+  if: '$CI_PIPELINE_SOURCE == "web"'
+  when: always
+
+.quick_disable: &quick_disable
+  if: '$CI_COMMIT_MESSAGE =~ /.*quick_tests.*/'   # disable individual tests if quick_tests is present
+  when: never
+
+# Anchor for install (note: no quick_disable here, install must run always if conditions are met)
+.install_rules: &install_rules
+  - *mr_rule
+  - *test_rule
+  - *web_rule
+  - when: never  # fallback: disable for all other cases
+
+# Anchor for quick_tests job rules
+.quick_tests_rules: &quick_tests_rules
+  - if: '$CI_COMMIT_MESSAGE =~ /.*quick_tests.*/'
+    when: always
+  - when: never
+
+# Anchor for individual tests job rules: include a disable rule if quick_tests is present
+.individual_test_rules: &individual_test_rules
+  - *quick_disable
+  - *mr_rule
+  - *test_rule
+  - *web_rule
+  - when: never
+
+####################################
+# Jobs definitions
+####################################
+############################
+# Install job
+install:
+  stage: install
+  script:
+    - gratools --version
+  rules:
+    - *install_rules
+
+############################
+# Quick tests job: runs only if the commit message contains "quick_tests"
+quick_tests:
+  stage: test
+  variables:
+    FORCE_TEST: 0
+  script:
+    - echo "Running all tests..."
+    - pytest ${GRATOOLS_PATH}/tests/all_test.py
+  rules:
+    - *quick_tests_rules
+
+############################
+# Individual test jobs (using .template_gratools_test)
+############################
+# Template for all test jobs (individual tests)
 .template_gratools_test:
+  stage: test
   needs:
     - install
   artifacts:
     paths:
-      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.e
-      - ${DATA_TEST}/Rice/GraTools-output_Og_cactus/GraTools_log.o
+      - ${CI_PROJECT_DIR}/artifacts
     expire_in: 20 days
-    when: always
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
-
-
-.temp_after_script_one_output: &anchor_after_script_one_output
-  # récuperer le fichier de sortie le plus récent
-  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n 1`
-  - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
-  # effectuer la comparaison
-  - diff ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out
-  - echo "Test passed - Output file is correct."
-
-.temp_after_script_one_output_md5sum: &anchor_after_script_one_output_md5sum
-  # récuperer le fichier de sortie le plus récent
-  - OUTPUT_FILE=`ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n 1`
-  - echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}.out]"
-  # effectuer la comparaison
-  - md5sum ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u
-  - if [ `md5sum -b ${DATA_TEST}/Rice/GraTools-output_Og_cactus/$OUTPUT_FILE ${DIR_OUTPUT}/${CI_JOB_NAME}.out | cut -d " " -f 1 | sort -u | wc -l` -eq 1 ]; then
-      echo "Test passed - Output file is correct.";
-    else
-      echo "ERROR:TEST FAILED";
-      exit 0;
-    fi;
-
-
-.temp_after_script_multi_output_md5sum: &anchor_after_script_multi_output_md5sum
-  # récuperer le fichier de sortie le plus récent
-  - i=1;
-  - for file in `ls -t ${DATA_TEST}/Rice/GraTools-output_Og_cactus/ | head -n ${NUMBER_FILES}`;
-    do
-      OUTPUT_FILE=${DATA_TEST}/Rice/GraTools-output_Og_cactus/${file};
-      echo "[$OUTPUT_FILE] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out]";
-      if [ `md5sum -b ${OUTPUT_FILE} ${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out | cut -d " " -f 1 | sort -u | wc -l` -eq 1 ]; then
-        echo "[TEST] OK:${CI_JOB_NAME}-${i}.out";
-      else
-        echo "ERROR:TEST FAILED";
-        exit 1;
-      fi;
-      i=$((i+1));
-    done;
-
-.temp_after_script_multi_output_diff_with_path: &anchor_after_script_multi_output_diff_with_path
-  # récuperer le fichier de sortie le plus récent
-  - echo "OUTPUTS:$OUTPUTS_PATH"
-  - i=1;
-  - for output in `echo "$OUTPUTS_PATH" | tr "," "\n"`; 
-    do
-      echo "[$output] -VS- [${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out]";
-      diff $output ${DIR_OUTPUT}/${CI_JOB_NAME}-${i}.out;
-      i=$((i+1));
-    done;
-
-.temp_rules: &anchor_rules
-  - if: $CI_PIPELINE_SOURCE == 'web'
-  - if: $CI_MERGE_REQUEST_ID
-
-# Functions that should be executed before the build script is run
-############################
-# Functions that should be
-# executed before the build script is run
-before_script:
-  - export PATH="/opt/venv/bin:$PATH"
-  - echo ${CI_PROJECT_DIR}
-  - echo ${CI_COMMIT_REF_NAME}
-  - echo ${CI_PIPELINE_SOURCE}
-  - gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME
-  - test -s TEST_CI_GRATOOLS.zip || wget -nv https://drive.ird.fr/s/mbjLsSesQDA9MKQ/download -O TEST_CI_GRATOOLS.zip
-  - (test -s TEST_CI_GRATOOLS.zip && unzip TEST_CI_GRATOOLS.zip) || echo "ERROR:TEST_CI_GRATOOLS NOT FOUND"
-
-############################
-# Test for installation
-install:
-  stage: install
+    when: on_failure
   script:
-    # Install test with version check
-    - gratools --version
-  rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - if: $CI_PIPELINE_SOURCE == "web"  # Add this rule for manual triggers
-    - if: $CI_MERGE_REQUEST_ID # run test if is a merge_request
+    - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k $COMMAND_BASE"
 
-#test on diff
-list_chr:
+index:
   extends: .template_gratools_test
-  stage: test
-  script:
-    - gratools list_chr -t 6 -g $INPUT_GRAPH --save
-    - *anchor_after_script_one_output
+  variables:
+    COMMAND_BASE: "index"
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-    - *anchor_rules
+    - *individual_test_rules
 
-# COMMENT BY SEB MERGE 7/03
-# TODO: select regions and add new file on drive
-#test one md5sum
-# fix test
-#extract_sub_graph:
-#  extends: .template_gratools_test
-#  stage: test
-#  needs:
-#     - list_chr
-#  script:
-#    - gratools extract_sub_graph -g $INPUT_GRAPH -sn CG14 -c CG14_Chr07
-#    - *anchor_after_script_one_output_md5sum
-#  rules:
-#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#    - *anchor_rules
+list_samples:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "list_samples"
+  rules:
+    - *individual_test_rules
 
-# COMMENT BY Mourdas
-#test multi md5sum
-# get_fasta:
-#   extends: .template_gratools_test
-#   stage: test
-#   needs:
-#     - extract_sub_graph
-#   variables:
-#     NUMBER_FILES: 2
-#   script:
-#     - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-#     - *anchor_after_script_multi_output_md5sum
-#   rules:
-#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#     - *anchor_rules
+list_chr_and_full:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "list_chr"
+  rules:
+    - *individual_test_rules
 
-# COMMENT BY SEB MERGE 7/03
-# TODO: change output file on drive
-#get_fasta:
-#  extends: .template_gratools_test
-#  stage: test
-#  needs:
-#    - extract_sub_graph
-#  variables:
-#    OUTPUTS_PATH: "/usr/local/gratools/data-gratools/Rice/Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta,/usr/local/gratools/data-gratools/Rice/#Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.gfa.gz"
-#  script:
-#    - echo "$OUTPUTS_PATH"
-#    - gratools get_fasta -g $INPUT_GRAPH --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all
-#    - *anchor_after_script_multi_output_diff_with_path
-#  rules:
-#    - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#    - *anchor_rules
+extract_sub_graph:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "extract_sub_graph"
+  rules:
+    - *individual_test_rules
 
-# COMMENT BY Mourdas
-# list_samples:
-#   extends: .template_gratools_test
-#   needs:
-#     - list_chr
-#   stage: test
-#   script:
-#     - gratools list_samples -g $INPUT_GRAPH --verbosity ERROR | sed '1,26d' | tee `dirname $INPUT_GRAPH`/out.txt
-#     - *anchor_after_script_one_output_md5sum
-#   rules:
-#     - if: $CI_COMMIT_MESSAGE =~ "/.*-TEST.*/i"
-#     - *anchor_rules
-
+get_fasta:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "get_fasta"
+  rules:
+    - *individual_test_rules
