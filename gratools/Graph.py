@@ -1248,6 +1248,8 @@ class GratoolsBam:
             upper_bound = round((upper_bound * total_samples) / 100)
             self.logger.info(f"Parameters : {lower_bound=} individuals; {upper_bound=} individuals;")
 
+        query_chrom_set = set()
+        segment_sample_map = defaultdict(list)
 
         # Read BAM to get segments
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)
@@ -1273,31 +1275,47 @@ class GratoolsBam:
                     if lower_bound <= sample_shared_segment <= upper_bound:
                         segments[segment.query_name] = sample_shared_segment
 
-                        # get path qui correspond au directtory du directory du bam + suffix bed_files (super la structure XD)
-                        bed_path = f"{os.path.dirname(os.path.dirname(self.bam_path))}/bed_files"
-                        
-                        # récup les individus et positions par segement
-                        for (sample, chrom) in samples_chrom_set_current_segment:
-                            bed_file = f"{bed_path}/{sample}.bed"
-                            bed = BedTool(bed_file)
-
-                            # parcour le bed et flitre 
-                            filtered_bed = bed.filter(lambda feature: feature.chrom == chrom and re.compile(rf"[+-]{segment.query_name}$").match(feature.fields[3]))
-
-                            if not segment.query_name  in sample_loc_by_segement:
-                                sample_loc_by_segement[segment.query_name] = {sample: [(info.chrom, info.start, info.stop) for info in filtered_bed]}
-                            else:
-                                if not sample  in sample_loc_by_segement[segment.query_name]:
-                                    sample_loc_by_segement[segment.query_name][sample] = [(info.chrom, info.start, info.stop) for info in filtered_bed]
-                                else:
-                                    sample_loc_by_segement[segment.query_name][sample] += [(info.chrom, info.start, info.stop) for info in filtered_bed]
-
-                        # print("chromosome:", segment.query_name , sample, chrom)
+                        for sample, chrom in samples_chrom_set_current_segment:
+                            query_chrom_set.add((sample, chrom, segment.query_name))
+                            segment_sample_map[segment.query_name].append((sample, chrom))
 
                     self.progress.advance(task_id, advance=1)
+            
+            # lire tous les BED une seule fois et indexer
+            bed_index = defaultdict(lambda: defaultdict(list))  # {sample: {(query_name, chrom): [(start, stop)]}}
+            # get path qui correspond au directtory du directory du bam + suffix bed_files (super la structure XD)
+            bed_path = f"{os.path.dirname(os.path.dirname(self.bam_path))}/bed_files"
 
-        # print("more", more_infos)
-        # print("segements", segments)
+            ens_test = set(sample for sample, _, _ in query_chrom_set)
+            task_id = self.progress.add_task(f"Reading BAM to get segments...", total=len(ens_test), visible=True)
+            for sample in ens_test:
+                bed_file = f"{bed_path}/{sample}.bed"
+                bed = BedTool(bed_file)
+
+                for feature in bed:
+                    chrom = feature.chrom
+                    field = feature.fields[3]
+                    # extract query_name a partir de +node ou -node
+                    match = re.match(r"[+-](\S+)", field)
+                    if match:
+                        node = match.group(1)
+                        if (sample, chrom, node) in query_chrom_set:
+                            bed_index[sample][(node, chrom)].append((feature.start, feature.stop))
+                
+                self.progress.advance(task_id, advance=1)
+
+            # reconstructuib sample_loc_by_segment partir de l'index
+            sample_loc_by_segement = defaultdict(dict)
+            task_id = self.progress.add_task(f"Reading BAM to get segments...", total=len(segment_sample_map), visible=True)
+            for query_name, sample_chroms in segment_sample_map.items():
+                for sample, chrom in sample_chroms:
+                    positions = bed_index[sample].get((query_name, chrom), [])
+                    if positions:
+                        sample_loc_by_segement[query_name][sample] = [(chrom, start, end) for start, end in positions]
+
+                self.progress.advance(task_id, advance=1)
+
+        # print("segements", "segments", sample_loc_by_segement)
 
         return segments, sample_loc_by_segement
     
