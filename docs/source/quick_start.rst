@@ -89,6 +89,17 @@ Lists samples available in a GFA file
 
 * For more details, see :ref:`list_samples_doc` in the documentation.
 
+stats
+-----
+
+* in a short format
+
+.. code-block:: bash
+
+    $ gratools stats -g Og_cactus.gfa.gz
+
+* For more details, see :ref:`stats_doc` in the documentation.
+
 get_fasta
 ---------
 

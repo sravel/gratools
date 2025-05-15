@@ -10,22 +10,44 @@ requires = [
 [tool.setuptools_scm]
 write_to = "gratools/_version.py"
 version_scheme = "release-branch-semver"
-tag_regex = "^(\\d.\\d.\\d)-*\\w*\\d*$"
+tag_regex = "^(\\d+\\.\\d+\\.\\d+)(?:-\\w+(?:\\.\\d+)?)?$"
 local_scheme = "no-local-version"
 
 # define Project settings
 [project]
 name = "GraTools"
 dynamic = ["version"]
-description = """Gratools is a powerful tool for working with pangenome graphs, specifically designed to handle complex GFA files. It allows users to extract subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples. With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis. Key commands include:
+description = """Gratools is a powerful tool for working with pangenome graphs, specifically designed to handle complex GFA files.
+It allows users to extract subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
+With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis. Key commands include:
 
-    * *extract_sub_graph* for filtering regions,
-    * *get_fasta* for converting graphs into FASTA format,
-    * and *segments_info* for identifying common and specific nodes across samples.
+GFA content info:
+  • `list_samples`                        Lists samples available in a GFA file
+  • `list_chr`                            Lists chromosomes in a GFA file
+  • `stats`                               Computes general statistics on a GFA file
 
-Additionally, it provides essential statistics for chromosomes and samples data, and allows faster processing through multi-threading.
+GFA extract:
+  • `extract_sub_graph`                   Extracts a subgraph from a GFA file
+  • `get_fasta`                           Extracts a specific sequence region (FASTA format)
+
+GFA analysis:
+  • `core_dispensable_ratio`              Displays the ratio of core vs. dispensable segments
+  • `depth_nodes_stat`                    Displays statistics about node depth
+  • `specific_and_shared_segments`        Identifies shared and sample-specific nodes
+  • `get_segment_by_depth`                Lists nodes shared by percentages or fixed numbers of individuals
+
+Other commands:
+  • `index`                               Preprocesses a GFA file for faster Gratools queries
+  • `shell_completion`                    Generates shell completion scripts
+
+Key features:
+  • Modular, multi-threaded architecture for high performance
+  • Flexible logging levels (INFO, DEBUG, etc.)
+  • Essential chromosome and sample statistics
+  • Full support for pangenome visualization and genetic-variation analysis
 
 Gratools is mandatory for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of its embedded genetic variation."""
+description-content-type = "text/x-rst"
 authors = [
     { name = "Ravel Sebastien (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
     { name = "Christine Tranchant(DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
@@ -42,7 +64,7 @@ maintainers = [
     { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
 ]
 
-dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","rich", "biopython", "pandas"]
+dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","rich", "biopython", "pandas", "aiofiles", "aiosqlite"]
 requires-python = ">=3.10"
 readme = "README.rst"
 license = { file = "LICENSE" }

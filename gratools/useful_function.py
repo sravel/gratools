@@ -1,8 +1,9 @@
+from __future__ import annotations
+from click.shell_completion import CompletionItem
 from click_extra import Group, Command
 from click import BadParameter
-from .__init__ import header_tool
 from .logger_config import shared_console
-from cloup import group, Context, HelpFormatter, HelpTheme, Style
+from cloup import Context, HelpFormatter, HelpTheme, Style
 
 # ===========================
 # CONTEXT & FORMATTING
@@ -35,55 +36,76 @@ CONTEXT_SETTINGS = Context.settings(
 
 class CustomCommand(Command):
     """Custom command to add a specific header to the help."""
+
     def __init__(self, *args, **kwargs):
-        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)  # Appliquer les paramètres
+        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)  # Apply settings
         super().__init__(*args, **kwargs)
 
-    def get_help(self, ctx):
-        # Add the specific header to subcommands
-        shared_console.print(f"{header_tool}")
+    def get_help(self, ctx) -> str:
+        """
+        Add the specific header to subcommands and return the help text.
+
+        Args:
+            ctx: The click context.
+
+        Returns:
+            str: The help text with the added header.
+        """
+        from .__init__ import header_tool
+        shared_console.print(header_tool)
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
 class CustomGroup(Group):
     """Custom group to add a header and manage subcommands."""
+
     def __init__(self, *args, **kwargs):
-        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)  # Appliquer les paramètres
+        kwargs.setdefault("context_settings", CONTEXT_SETTINGS)  # Apply settings
         super().__init__(*args, **kwargs)
 
     def command(self, *args, **kwargs):
-        # Override to use CustomCommand for all subcommands
+        """
+        Override to use CustomCommand for all subcommands.
+
+        Args:
+            *args: Additional arguments.
+            **kwargs: Additional keyword arguments.
+
+        Returns:
+            Callable: The decorated command function.
+        """
         kwargs.setdefault("cls", CustomCommand)
         return super().command(*args, **kwargs)
 
-    def get_help(self, ctx):
-        # Add the header for the main group
-        shared_console.print(f"{header_tool}")
+    def get_help(self, ctx) -> str:
+        """
+        Add the header for the main group and return the help text.
+
+        Args:
+            ctx: The click context.
+
+        Returns:
+            str: The help text with the added header.
+        """
+        from .__init__ import header_tool
+        shared_console.print(header_tool)
         original_help = super().get_help(ctx)
         return f"{original_help}\n"
 
-def validate_percentage_or_int(ctx, param, value):
+def validate_percentage_or_int(ctx, param, value: str) -> int | float:
     """
     Validate that the input value is either a valid percentage (0-1) or an integer.
 
-    Parameters
-    ----------
-    ctx : click.Context
-        The click context.
-    param : click.Parameter
-        The click parameter being validated.
-    value : str
-        The input value to validate.
+    Args:
+        ctx (click.Context): The click context.
+        param (click.Parameter): The click parameter being validated.
+        value (str): The input value to validate.
 
-    Returns
-    -------
-    int or float
-        The validated value as an integer or a float representing a percentage.
+    Returns:
+        int or float: The validated value as an integer or a float representing a percentage.
 
-    Raises
-    ------
-    BadParameter
-        If the input value is not a valid integer or percentage.
+    Raises:
+        BadParameter: If the input value is not a valid integer or percentage.
     """
     try:
         # Try to convert to float first

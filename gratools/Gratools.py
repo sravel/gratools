@@ -242,8 +242,9 @@ class Gratools:
             try:
                 GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=True)
             except Exception as e:
-                rmtree(self.index_path)
-                self.logger.error(f"{e}\nAuto-clean up Gratools files: {self.index_path} fix and try again", exc_info=True if self.debug else False)
+                if self.index_path.exists():
+                    rmtree(self.index_path)
+                    self.logger.error(f"{e}\nAuto-clean up Gratools files: {self.index_path} fix and try again", exc_info=True if self.debug else False)
         else:
             self.logger.debug(f"Check if all Gratools files {self.index_path} exist")
             # Check if bam_segments_file file does not exist, is a file, and is empty

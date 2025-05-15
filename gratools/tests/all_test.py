@@ -5,6 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 import textwrap
+from shutil import rmtree
+
 import pytest
 from rich.console import Console
 from rich.panel import Panel
@@ -12,8 +14,8 @@ from rich.text import Text
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.align import Align
-from gratools import GfaDatabase
-
+from gratools import AsyncGfaDatabase
+import aiosqlite
 # ———————————————————————————————
 # CONFIGURATION
 # ———————————————————————————————
@@ -26,7 +28,7 @@ THREADS = int(os.environ.get("THREADS", 6))
 MD5_DIR = Path(os.environ.get("MD5_DIR", "md5sum_tests"))
 FORCE_TEST = os.environ.get("FORCE_TEST", "1") == "1"
 CAPTURE_OUTPUT = os.environ.get("CAPTURE_OUTPUT", "1") == "1"
-CI_PROJECT_DIR = os.environ.get("CI_PROJECT_DIR",None)
+CI_PROJECT_DIR = os.environ.get("CI_PROJECT_DIR", None)
 
 console = Console()
 
@@ -56,11 +58,14 @@ def calculate_md5_mmap(file_path: Path) -> str:
         hash_md5.update(mm)
     return hash_md5.hexdigest()
 
-def compute_links_checksum(db: GfaDatabase) -> str:
-    """Export sorted link data and compute its MD5."""
-    cursor = db.conn.cursor()
-    cursor.execute("SELECT * FROM links ORDER BY seg_id_1, seg_id_2")
-    rows = cursor.fetchall()
+async def compute_links_checksum_async(db: AsyncGfaDatabase) -> str:
+    """Export sorted link data and compute its MD5 asynchronously."""
+    # Open a direct connection to run a synchronous query via aiosqlite
+    async with aiosqlite.connect(db.db_file.as_posix()) as conn:
+        cursor = await conn.execute(
+            "SELECT * FROM links ORDER BY seg_id_1, seg_id_2"
+        )
+        rows = await cursor.fetchall()
     content = "\n".join(map(str, rows))
     return hashlib.md5(content.encode()).hexdigest()
 
@@ -86,16 +91,24 @@ def get_expected_files(md5_file: Path, work_dir: Path) -> list[Path]:
 
 def execute_gratools(cmd_template: str, md5_file: str, output_dir: Path) -> tuple[list[Path], str]:
     """Run a GraTools command and return expected files and command base."""
+    if output_dir.exists():
+        rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     base_command = cmd_template.format(THREADS)
     base = base_command.split()[0]
-
     args = ["gratools"] + base_command.split()
     if base != "index":
         args += ["--outdir", str(output_dir)]
         expected_dir = output_dir
     else:
         expected_dir = GFA.parent
+        # Calcule le dossier de sortie “index”
+        # GraName = nom du fichier sans suffixes
+        gra_name = GFA.name.rsplit('.', maxsplit=len(GFA.suffixes))[0]
+        index_dir = GFA.parent / f"{gra_name}_GraTools_INDEX"
+        if index_dir.exists():
+            rmtree(index_dir)
+
     args += ["-g", str(GFA)]
 
     # Display command with Rich, adapted to terminal width
@@ -151,7 +164,8 @@ def execute_gratools(cmd_template: str, md5_file: str, output_dir: Path) -> tupl
     "cmd_template, md5_file", TEST_CONFIGS,
     ids=[tpl.split()[0] for tpl, _ in TEST_CONFIGS]
 )
-def test_gratools(cmd_template, md5_file, tmp_path):
+@pytest.mark.asyncio
+async def test_gratools(cmd_template, md5_file, tmp_path):
     """Test GraTools outputs: record failures but allow full test suite to run."""
     global INDEX_PASSED
     base = cmd_template.split()[0]
@@ -183,7 +197,17 @@ def test_gratools(cmd_template, md5_file, tmp_path):
             if fp.suffix != ".db":
                 md5 = calculate_md5_mmap(fp)
             else:
-                md5 = compute_links_checksum(GfaDatabase(fp))
+                # Adaptation à la nouvelle API asynchrone
+                db = AsyncGfaDatabase(fp)
+                # 1) Établit et initialise la connexion (schéma + WAL)
+                await db.connect()
+                # 2) Crée les index
+                await db.create_indexes()
+                # 3) Export et MD5 depuis la connexion partagée
+                md5 = await compute_links_checksum_async(db)
+                # 4) Fermeture propre de la connexion et du worker SQL
+                await db.close()
+
             key = next(k for k in reference if k.endswith(fp.name))
             if md5 == reference[key]:
                 table.add_row(fp.name, "✅ PASSED", "MD5 match")
@@ -206,6 +230,8 @@ def test_gratools(cmd_template, md5_file, tmp_path):
         Path(f"{CI_PROJECT_DIR}/artifacts").mkdir(exist_ok=True, parents=True)
         shutil.copytree(tmp_path, Path(CI_PROJECT_DIR) / "artifacts", dirs_exist_ok=True)
         console.print(f"[red] Copy temporary directory to artifacts {CI_PROJECT_DIR}/artifacts.")
+
+    elif failed >0:
         raise AssertionError(f"{base}: {failed}/{total} tests failed")
 
     # Clean up if no fail
@@ -237,7 +263,6 @@ def cleanup_and_summary():
         if stats["failed"]:
             summary.add_row(cmd, str(stats["failed"]), str(stats["total"]))
             total_failed += stats["failed"]
-
     if summary.row_count:
         console.print(summary)
     else:

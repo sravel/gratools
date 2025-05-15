@@ -1,12 +1,19 @@
+from importlib.metadata import version
 from .Graph import *
 from .Gratools import *
+from .useful_function import *
+from .logger_config import *
 
-def get_version():
-    from importlib.metadata import version
+def get_version() -> str:
+    """
+    Retrieve the version of the gratools package.
+
+    Returns:
+        str: The version of the gratools package.
+    """
     return version("gratools")
 
 __version__ = get_version()
-
 
 header_tool = fr"""[bright_blue]
 Welcome to GraTools version: '{__version__}'
@@ -28,3 +35,18 @@ Welcome to GraTools version: '{__version__}'
         \..[bright_green]C[/bright_green]../      \.............../            \...[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_red]A[/bright_red].../[/bright_cyan]
  
 Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]"""
+
+__all__ = [
+    "GfaDatabase",
+    "SubGraph",
+    "GFA",
+    "GratoolsBam",
+    "Gratools",
+    "MyRichLogHandler",
+    "configure_logger",
+    "update_logger_suffix",
+    "CustomCommand",
+    "CustomGroup",
+    "validate_percentage_or_int",
+    # …any other modules or functions you want documented…
+]

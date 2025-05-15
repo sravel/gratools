@@ -71,8 +71,7 @@ For example, to list the chromosomes per sample in a GFA file
    :name: Gratools for developers
    :maxdepth: 4
 
-   module.rst
-
+   module
 
 Indices and tables
 ==================
