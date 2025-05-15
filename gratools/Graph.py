@@ -1236,7 +1236,7 @@ class GratoolsBam:
 
         total_segments = self._nb_segments_total()
         segments = {}
-        sample_loc_by_segement = {}
+        sample_loc_by_segment = {}
 
         if input_as_number:
             if lower_bound > total_samples or upper_bound > total_samples:
@@ -1305,19 +1305,19 @@ class GratoolsBam:
                 self.progress.advance(task_id, advance=1)
 
             # reconstructuib sample_loc_by_segment partir de l'index
-            sample_loc_by_segement = defaultdict(dict)
+            sample_loc_by_segment = defaultdict(dict)
             task_id = self.progress.add_task(f"Reading BAM to get segments...", total=len(segment_sample_map), visible=True)
             for query_name, sample_chroms in segment_sample_map.items():
                 for sample, chrom in sample_chroms:
                     positions = bed_index[sample].get((query_name, chrom), [])
                     if positions:
-                        sample_loc_by_segement[query_name][sample] = [(chrom, start, end) for start, end in positions]
+                        sample_loc_by_segment[query_name][sample] = [(chrom, start, end) for start, end in positions]
 
                 self.progress.advance(task_id, advance=1)
 
-        # print("segements", "segments", sample_loc_by_segement)
+        # print("segements", "segments", sample_loc_by_segment)
 
-        return segments, sample_loc_by_segement
+        return segments, sample_loc_by_segment
     
 
 

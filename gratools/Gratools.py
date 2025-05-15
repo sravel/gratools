@@ -899,11 +899,11 @@ class Gratools:
         total_samples = len(self.get_sample_names)
 
         # Get dict infos of segments and percent shared nodes
-        segments, sample_loc_by_segement = bam.get_segment_by_depth(
+        segments, sample_loc_by_segment = bam.get_segment_by_depth(
             total_samples, input_as_number, lower_bound, upper_bound, filter_len
         )
 
-        return segments, sample_loc_by_segement
+        return segments, sample_loc_by_segment
 
     def display_segment_by_depth(
         self, input_as_number, lower_bound, upper_bound, filter_len, output_file
@@ -917,9 +917,11 @@ class Gratools:
             upper_bound (int): Upper bound of the interval.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments, _ = self.get_segment_by_depth(
+        segments, sample_loc_by_segment = self.get_segment_by_depth(
             input_as_number, lower_bound, upper_bound, filter_len
         )
+
+        total_samples = len(self.get_sample_names)
 
         # If output_dir is true: generate a CSV file with all segments and percentage shared
         if output_file:
@@ -928,9 +930,20 @@ class Gratools:
             )
             self.logger.info(f"Generate CSV file {csv_path}")
             with open(csv_path, "wt") as f:
-                f.write("NODE_ID\tDEPTH\n")
+                f.write("NODE_ID\tSHARED_BY\tSHARED_BY_PERC\tSAMPLE\tCHROMOSOME,START,STOP;\t...\n")
                 for _segment in segments:
-                    f.write(f"{_segment}\t{segments[_segment]}\n")
+                    shared_by = segments[_segment]
+                    shared_by_percentage = round((shared_by / total_samples) * 100)
+                    f.write(f"{_segment}\t{shared_by}\t{shared_by_percentage}%\t")
+                    for _sample in sample_loc_by_segment[str(_segment)]:
+                        f.write(f"{_sample} :\t")
+                        for _position in sample_loc_by_segment[str(_segment)][_sample]:
+                            chromosome = _position[0]
+                            start = _position[1]
+                            stop = _position[2]
+                            f.write(f"{chromosome},{start},{stop};\t")
+
+                    f.write(f"\n")
         else:
             # Create a rich Table object with a title
             table = Table(title=f"List of segments")
