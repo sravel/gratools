@@ -22,7 +22,7 @@ def common_extract_decorator(func):
                   option('--chr', '-c', type=str, required=True, help='Name of the chromosome to extract.'),
                   option('--start', '-s', type=click.IntRange(0, None), default=0, show_default=True,
                          help='Start position on the chromosome.'),
-                  option('--end', '-e', type=click.IntRange(1, None), help='End position on the chromosome.'),
+                  option('--end', '-e', type=click.IntRange(1, None), help='End position on the chromosome.(default=length of chromosome)'),
                   option('--merge', '-d', type=click.IntRange(-1, None), default=-1,
                          help='Controlling how close two regions must be in order to merge. if -1 use 10% of len. cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
                   mutually_exclusive_fasta(
