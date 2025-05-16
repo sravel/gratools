@@ -906,7 +906,7 @@ class Gratools:
         return segments, sample_loc_by_segment
 
     def display_segment_by_depth(
-        self, input_as_number, lower_bound, upper_bound, filter_len, output_file
+        self, input_as_number, lower_bound, upper_bound, filter_len
     ):
         """
         Run get_segment_by_depth and display the result if output_file is "--terminal_output"
@@ -923,47 +923,25 @@ class Gratools:
 
         total_samples = len(self.get_sample_names)
 
-        # If output_dir is true: generate a CSV file with all segments and percentage shared
-        if output_file:
-            csv_path = Path(
-                self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}{self.suffix}.csv"
-            )
-            self.logger.info(f"Generate CSV file {csv_path}")
-            with open(csv_path, "wt") as f:
-                f.write("NODE_ID\tSHARED_BY\tSHARED_BY_PERC\tSAMPLE\tCHROMOSOME,START,STOP;\t...\n")
-                for _segment in segments:
-                    shared_by = segments[_segment]
-                    shared_by_percentage = round((shared_by / total_samples) * 100)
-                    f.write(f"{_segment}\t{shared_by}\t{shared_by_percentage}%\t")
-                    for _sample in sample_loc_by_segment[str(_segment)]:
-                        f.write(f"{_sample} :\t")
-                        for _position in sample_loc_by_segment[str(_segment)][_sample]:
-                            chromosome = _position[0]
-                            start = _position[1]
-                            stop = _position[2]
-                            f.write(f"{chromosome},{start},{stop};\t")
-
-                    f.write(f"\n")
-        else:
-            # Create a rich Table object with a title
-            table = Table(title=f"List of segments")
-
-            # Add one column labeled 'SEGMENT' color green, and justify center
-            table.add_column("SEGMENT", style="green", justify="center", no_wrap=True)
-            table.add_column(
-                "PERCENT (%)", style="green", justify="center", no_wrap=True
-            )
-
-            # Add each sample name and percent to the table as a row
+        csv_path = Path(
+            self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}{self.suffix}.csv"
+        )
+        self.logger.info(f"Generate CSV file {csv_path}")
+        with open(csv_path, "wt") as f:
+            f.write("#NODE_ID\tSHARED_BY\tSHARED_BY_PERC\tSAMPLE:CHROMOSOME,START,STOP;\n")
             for _segment in segments:
-                # segment, percent of shared in the samples
-                # ex: 1, 25%
-                table.add_row(_segment, f"{segments[_segment]}%")
+                shared_by = segments[_segment]
+                shared_by_percentage = round((shared_by / total_samples) * 100)
+                f.write(f"{_segment}\t{shared_by}\t{shared_by_percentage}\t")
+                for _sample in sample_loc_by_segment[str(_segment)]:
+                    f.write(f"{_sample}:")
+                    for _position in sample_loc_by_segment[str(_segment)][_sample]:
+                        chromosome = _position[0]
+                        start = _position[1]
+                        stop = _position[2]
+                        f.write(f"{chromosome},{start},{stop};")
 
-            # Align center table in screen
-            table = Align.center(table, vertical="middle")
-
-            shared_console.print(table)
+                f.write(f"\n")
 
         if input_as_number:
             self.logger.info(
