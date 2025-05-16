@@ -1464,6 +1464,19 @@ class GratoolsBam:
         df_samples_sorted.to_csv(samples_info_file, index=False)
         print(df_samples_sorted.to_string(index=False))
 
+        table = Table(title=f"Depth node statistics")
+        table.add_column("Segment_depth", style="cyan")
+        table.add_column("Segments", style="green")
+        table.add_column("Percentage", style="green")
+        table.add_column("Segment_depth", justify="center")
+        table.add_column("Filtered_Segments", justify="center")
+
+        # print(length(df_samples_sorted))
+        for _, row in df_samples_sorted.iterrows():
+            table.add_row(*[str(val) for val in row])
+
+        shared_console.print(table)
+
 
     def specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None):
         """
