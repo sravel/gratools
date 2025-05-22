@@ -1,7 +1,5 @@
-import logging
 from collections import defaultdict, OrderedDict, Counter
 from copy import deepcopy
-from pathlib import Path
 from dataclasses import dataclass, field
 import gzip
 from rich import print
@@ -18,7 +16,14 @@ from .logger_config import shared_console
 from datetime import datetime
 import numpy as np
 import aiofiles
-import uvloop, asyncio
+import uvloop
+import sqlite3
+import asyncio
+import logging
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from concurrent.futures import ThreadPoolExecutor
+
 asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
 
 # Configure display precision of floats
@@ -582,14 +587,6 @@ class SubGraph:
         self.sequences_list.extend(records)
         self.logger.info(f"'{self.sample_name}': End of build_fasta")
 
-import sqlite3
-import asyncio
-import logging
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-from concurrent.futures import ThreadPoolExecutor
-
-
 
 class AsyncGfaDatabase:
     """
@@ -625,10 +622,11 @@ class AsyncGfaDatabase:
         """
         self.db_file: Path = db_file
         self.timeout: float = timeout
-
+        self._shutdown: bool = False
         self._conn: Optional[aiosqlite.Connection] = None
-        self._write_queue: asyncio.Queue = asyncio.Queue(maxsize=1)
+        self._write_queue: asyncio.Queue = asyncio.Queue(maxsize=100)
         self._sql_task: Optional[asyncio.Task] = None
+        self.logger = logging.getLogger("GraTools")
 
     async def connect(self) -> None:
         """
@@ -640,12 +638,14 @@ class AsyncGfaDatabase:
         """
         if self._conn:
             return
+        self.logger.debug(f"Connecting to SQLite database: {self.db_file}")
 
         # Ouvre la connexion unique
         self._conn = await aiosqlite.connect(self.db_file.as_posix(), timeout=self.timeout)
         # Optimisations de performance
         await self._conn.execute("PRAGMA synchronous = OFF;")
         await self._conn.execute("PRAGMA journal_mode = WAL;")
+        await self._conn.execute(f"PRAGMA busy_timeout = {self.timeout};")
         # Création du schéma
         await self._conn.execute("""
             CREATE TABLE IF NOT EXISTS links (
@@ -660,7 +660,9 @@ class AsyncGfaDatabase:
         await self._conn.commit()
 
         # Lance la tâche de fond d'insertion
+        self.logger.debug("Starting _sql_writer task.")
         self._sql_task = asyncio.create_task(self._sql_writer())
+        self.logger.debug("AsyncGfaDatabase connected and writer task started.")
 
     async def _sql_writer(self) -> None:
         """
@@ -669,13 +671,24 @@ class AsyncGfaDatabase:
         reçoit `None` comme lot.
         """
         assert self._conn is not None, "Connection must be initialized"
+        self.logger.debug("SQL writer task is running.")
+        processed_batches = 0
         while True:
-            batch = await self._write_queue.get()
+            try:
+                batch = await asyncio.wait_for(self._write_queue.get(), timeout=0.05)
+                processed_batches += 1
+                self.logger.debug(
+                    f"SQL writer received batch {processed_batches}. Queue size: {self._write_queue.qsize()}")
+            except asyncio.TimeoutError:
+                # sortir si shutdown demandé et queue vide
+                if self._shutdown and self._write_queue.empty():
+                    break
+                continue
             if batch is None:
                 self._write_queue.task_done()
                 break
-
             try:
+                self.logger.debug(f"SQL writer inserting batch of {len(batch)} links.")
                 await self._conn.executemany(
                     """
                     INSERT INTO links (
@@ -686,13 +699,20 @@ class AsyncGfaDatabase:
                     batch
                 )
                 await self._conn.commit()
-            except Exception:
-                # Sur rollback, libère le lock SQLite immédiatement
+                self.logger.debug(f"SQL writer successfully committed batch {processed_batches}.")
+            except Exception as e:
+                # Log l'erreur, rollback, mais NE PAS re-raise.
+                # Cela permet à la tâche d'écriture de continuer à traiter les lots suivants.
+                self.logger.error(f"Error during SQL batch insertion for batch {processed_batches}: {e}", exc_info=True)
                 if self._conn.in_transaction:
                     await self._conn.rollback()
-                raise
+                    self.logger.warning(
+                        f"SQL writer rolled back transaction due to error for batch {processed_batches}.")
+                # La tâche continue à la prochaine itération de la boucle while
             finally:
                 self._write_queue.task_done()
+                self.logger.debug(f"SQL writer marked batch {processed_batches} as done.")
+        self.logger.debug("SQL writer task has stopped.")
 
     async def batch_insert_links(self, links: List[Tuple[str, int, int, str, int, int]]) -> None:
         """
@@ -705,9 +725,13 @@ class AsyncGfaDatabase:
             Liste de tuples (seg_id_1, orient1, key1, seg_id_2, orient2, key2).
         """
         if not self._conn:
+            self.logger.debug("Connection not established for batch_insert_links. Calling connect().")
             await self.connect()
 
+        self.logger.debug(
+            f"Adding batch of {len(links)} links to write queue. Current queue size: {self._write_queue.qsize()}")
         await self._write_queue.put(links)
+        self.logger.debug("Batch added to queue.")
 
     async def create_indexes(self) -> None:
         """
@@ -717,9 +741,11 @@ class AsyncGfaDatabase:
         if not self._conn:
             await self.connect()
 
+        self.logger.info("Creating indexes on links table.")
         await self._conn.execute("CREATE INDEX IF NOT EXISTS idx_seg_id_1 ON links(seg_id_1);")
         await self._conn.execute("CREATE INDEX IF NOT EXISTS idx_seg_id_2 ON links(seg_id_2);")
         await self._conn.commit()
+        self.logger.info("Indexes created successfully.")
 
     async def query_links_by_segment(self, segment_id: str) -> List[Tuple[Any, ...]]:
         """
@@ -738,11 +764,14 @@ class AsyncGfaDatabase:
         if not self._conn:
             await self.connect()
 
+        self.logger.debug(f"Querying links for segment: {segment_id}")
         async with self._conn.execute(
             "SELECT * FROM links WHERE seg_id_1 = ? OR seg_id_2 = ?;",
             (segment_id, segment_id)
         ) as cursor:
-            return await cursor.fetchall()
+            results = await cursor.fetchall()
+            self.logger.debug(f"Found {len(results)} links for segment {segment_id}.")
+            return results
 
     async def test_query_links(self, segment_id: str) -> List[Tuple[str, str, int, int]]:
         """
@@ -764,26 +793,30 @@ class AsyncGfaDatabase:
         if not self._conn:
             await self.connect()
 
+        self.logger.debug(f"Testing query links for segment: {segment_id}")
         # Liens "before"
         async with self._conn.execute(
-            "SELECT seg_id_1, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_2 = ?;",
-            (segment_id,)
+                "SELECT seg_id_1, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_2 = ?;",
+                (segment_id,)
         ) as cur_before:
             before_rows = await cur_before.fetchall()
+            self.logger.debug(f"Found {len(before_rows)} 'before' links for {segment_id}.")
 
         # Liens "after"
         async with self._conn.execute(
-            "SELECT seg_id_2, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_1 = ?;",
-            (segment_id,)
+                "SELECT seg_id_2, orient_seg_1, orient_seg_2 FROM links WHERE seg_id_1 = ?;",
+                (segment_id,)
         ) as cur_after:
             after_rows = await cur_after.fetchall()
+            self.logger.debug(f"Found {len(after_rows)} 'after' links for {segment_id}.")
 
         merged = [
-            (seg, "before", o1, o2) for seg, o1, o2 in before_rows
-        ] + [
-            (seg, "after", o1, o2) for seg, o1, o2 in after_rows
-        ]
+                     (seg, "before", o1, o2) for seg, o1, o2 in before_rows
+                 ] + [
+                     (seg, "after", o1, o2) for seg, o1, o2 in after_rows
+                 ]
         merged.sort(key=lambda x: x[0])
+        self.logger.debug(f"Total merged links for {segment_id}: {len(merged)}")
         return merged
 
     async def find_children_and_grandchildren(self, node_id: str) -> Dict[str, List[str]]:
@@ -807,12 +840,14 @@ class AsyncGfaDatabase:
         if not self._conn:
             await self.connect()
 
+        self.logger.debug(f"Finding children and grandchildren for node: {node_id}")
         # Enfants directs
         async with self._conn.execute(
-            "SELECT seg_id_2 FROM links WHERE seg_id_1 = ?;",
-            (node_id,)
+                "SELECT seg_id_2 FROM links WHERE seg_id_1 = ?;",
+                (node_id,)
         ) as cur_children:
             children = [r[0] for r in await cur_children.fetchall()]
+            self.logger.debug(f"Found {len(children)} children for {node_id}.")
 
         # Petits-enfants en un seul appel
         grandchildren: List[str] = []
@@ -821,6 +856,7 @@ class AsyncGfaDatabase:
             sql = f"SELECT seg_id_2 FROM links WHERE seg_id_1 IN ({placeholders});"
             async with self._conn.execute(sql, children) as cur_gc:
                 grandchildren = [r[0] for r in await cur_gc.fetchall()]
+            self.logger.debug(f"Found {len(grandchildren)} grandchildren for {node_id}.")
 
         return {"children": children, "grandchildren": grandchildren}
 
@@ -828,17 +864,44 @@ class AsyncGfaDatabase:
         """
         Termine proprement :
         - signale la fin du worker SQL
-        - attend sa fermeture
+        - attend sa fermeture (timeout + annulation)
         - ferme la connexion SQLite
         """
-        # Signale la fin aux writer
+        self.logger.info("Initiating Links Database shutdown...")
+        self._shutdown = True
+        # réveiller la boucle
         await self._write_queue.put(None)
-        await self._write_queue.join()
-        if self._sql_task:
-            await self._sql_task
+        # attendre vidage
+        self.logger.debug("Waiting for SQL queue to drain...")
+        await asyncio.wait_for(self._write_queue.join(), timeout=600)
+        self.logger.debug("SQL queue drained.")
+        # annuler la tâche si nécessaire
+        if self._sql_task and not self._sql_task.done():
+            self.logger.debug("Cancelling SQL writer task.")
+            self._sql_task.cancel()
+            try:
+                await self._sql_task
+                self.logger.debug("SQL writer task cancelled successfully.")
+            except asyncio.CancelledError:
+                self.logger.info("SQL writer task cancelled during close.")
+            except Exception as e:
+                self.logger.error(f"Error awaiting SQL task cancel: {e}", exc_info=True)
+        elif self._sql_task and self._sql_task.done():
+            self.logger.debug("SQL writer task was already done.")
+        else:
+            self.logger.debug("No SQL writer task to shut down or task was never started.")
+        await self.create_indexes()
+        # fermer connexion
         if self._conn:
-            await self._conn.close()
-            self._conn = None
+            self.logger.debug("Closing SQLite connection.")
+            try:
+                await self._conn.close()
+                self.logger.debug("SQLite connection closed.")
+            except Exception as e:
+                self.logger.error(f"Error closing SQLite connection: {e}", exc_info=True)
+            finally:
+                self._conn = None
+        self.logger.info("AsyncGfaDatabase closed cleanly.")
 
 
 class AsyncBedWriter:
@@ -852,63 +915,115 @@ class AsyncBedWriter:
     batch_size : int
         Nombre de lignes avant flush automatique
     """
-    def __init__(self, bed_dir: Path, batch_size: int = 1000, progress: Progress = None):
+    def __init__(self, bed_dir: Path, batch_size: int = 100, progress: Progress = None):
         self.bed_dir = bed_dir
         self.batch_size = batch_size
-        self._queue: asyncio.Queue[tuple[str, list[str]]] = asyncio.Queue()
+        self._queue: asyncio.Queue[tuple[str, list[str]]] = asyncio.Queue(maxsize=100)
         self._shutdown = False
         self._task: asyncio.Task | None = None
         self.progress = progress
+        self.logger = logging.getLogger("GraTools")
 
     def start(self) -> None:
         """Lance la boucle de consommation en tâche de fond."""
-        if self._task is None:
+        if self._task is None or self._task.done():
+            self._shutdown = False
+            self.logger.debug("Starting AsyncBedWriter loop task.")
             self._task = asyncio.create_task(self._writer_loop())
+            self.logger.debug("AsyncBedWriter task launched.")
 
     def enqueue(self, sample: str, lines: list[str]) -> None:
         """Ajoute (sample, lines) dans la queue de flushing."""
+        self.logger.debug(
+            f"Enqueuing {len(lines)} lines for sample '{sample}'. Current queue size: {self._queue.qsize()}")
         self._queue.put_nowait((sample, lines))
+        self.logger.debug(f"Lines enqueued for sample '{sample}'.")
 
     async def _writer_loop(self) -> None:
         """
         Consomme la queue et écrit par batchs via aiofiles.
         """
+        self.logger.debug("BED writer loop started.")
         buffers: dict[str, list[str]] = defaultdict(list)
+        processed_items = 0
 
         while not self._shutdown or not self._queue.empty():
             try:
-                sample, lines = await asyncio.wait_for(self._queue.get(), timeout=0.1)
+                self.logger.debug("BED writer waiting for item from queue.")
+                sample, lines = await asyncio.wait_for(self._queue.get(), timeout=0.05)
+                processed_items += 1
+                self.logger.debug(
+                    f"BED writer received item {processed_items} for sample '{sample}' with {len(lines)} lines. Queue size: {self._queue.qsize()}")
                 buffers[sample].extend(lines)
+                self._queue.task_done()  # <--- IMPORTANT: Signaler que l'élément est traité
+                self.logger.debug(f"BED writer marked item {processed_items} as done.")
             except asyncio.TimeoutError:
-                pass
-
+                if self._shutdown and self._queue.empty():
+                    break  # Sortir si arrêt demandé et file vide
+            except asyncio.CancelledError:
+                self.logger.info("BED writer loop was cancelled.")
+                break  # Sortir en cas d'annulation
+            except Exception as e:
+                self.logger.error(f"Error in BED writer loop: {e}", exc_info=True)
             # flush des buffers pleins
-            for sample_name, buf in list(buffers.items()):
-                if len(buf) >= self.batch_size:
-                    await self._flush_sample(sample_name, buf)
-
+            # Flush des buffers pleins ou si l'arrêt est demandé et la file est vide
+            for sample_name, buf in list(
+                    buffers.items()):  # list() pour pouvoir modifier pendant l'itération (si _flush_sample le faisait)
+                if len(buf) >= self.batch_size or (
+                        self._shutdown and self._queue.empty() and sample_name in buffers):  # Added check to ensure sample_name is still in buffers
+                    if buf:  # S'assurer qu'il y a quelque chose à écrire
+                        self.logger.debug(f'Flushing BED file {sample_name}, buffer size: {len(buf)}')
+                        await self._flush_sample(sample_name, buf)  # buf est vidé dans _flush_sample
+                        # The buffer is cleared in _flush_sample, so no need to remove from buffers here.
+                        # However, if _flush_sample doesn't clear it, you'd do: del buffers[sample_name]
+                        # For now, it's safe because _flush_sample clears it.
         # flush final
+        self.logger.debug("BED writer loop finished. Starting final flush.")
         await self._flush_all(buffers)
+        self.logger.debug("BED writer loop has stopped.")
 
     async def _flush_sample(self, sample: str, buf: list[str]) -> None:
         """Écrit et vide le buffer d'un sample."""
+        if not buf:
+            return  # Ne rien faire si le buffer est vide
         path = self.bed_dir / f"{sample}.bed"
         path.parent.mkdir(parents=True, exist_ok=True)
-        async with aiofiles.open(path, mode='a') as f:
-            await f.writelines(buf)
-        buf.clear()
+        try:
+            self.logger.debug(f"Flushing {len(buf)} lines to {path} for sample {sample}.")
+            async with aiofiles.open(path, mode='a') as f:
+                await f.writelines(buf)  # Supposant que les lignes dans `buf` ont déjà des '\n'
+            buf.clear()  # Vider le buffer après écriture
+        except Exception as e:
+            self.logger.error(f"Failed to flush sample {sample} to {path}: {e}", exc_info=True)
 
     async def _flush_all(self, buffers: dict[str, list[str]]) -> None:
         """Écrit tous les buffers non vides."""
+        self.logger.debug("Performing final flush of all remaining buffers.")
         for sample_name, buf in list(buffers.items()):
             if buf:
                 await self._flush_sample(sample_name, buf)
+        self.logger.debug("Final flush complete.")
 
     async def shutdown(self) -> None:
-        """Signale l'arrêt et attend la boucle. Trie ensuite tous les fichiers .bed avec une barre de progression."""
+        """Signale l'arrêt et attend la fin de la boucle d'écriture."""
+        self.logger.info("Initiating BED writer shutdown.")
         self._shutdown = True
-        if self._task:
-            await self._task
+        # Attendre que la tâche d'écriture se termine.
+        # La boucle _writer_loop s'arrêtera une fois self._shutdown est True ET self._queue est vide.
+        if self._task is not None and not self._task.done():
+            self.logger.info("Waiting for BED writer task to complete...")
+            try:
+                await self._task
+                self.logger.debug("BED writer task completed successfully.")
+            except asyncio.CancelledError:
+                self.logger.info("BED writer task was cancelled during shutdown.")
+            except Exception as e:
+                self.logger.error(f"Exception while waiting for BED writer task: {e}", exc_info=True)
+        elif self._task and self._task.done():
+            self.logger.debug("BED writer task was already done.")
+        else:
+            self.logger.debug("No BED writer task to shut down or task was never started.")
+        self.logger.info("BED writer shutdown complete.")
 
 @dataclass
 class GFA:
@@ -1049,7 +1164,7 @@ class GFA:
         self.shared_executor = ThreadPoolExecutor(max_workers=self.threads)
         self.db_links = AsyncGfaDatabase(
             db_file=self.works_path / f'links_{self.gfa_name}.db',
-            timeout=0.001,
+            timeout=5000,
         )
         # Initialize line type counter
         self.line_type_counts = Counter()
@@ -1102,6 +1217,46 @@ class GFA:
         # update doit se faire sur le même "Progress" que le parsing
         self.progress.update(task_id, advance=1)
 
+    async def _read_gfa_lines_async(self):
+        """
+        Gère la lecture des lignes du GFA de manière asynchrone,
+        y compris pour les fichiers gzip.
+        """
+        if ".gz" in self.gfa_path.suffix:
+            # Pour gzip, nous devons l'exécuter dans un thread car gzip.open est bloquant.
+            # asyncio.to_thread est le moyen moderne et simple de le faire.
+            # Il utilise un ThreadPoolExecutor par défaut.
+            f = await asyncio.to_thread(gzip.open, self.gfa_path, "rt")
+        else:
+            # Pour les fichiers non compressés, aiofiles est parfait.
+            f = await aiofiles.open(self.gfa_path, mode='r')
+
+        try:
+            # Maintenant, nous lisons ligne par ligne de manière asynchrone
+            # Note: Si f vient de gzip.open via to_thread, l'itération 'for line in f'
+            # sera toujours bloquante sur f.read().
+            # La meilleure approche est de lire en morceaux et de traiter ligne par ligne.
+            # Ou simplement d'accepter que le gzip.open lui-même est dans un thread.
+            # Si le fichier est très gros et que la décompression prend du temps,
+            # cela pourrait encore être un goulot d'étranglement.
+            # Une approche plus fine serait de lire par blocs et de décoder.
+
+            # Simple et souvent suffisant:
+            for line in f:  # Cette boucle reste synchrone DANS le thread pour gzip
+                yield line
+                # On pourrait ajouter un await asyncio.sleep(0) ici,
+                # mais ce sleep se produirait dans le thread séparé,
+                # ce qui n'aiderait pas la boucle d'événements principale.
+                # L'important est que l'appel à to_thread lui-même est non-bloquant.
+                # Et l'itération de la fonction _read_gfa_lines_async sera asynchrone pour l'appelant.
+
+        finally:
+            # S'assurer de fermer le fichier
+            if ".gz" in self.gfa_path.suffix:
+                await asyncio.to_thread(f.close)
+            else:
+                await f.close()
+
     async def parse_gfa(self) -> None:
         """
         Parse the GFA file to process headers, segments, links, and walks in a single pass.
@@ -1109,13 +1264,19 @@ class GFA:
         self.logger.info(f"Creating Gratools files into: {self.works_path}")
         self.logger.info(f"Parsing GFA '{self.gfa_path.name}'")
         header = {'HD': {'VN': '1.0'}}
-        open_fn = gzip.open if ".gz" in self.gfa_path.suffix else open
-        total_lines = sum(1 for _ in open_fn(self.gfa_path, "rt"))
+        # Calculer total_lines est aussi un appel bloquant.
+        # Si c'est pour la progress bar, tu peux le faire aussi dans un thread,
+        # ou estimer, ou afficher un progress bar sans total fixe.
+        # Pour cet exemple, je le laisse bloquant pour simplifier,
+        # mais sache que c'est un point d'optimisation.
+        open_fn_sync = gzip.open if ".gz" in self.gfa_path.suffix else open
+        total_lines = sum(1 for _ in open_fn_sync(self.gfa_path, "rt"))
 
-        bed_writer = AsyncBedWriter(bed_dir=self.bed_path, batch_size=10000, progress=self.progress)
+        bed_writer = AsyncBedWriter(bed_dir=self.bed_path, batch_size=100000, progress=self.progress)
         # Start the writing loop in the background
         bed_writer.start()
 
+        # Préparer la base et lancer le worker d'insertion
         await self.db_links.connect() # Ensure connection before parsing
 
         # Define batch size for insertions
@@ -1124,11 +1285,12 @@ class GFA:
 
         # Create the progress task
         task_id = self.progress.add_task("GFA parsing progress...", total=total_lines, visible=True)
-        with (open_fn(self.gfa_path, "rt") as gfa_file_in,
-              AlignmentFile(self.bam_segments_file, "wb", header=header,
+        with (AlignmentFile(self.bam_segments_file, "wb", header=header,
                             threads=1) as bam_file_out, self.progress):
             current_type = None
-            for line in gfa_file_in:
+            line_processed_count = 0
+            async for line in self._read_gfa_lines_async():
+                line_processed_count += 1
                 self.progress.advance(task_id, 1)
                 line = line.strip("\n")
                 line_type = line[0]  # First character to identify the type
@@ -1153,11 +1315,18 @@ class GFA:
                             if len(links_batch) >= batch_size:
                                 # Launch the insertion in the background, non-blocking
                                 await self.db_links.batch_insert_links(list(links_batch))
+                                # await asyncio.to_thread(self.db_links.batch_insert_links, list(links_batch))
                                 links_batch.clear()
+                                await asyncio.sleep(0)
                     case 'W':  # Walk line
                         sample_name, lines_bed = self._parse_walk_line(line)
                         # deposit without await to not block the coroutine
                         bed_writer.enqueue(sample_name, lines_bed)
+                        await asyncio.sleep(0)
+                    # Un await supplémentaire pour s'assurer que les autres tâches peuvent s'exécuter
+                    # même si les conditions de batch_size ne sont pas atteintes.
+                if line_processed_count % 100 == 0:  # Arbitrairement toutes les 100 lignes
+                    await asyncio.sleep(0)
         self.progress.remove_task(task_id)
         self.logger.info(f"End of reading GFA file, now processing gratools files")
         if self.found_minigraph:
@@ -1168,10 +1337,6 @@ class GFA:
         self.logger.debug("Insert last link on database")
         if links_batch:
             await self.db_links.batch_insert_links(list(links_batch))
-        if self.index_links:
-            self.logger.debug("Index links on dabtabase")
-            await self.db_links.create_indexes()
-        self.logger.debug("close links DB")
         await self.db_links.close()
         self.logger.info(f"Save database links to {self.db_file_path.name}")
 
@@ -1412,24 +1577,27 @@ class GFA:
         bam = GratoolsBam(bam_path=self.bam_segments_file, tagging=True)
         self.bam_segments_file = bam.tag(dict_segments_samples=self.dict_segments_samples)
 
-
-    def _get_connected_component(self, start_seg: str) -> set:
+    def _get_connected_component(self, start_seg: str, cursor: sqlite3.Cursor) -> set:
         """
         Exécute une requête SQL récursive via sqlite3 pour récupérer tous les segments
-        connectés à `start_seg`.
+        connectés à `start_seg`, en utilisant un curseur de base de données existant.
 
         Parameters
         ----------
         start_seg : str
             Le segment de départ.
+        cursor : sqlite3.Cursor
+            Curseur de base de données à utiliser pour l'exécution de la requête.
 
         Returns
         -------
         set
             Ensemble des IDs de segments connectés.
         """
-        conn = sqlite3.connect(self.db_links.db_file.as_posix(), timeout=30.0)
-        cursor = conn.cursor()
+        # La connexion et la fermeture sont maintenant gérées à l'extérieur
+        # conn = sqlite3.connect(self.db_links.db_file.as_posix(), timeout=30.0) # SUPPRIMÉ
+        # cursor = conn.cursor() # SUPPRIMÉ (le curseur est passé en paramètre)
+
         query = """
         WITH RECURSIVE comp(seg) AS (
             SELECT ?
@@ -1442,7 +1610,6 @@ class GFA:
         """
         cursor.execute(query, (start_seg,))
         rows = cursor.fetchall()
-        conn.close()
         return {row[0] for row in rows}
 
     def compute_statistics(self) -> dict:
@@ -1459,8 +1626,11 @@ class GFA:
         total_steps = 7  # Define the number of progress steps manually
         task = self.progress.add_task("[bold blue]Computing graph statistics...", total=total_steps)
         with self.progress:
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, processing type: Basic Graph Stats"
+            )
             # Step 1: Basic Graph Stats
-
             avg_segment_length = self.total_segment_length / self.segment_count if self.segment_count else 0
             avg_degree = (2 * self.link_count) / self.segment_count if self.segment_count else 0
             max_degree = max(self.degrees.values()) if self.degrees else 0
@@ -1470,10 +1640,14 @@ class GFA:
             # Input genomes size [bp] = total sequence of all paths
             input_genome_size = self.input_genome_size
             compress_ratio = input_genome_size / graph_size if graph_size else 0
-            self.progress.update(task, completed=1)
+            self.progress.update(task, advance=1)
 
             # Step 2: Segment Stats
             # Segment length: average and median
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, processing type: Segment Stats"
+            )
             node_lengths = list(self.dict_segments_size.values())
             median_node_length = np.median(node_lengths) if node_lengths else 0
 
@@ -1491,10 +1665,14 @@ class GFA:
             bin_labels = ["0-500", "500-1000", "1000-2000", "2000+"]
             hist, _ = np.histogram(node_lengths, bins=bins)
             bin_counts = dict(zip(bin_labels, hist))
-            self.progress.update(task, completed=1)
+            self.progress.update(task, advance=1)
 
             # Step 3: Similarity & Depth
             # Similarity & Depth: For each node, similarity = number of unique samples, depth = total number of occurrences
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, processing type: Similarity & Depth"
+            )
             similarities = []
             depths = []
             for seg, samples in self.dict_segments_samples.items():
@@ -1506,38 +1684,91 @@ class GFA:
             depth_mean = np.mean(depths) if depths else 0
             depth_median = np.median(depths) if depths else 0
             depth_std = np.std(depths) if depths else 0
-            self.progress.update(task, completed=1)
+            self.progress.update(task, advance=1)
 
             # Step 4: Graph Density
             # Graph density: for an undirected graph
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, processing type: Graph Density"
+            )
             if self.segment_count > 1:
                 graph_density = (2 * self.link_count) / (self.segment_count * (self.segment_count - 1))
             else:
                 graph_density = 0
-            self.progress.update(task, completed=1)
+            self.progress.update(task, advance=1)
 
             # Step 5: Connectivity (DB)
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, processing type: Links Connectivity "
+            )
             components = []
-            if self.index_links and self.db_links is not None:
-                visited = set()
-                for seg in self.dict_segments_size.keys():
-                    if seg not in visited:
-                        comp = self._get_connected_component(seg)
-                        components.append(comp)
-                        visited.update(comp)
-            num_connected_components = len(components)
-            largest_cc_length = max((sum(self.dict_segments_size[s] for s in comp) for comp in components), default=0)
-            largest_comp = max(components, key=lambda compn: len(compn)) if components else set()
-            disconnected_components = [comp for comp in components if comp != largest_comp]
-            num_disconnected_components = len(disconnected_components)
-            total_length_disconnected = sum(
-                    sum(self.dict_segments_size[s] for s in comp) for comp in disconnected_components)
-            self.progress.update(task, completed=1)
+            # Initialisation des statistiques qui dépendent des composants
+            num_connected_components = 0
+            largest_cc_length = 0
+            # disconnected_components = [] # Déjà défini plus loin si nécessaire
+            num_disconnected_components = 0
+            total_length_disconnected = 0
+
+            if self.index_links and self.db_links is not None and hasattr(self.db_links, 'db_file'):
+                conn = None  # Initialiser conn pour le bloc finally
+                try:
+                    # Établir la connexion une seule fois avant la boucle
+                    conn = sqlite3.connect(self.db_links.db_file.as_posix(), timeout=30.0)
+                    cursor = conn.cursor()
+                    cursor.execute("PRAGMA journal_mode=WAL;")
+                    cursor.execute(
+                        "PRAGMA synchronous=OFF;")  # Ou OFF si la perte de données en cas de crash est acceptable
+                    cursor.execute(
+                        "PRAGMA cache_size = -2000000;")  # Augmenter la taille du cache (ex: 2GB, -2000000 * 1k page size)
+                    cursor.execute("PRAGMA temp_store = MEMORY;")
+                    visited = set()  # Ensemble pour garder la trace des segments déjà traités
+                    for seg_id in self.dict_segments_size.keys():  # Utilisation de seg_id pour plus de clarté
+                        if seg_id not in visited:
+                            # Passer le curseur existant à la méthode optimisée
+                            comp = self._get_connected_component(seg_id, cursor)
+                            if comp:  # S'assurer que le composant n'est pas vide
+                                components.append(comp)
+                                visited.update(comp)
+
+                                # Calculer les statistiques si des composants ont été trouvés
+                    if components:
+                        num_connected_components = len(components)
+                        largest_cc_length = max(
+                            (sum(self.dict_segments_size.get(s, 0) for s in comp) for comp in components),
+                            default=0
+                        )
+                        # Trouve le plus grand composant en nombre de segments
+                        largest_comp = max(components, key=len, default=set())
+
+                        # Filtrer le plus grand composant pour trouver les composants déconnectés
+                        disconnected_components_list = [comp for comp in components if comp != largest_comp]
+                        num_disconnected_components = len(disconnected_components_list)
+                        total_length_disconnected = sum(
+                            sum(self.dict_segments_size.get(s, 0) for s in comp) for comp in
+                            disconnected_components_list
+                        )
+                    # Si aucun composant (par ex., la table links est vide), les stats restent à 0 ou listes vides
+                except sqlite3.Error as e:
+                    self.logger.error(f"SQLite error during connected components calculation: {e}")
+                    # Les stats resteront à leurs valeurs initialisées (0/vide)
+                finally:
+                    if conn:
+                        conn.close()  # Fermer la connexion après toutes les opérations
+            else:
+                self.logger.info("Link indexing not enabled or DB not available; skipping DB-based connectivity stats.")
+
+            self.progress.update(task, advance=1)
 
             # Step 6: Final simple stats
+            self.progress.update(
+                task,
+                description=f"[bold blue]Computing graph statistics, Formating results "
+            )
             dead_ends = sum(1 for d in self.degrees.values() if d == 1)
             num_isolated_components = len(self.isolated_segments)
-            self.progress.update(task, completed=1)
+            self.progress.update(task, advance=1)
 
             # Group statistics by category
             stats = {
@@ -1597,12 +1828,13 @@ class GFA:
             # Apply smart formatting directly on the 'Value' column
             df_stats['Value'] = df_stats['Value'].apply(
                 lambda x: f"{x:.2e}" if isinstance(x, (int, float)) and x < 1e-3 else f"{x:.2f}" if isinstance(x, (
-                int, float)) else x
+                    int, float)) else x
             )
             self.progress.update(task, completed=1)
         df_stats.to_csv(self.stats_file, sep="\t", index=False)
         self.logger.info(f"Saved categorized statistics to {self.stats_file.name}")
         return stats
+
 
 @dataclass
 class GratoolsBam:
@@ -1631,7 +1863,7 @@ class GratoolsBam:
     suffix: str = None
     works_path: Path = None
     gfa_name: str = None
-    tagging: bool = True
+    tagging: bool = False
 
     def __post_init__(self) -> None:
         """Initialize the progress tracker and index the BAM file."""
