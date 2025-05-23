@@ -19,6 +19,8 @@ import sqlite3
 from .logger_config import shared_console
 from rich.table import Table
 from datetime import datetime
+import os
+import re
 import numpy as np
 
 
@@ -26,7 +28,6 @@ def human_sort_key(s):
     """
     Generate a sorting key for human-like sorting.
     """
-    import re
     return [int(text) if text.isdigit() else text.lower() for text in re.split('([0-9]+)', s)]
 
 # configure display precision of floats
@@ -1545,6 +1546,7 @@ class GratoolsBam:
 
         total_segments = self._nb_segments_total()
         segments = {}
+        sample_loc_by_segment = {}
 
         if input_as_number:
             if lower_bound > total_samples or upper_bound > total_samples:
@@ -1556,6 +1558,8 @@ class GratoolsBam:
             upper_bound = round((upper_bound * total_samples) / 100)
             self.logger.info(f"Parameters : {lower_bound=} individuals; {upper_bound=} individuals;")
 
+        query_chrom_set = set()
+        segment_sample_map = defaultdict(list)
 
         # Read BAM to get segments
         task_id = self.progress.add_task(f"Reading BAM to get segments...", total=total_segments, visible=True)
@@ -1564,15 +1568,68 @@ class GratoolsBam:
                 seq_length = len(segment.query_sequence)
                 if seq_length >= filter_len :
                     segment_field_sw_sample_chr = segment.get_tag('SW') # in bam ex: SW:Z:Aphrodite;chr1,Aphrodite;chr1,Aphrodite;chr1,Ganymedite;Ganymed_chr1,Ganymedite;Ganymed_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Leonidas;Leonidas_chr1,Aphrodite;chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Ganymedite;Ganymed_chr2,Leonidass;Leonidas_chr2
-                    samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                    
+                    # seg.split(";")[0] sample (individu) ; seg.split(";")[1] chromosome
+                    # samples_set_current_segment = set(seg.split(";")[0] for seg in segment_field_sw_sample_chr.split(','))
+                    samples_set_current_segment = set()
+                    samples_chrom_set_current_segment = set()
+
+                    for seg in segment_field_sw_sample_chr.split(','):
+                        sample, chrom = seg.split(";")[:2]
+                        samples_set_current_segment.add(sample)
+                        samples_chrom_set_current_segment.add((sample, chrom))
 
                     sample_shared_segment = len(samples_set_current_segment)
+                    
                     # check percent of shared segment in [min_percent%, max_percent%]
                     if lower_bound <= sample_shared_segment <= upper_bound:
                         segments[segment.query_name] = sample_shared_segment
-                    self.progress.advance(task_id, advance=1)
 
-        return segments
+                        for sample, chrom in samples_chrom_set_current_segment:
+                            query_chrom_set.add((sample, chrom, segment.query_name))
+                            segment_sample_map[segment.query_name].append((sample, chrom))
+
+                    self.progress.advance(task_id, advance=1)
+            
+            # lire tous les BED une seule fois et indexer
+            bed_index = defaultdict(lambda: defaultdict(list))  # {sample: {(query_name, chrom): [(start, stop)]}}
+            # get path qui correspond au directtory du directory du bam + suffix bed_files (super la structure XD)
+            bed_path = f"{os.path.dirname(os.path.dirname(self.bam_path))}/bed_files"
+
+            ens_test = set(sample for sample, _, _ in query_chrom_set)
+            task_id = self.progress.add_task(f"Reading BAM to get segments...", total=len(ens_test), visible=True)
+            for sample in ens_test:
+                bed_file = f"{bed_path}/{sample}.bed"
+                bed = BedTool(bed_file)
+
+                for feature in bed:
+                    chrom = feature.chrom
+                    field = feature.fields[3]
+                    # extract query_name a partir de +node ou -node
+                    match = re.match(r"[+-](\S+)", field)
+                    if match:
+                        node = match.group(1)
+                        if (sample, chrom, node) in query_chrom_set:
+                            bed_index[sample][(node, chrom)].append((feature.start, feature.stop))
+                
+                self.progress.advance(task_id, advance=1)
+
+            # reconstructuib sample_loc_by_segment partir de l'index
+            sample_loc_by_segment = defaultdict(dict)
+            task_id = self.progress.add_task(f"Reading BAM to get segments...", total=len(segment_sample_map), visible=True)
+            for query_name, sample_chroms in segment_sample_map.items():
+                for sample, chrom in sample_chroms:
+                    positions = bed_index[sample].get((query_name, chrom), [])
+                    if positions:
+                        sample_loc_by_segment[query_name][sample] = [(chrom, start, end) for start, end in positions]
+
+                self.progress.advance(task_id, advance=1)
+
+        # print("segements", "segments", sample_loc_by_segment)
+
+        return segments, sample_loc_by_segment
+    
+
 
     def export_nodes_csv(self, output_csv_path: Path, size_threshold: int = 1000):
         """
