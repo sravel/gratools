@@ -115,6 +115,16 @@ class Gratools:
 
     def __post_init__(self):
         """Initialize paths and directories, logging, and other attributes."""
+        self.progress = Progress(
+            TextColumn("[bold blue]{task.description}"),  # Task description
+            BarColumn(),  # Progress bar
+            "[progress.percentage]{task.percentage:>3.1f}%",  # Percentage completed
+            "{task.completed}/{task.total} lines",  # Lines processed
+            TimeElapsedColumn(),  # Time elapsed
+            TimeRemainingColumn(),  # Estimated time remaining
+            refresh_per_second=10,  # Less frequent updates
+            transient=True
+        )
         # get GFA name without extension
         suffixes = "".join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
@@ -934,6 +944,7 @@ class Gratools:
         # TODO : add multithreading
         # TODO : check if help is sufficient; redo the documentation
         # TODO : change the help the options -s and -sp (sample_list_a/b_path), it is currently wrong
+        # TODO: not list but set
 
         sample_list_a = self._check_samples_file(sample_list_a_path)
         sample_list_b = None
@@ -944,53 +955,42 @@ class Gratools:
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
                           suffix=self.suffix, works_path=self.works_path,
                           gfa_name=self.gfa_name)
-        list_segments = bam.get_specific_and_shared_segments(
+        segment_list_shared, segment_list_specific = bam.get_specific_and_shared_segments(
             samples_list_A=sample_list_a,
             samples_list_B=sample_list_b,
             filter_len=filter_len,
             output_csv=output_csv
         )
 
+
         if output_csv:
-            dict_segments=self.find_specific_and_shared_segments(list_segments,sample_list_a)
+            unique_shared = segment_list_shared.difference(segment_list_specific)
 
-            csv_path_shared = Path(
-                self.works_path / f"{self.gfa_name}_segment_shared_between_{'_'.join(sample_list_a)}{self.suffix}.csv"
-            )
-            self.logger.info(f"Generate CSV file {csv_path_shared}")
-            with open(csv_path_shared, "wt") as f:
-                f.write(f'NODE_ID,{",".join(sample_list_a)}\n')
-                for segment in list_segments[0]: # list segments shared
-                    if segment in dict_segments:
-                        line=segment
-                        for sample in sample_list_a:
-                            if sample in dict_segments[segment]:
-                                line+=',' # ',' separates the fields in the csv (seg_id then each sample)
-                                line+=';'.join(dict_segments[segment][sample]) # ';' separates the multiple positions of a segment on a genome
-                        line+='\n'
-                        f.write(line)
-                    # else ?
+            dict_segments=self.find_specific_and_shared_segments(segment_list_shared, segment_list_specific, sample_list_a)
 
-            csv_path_specific = Path(
-                self.works_path / f"{self.gfa_name}_segment_specific_to_{'_'.join(sample_list_a)}{self.suffix}.csv"
-            )
-            self.logger.info(f"Generate CSV file {csv_path_specific}")
-            with open(csv_path_specific, "wt") as f:
-                f.write(f'NODE_ID,{",".join(sample_list_a)}\n')
-                for segment in list_segments[1]: # list segments specific
-                    if segment in dict_segments:
-                        line=segment
-                        for sample in sample_list_a:
-                            if sample in dict_segments[segment]:
-                                line+=',' # ',' separates the fields in the csv (seg_id then each sample)
-                                line+=';'.join(dict_segments[segment][sample]) # ';' separates the multiple positions of a segment on a genome
-                        line+='\n'
-                        f.write(line)
+            csv_path_shared = Path(self.works_path / f"{self.gfa_name}_segment_shared_between_{'_'.join(sample_list_a)}{self.suffix}.csv")
+            csv_path_specific = Path(self.works_path / f"{self.gfa_name}_segment_specific_to_{'_'.join(sample_list_a)}{self.suffix}.csv")
+
+            self.logger.info(f"Generate CSV file {csv_path_shared}, {csv_path_specific}")
+
+
+            with open(csv_path_shared, "wt") as f_shared, open(csv_path_specific, "wt") as f_specific:
+                f_shared.write(f'NODE_ID,{",".join(sample_list_a)}\n')
+                f_specific.write(f'NODE_ID,{",".join(sample_list_a)}\n')
+                for segment in segment_list_shared: # list segments shared
+                    line=segment
+                    for sample in sample_list_a:
+                        if sample in dict_segments[segment]:
+                            line+=',' # ',' separates the fields in the csv (seg_id then each sample)
+                            line+=';'.join(dict_segments[segment][sample]) # ';' separates the multiple positions of a segment on a genome
+                    line+='\n'
+                    f_shared.write(line)
+                    if not segment in unique_shared:
+                        f_specific.write(line)
 
 
     def find_specific_and_shared_segments(
-            self, list_segments, sample_list_a=None,
-            ):
+            self, segment_list_shared, segment_list_specific, sample_list_a=None):
         """
         Finds the position of the segments un list_segments on the samples in sample_list_a
 
@@ -1001,30 +1001,32 @@ class Gratools:
         Returns:
             dict_segments (dict) : for each segment in list_segments, gives its positions on each sample in sample_list_a
         """
-        all_segments=set(list_segments[0]+list_segments[1])
-        dict_segments={} # seg_id : dict{sample_name : list_pos}
+        dict_segments=defaultdict(dict)# seg_id : dict{sample_name : list_pos}
 
+        self.logger.info(f"Find the position of the segments in {sample_list_a}")
         def filter_ids(feature):
-            return feature[3][1:] in all_segments
+            return feature[3].strip("+-") in segment_list_shared
 
-        for sample in sample_list_a:
-            sample_bed_file_path = self.bed_path / f"{sample}.bed"
-            sample_bed = BedTool(sample_bed_file_path)
 
-            # filter bed with the segments
-            filtered_bed_all = [e for e in sample_bed.filter(filter_ids)]
-            filtered_bed_all_bt = BedTool(filtered_bed_all)
+        task_id = self.progress.add_task("GFA parsing progress...", total=len(sample_list_a), visible=True)
+        with self.progress:
+            for sample in sample_list_a:
+                self.progress.update(task_id, advance=1)
+                sample_bed_file_path = self.bed_path / f"{sample}.bed"
+                sample_bed = BedTool(sample_bed_file_path)
 
-            for bed_line in filtered_bed_all_bt:
-                [chr,start,stop,seg,frag,hap]=bed_line
-                seg_id=seg[1:]
-                # seg_orient=seg[0] # add seg_orient to the output csv ?
-                seg_pos=f'{chr}:{start}-{stop}'
-                if seg_id not in dict_segments:
-                    dict_segments[seg_id]={}
-                if sample not in dict_segments[seg_id]:
-                    dict_segments[seg_id][sample]=[]
-                dict_segments[seg_id][sample].append(seg_pos)
+                # filter bed with the segments
+                filtered_bed_all = [e for e in sample_bed.filter(filter_ids)]
+                filtered_bed_all_bt = BedTool(filtered_bed_all)
+
+                for bed_line in filtered_bed_all_bt:
+                    [chr,start,stop,seg,frag,hap]=bed_line
+                    seg_id=seg.strip("+-")
+                    # seg_orient=seg[0] # add seg_orient to the output csv ?
+                    seg_pos=f'{chr}:{start}-{stop}'
+                    if sample not in dict_segments[seg_id]:
+                        dict_segments[seg_id][sample]=[]
+                    dict_segments[seg_id][sample].append(seg_pos)
 
         return dict_segments
 
@@ -1090,7 +1092,7 @@ class Gratools:
                         chromosome = _position[0]
                         start = _position[1]
                         stop = _position[2]
-                        f.write(f"{chromosome},{start},{stop};")
+                        f.write(f"{chromosome}:{start}-{stop};")
 
                 f.write(f"\n")
 
