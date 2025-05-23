@@ -1008,7 +1008,7 @@ class Gratools:
             return feature[3].strip("+-") in segment_list_shared
 
 
-        task_id = self.progress.add_task("GFA parsing progress...", total=len(sample_list_a), visible=True)
+        task_id = self.progress.add_task("Find the position of the segments", total=len(sample_list_a), visible=True)
         with self.progress:
             for sample in sample_list_a:
 
