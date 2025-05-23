@@ -96,10 +96,9 @@ def specific_and_shared_segments(ctx, **kwargs):
               option('--input_as_number/--input_as_percentage', is_flag=True, required=True, help='Select input mode for the interval'),
               option('--lower_bound', '-low', callback=validate_percentage_or_int, required=True, help='Lower bound of the individual interval'),
               option('--upper_bound', '-up', callback=validate_percentage_or_int, required=True, help='Upper bound of the individual interval'),
-              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'),
-              option('--saved_file/--terminal_output', is_flag=True, default=True, show_default=True, required=False, help='Save result to a file'))
+              option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum node length'))
 @common_options_decorator
 @click.pass_context
 def get_segment_by_depth(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'), threads=kwargs.get('threads'),meta=kwargs)
-    gratools.display_segment_by_depth(kwargs.get('input_as_number'),lower_bound=kwargs.get('lower_bound'), upper_bound=kwargs.get('upper_bound'), filter_len=kwargs.get('filter_len'), output_file=kwargs.get('saved_file'))
+    gratools.display_segment_by_depth(kwargs.get('input_as_number'),lower_bound=kwargs.get('lower_bound'), upper_bound=kwargs.get('upper_bound'), filter_len=kwargs.get('filter_len'))

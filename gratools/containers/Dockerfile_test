@@ -44,6 +44,8 @@ RUN pip install -U --no-cache-dir build setuptools pip docutils
 # install bedtools for gratools
 RUN apt-get install -y -qq bedtools
 
+# add unzip for test
+RUN apt-get install unzip
 
 # clean image tmps
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*

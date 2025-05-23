@@ -23,7 +23,7 @@ from time import sleep
 from shutil import rmtree
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
-from .logger_config import shared_console, configure_logger
+from .logger_config import shared_console, configure_logger, update_logger_suffix
 from .__init__ import header_tool, __version__
 from rich.align import Align
 from sys import argv
@@ -109,7 +109,7 @@ class Gratools:
     gzip_gfa: bool = False
     merge: int = None
     meta: dict = field(default_factory=dict, repr=False)
-    index_links :bool = False
+    index_links :bool = True
     debug: bool = False
 
 
@@ -131,23 +131,6 @@ class Gratools:
         else:
             self.works_path = Path(self.outdir) / f"GraTools-output_{self.gfa_name}"
         self.works_path.mkdir(parents=True, exist_ok=True)
-
-        # check merge param to add to syffix params, function return None if no logging need, else logging value
-        merge_log = self._check_merge_params()
-
-        # check suffix to add to log file name
-        if not self.suffix:
-            if self.chromosome_query:
-                self.suffix = (
-                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}-d{self.merge}"
-                )
-            else:
-                self.suffix = (
-                    f""
-                )
-        else:
-            self.suffix = f"_{self.suffix}"
-
 
         # update log path to outdir
         if not self.meta.get('log_path', None):
@@ -177,21 +160,37 @@ class Gratools:
 
         self.bam_segments_file = self.bam_path / f"{self.gfa_name}.bam"
         self.header_gfa_file = self.index_path / f"header_{self.gfa_name}.txt"
+        self.stats_gfa_file = self.index_path / f"stats_{self.gfa_name}.txt"
         self.samples_chrom_path = self.index_path / "samples_chrom.txt"
-
-        if self.suffix:
-            self.logger.info(f"Suffix use: {self.suffix}")
-        if merge_log:
-            self.logger.info(f"{merge_log}")
-        else:
-            self.logger.info(f"Close two regions merge value: {self.merge}")
 
         self._check_bedtools_avail()
         self._check_gratools_files()
         self._read_samples_chrom()
-        self._validate_bed_files()
         self._check_query_infos()
+        self._validate_bed_files()
 
+        # check merge param to add to suffix params, function return None if no logging need, else logging value
+        merge_log = self._check_merge_params()
+        if merge_log:
+            self.logger.info(f"{merge_log}")
+
+        # check suffix to add to log file name
+        if not self.suffix:
+            if self.chromosome_query:
+                self.suffix = (
+                    f"_{self.sample_name_query}-{self.chromosome_query}-{self.start_query}-{self.stop_query}-d{self.merge}"
+                )
+            else:
+                self.suffix = (
+                    f""
+                )
+        elif not self.suffix.startswith("_"):
+            self.suffix = f"_{self.suffix}"
+
+        self.logger = update_logger_suffix(self.logger, self.suffix)
+
+        if self.suffix:
+            self.logger.info(f"Suffix use: {self.suffix}")
 
     def _check_query_infos(self):
         if self.sample_name_query:
@@ -242,7 +241,7 @@ class Gratools:
                 f"First run of Gratools on {self.gfa_path.name}.\nSo extracting GFA information to {self.index_path}"
             )
             try:
-                GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=self.index_links)
+                GFA(gfa_path=self.gfa_path, threads=self.threads, index_links=True)
             except Exception as e:
                 rmtree(self.index_path)
                 self.logger.error(f"{e}\nAuto-clean up Gratools files: {self.index_path} fix and try again", exc_info=True if self.debug else False)
@@ -266,6 +265,14 @@ class Gratools:
                     f"Header file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
                 )
             elif (
+                not self.stats_gfa_file.exists()
+                or self.stats_gfa_file.stat().st_size == 0
+            ):
+                rmtree(self.index_path)
+                self.logger.error(
+                    f"Stats file {self.header_gfa_file.name} does not exist or is empty, Auto-clean up Gratools files: {self.index_path} so try again"
+                )
+            elif (
                 not self.samples_chrom_path.exists()
                 or self.samples_chrom_path.stat().st_size == 0
             ):
@@ -281,10 +288,12 @@ class Gratools:
 
     def _check_merge_params(self):
         """Check the -d --merge params if is valid or calculate percentage if not add"""
-        if self.merge == -1:
+        if self.merge == -1 and self.stop_query and self.start_query:
             self.merge = int(((self.stop_query - self.start_query)*10)/100)    # use 10 % of query size
-            return f"Close two regions merge value: {self.merge} [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
-        return None
+            return f"Close two regions merge value: {self.merge} bp. [10% of query size = int(({self.stop_query - self.start_query}*10)/100)]"
+        elif not self.start_query and not self.stop_query:
+            return None
+        return f"Close two regions merge value: {self.merge} bp."
 
     def _read_samples_chrom(self):
         """Read samples and their corresponding chromosomes from the samples_chrom.txt file."""
@@ -341,6 +350,49 @@ class Gratools:
             self.logger.error(
                 f"Chromosome '{chrom}' not found in sample '{sample}'. Available: {list(self.dict_samples_chrom[sample].keys())}"
             )
+    def get_stats(self):
+        """Get gfa stats"""
+        return pd.read_csv(self.stats_gfa_file, sep="\t", header=0)
+
+    def display_stats_by_categories(self):
+        # Créer une table rich
+        from rich import box
+        df_stats = self.get_stats()
+
+        # Obtenir les catégories uniques
+        categories = df_stats['Category'].unique()
+
+        for category in categories:
+            # Filtrer les statistiques pour la catégorie actuelle
+            df_category = df_stats[df_stats['Category'] == category]
+
+            # Créer une table pour la catégorie
+            table = Table(title=f"{category} Statistics", box=box.ROUNDED)
+            table.add_column("Metric", justify="left", style="cyan")
+            table.add_column("Value", justify="left", style="magenta")
+
+            # Ajouter les lignes à la table
+            for _, row in df_category.iterrows():
+                table.add_row(row['Metric'], str(row['Value']))
+            # Afficher la table
+            shared_console.print(table)
+
+    def display_stats(self):
+        # Créer une table rich
+        from rich import box
+        df_stats = self.get_stats()
+
+        # Créer une table unique avec les colonnes Category, Metric et Value
+        table = Table(title="GFA Statistics", box=box.ROUNDED)
+        table.add_column("Category", justify="left", style="green")
+        table.add_column("Metric", justify="left", style="cyan")
+        table.add_column("Value", justify="right", style="magenta")
+
+        # Ajouter les lignes à la table
+        for _, row in df_stats.iterrows():
+            table.add_row(row['Category'], row['Metric'], str(row['Value']))
+
+        shared_console.print(table)
 
     def get_chromosome_size(self, sample, chrom):
         """Get the size of the chromosome for a given sample."""
@@ -600,7 +652,9 @@ class Gratools:
         )
         if samples_list:
             self.parallelize_samples(samples_list)
-        self.concat_generate_sub_graph()
+
+        if "extract_sub_graph" in ' '.join(argv):
+            self.concat_generate_sub_graph()
         self.merge_df()
 
     def merge_df(self):
@@ -636,9 +690,16 @@ class Gratools:
 
         # Concaténer tous les DataFrames
         concatenated_df = pd.concat(dataframes, axis=0, ignore_index=True)
-        concatenated_df.sort_values(by=concatenated_df.columns[0], inplace=True)
+        # Tri sur la 1ère et 2ème colonne
+        concatenated_df.sort_values(
+            by=[concatenated_df.columns[0], concatenated_df.columns[1]],
+            inplace=True
+        )
         concatenated_df_collapse = pd.concat(dataframes_collapse, axis=0, ignore_index=True)
-        concatenated_df_collapse.sort_values(by=concatenated_df_collapse.columns[0], inplace=True)
+        concatenated_df_collapse.sort_values(
+            by=[concatenated_df_collapse.columns[0], concatenated_df_collapse.columns[1]],
+            inplace=True
+        )
 
         # Sauvegarder le DataFrame concaténé dans un fichier CSV
         concatenated_df.to_csv(file_output.as_posix(), index=False)
@@ -989,14 +1050,14 @@ class Gratools:
         total_samples = len(self.get_sample_names)
 
         # Get dict infos of segments and percent shared nodes
-        segments = bam.get_segment_by_depth(
+        segments, sample_loc_by_segment = bam.get_segment_by_depth(
             total_samples, input_as_number, lower_bound, upper_bound, filter_len
         )
 
-        return segments
+        return segments, sample_loc_by_segment
 
     def display_segment_by_depth(
-        self, input_as_number, lower_bound, upper_bound, filter_len, output_file
+        self, input_as_number, lower_bound, upper_bound, filter_len
     ):
         """
         Run get_segment_by_depth and display the result if output_file is "--terminal_output"
@@ -1007,40 +1068,31 @@ class Gratools:
             upper_bound (int): Upper bound of the interval.
             output_file (bool): Flag to indicate if the output should be saved to a file.
         """
-        segments = self.get_segment_by_depth(
+        segments, sample_loc_by_segment = self.get_segment_by_depth(
             input_as_number, lower_bound, upper_bound, filter_len
         )
 
-        # If output_dir is true: generate a CSV file with all segments and percentage shared
-        if output_file:
-            csv_path = Path(
-                self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}{self.suffix}.csv"
-            )
-            self.logger.info(f"Generate CSV file {csv_path}")
-            with open(csv_path, "wt") as f:
-                f.write("NODE_ID\tDEPTH\n")
-                for _segment in segments:
-                    f.write(f"{_segment}\t{segments[_segment]}\n")
-        else:
-            # Create a rich Table object with a title
-            table = Table(title=f"List of segments")
+        total_samples = len(self.get_sample_names)
 
-            # Add one column labeled 'SEGMENT' color green, and justify center
-            table.add_column("SEGMENT", style="green", justify="center", no_wrap=True)
-            table.add_column(
-                "PERCENT (%)", style="green", justify="center", no_wrap=True
-            )
-
-            # Add each sample name and percent to the table as a row
+        csv_path = Path(
+            self.works_path / f"{self.gfa_name}_segment_by_depth_between_{lower_bound}-{upper_bound}_{'individuals' if input_as_number else 'percent'}{self.suffix}.csv"
+        )
+        self.logger.info(f"Generate CSV file {csv_path}")
+        with open(csv_path, "wt") as f:
+            f.write("#NODE_ID\tSHARED_BY\tSHARED_BY_PERC\tSAMPLE:CHROMOSOME,START,STOP;\n")
             for _segment in segments:
-                # segment, percent of shared in the samples
-                # ex: 1, 25%
-                table.add_row(_segment, f"{segments[_segment]}%")
+                shared_by = segments[_segment]
+                shared_by_percentage = round((shared_by / total_samples) * 100)
+                f.write(f"{_segment}\t{shared_by}\t{shared_by_percentage}\t")
+                for _sample in sample_loc_by_segment[str(_segment)]:
+                    f.write(f"{_sample}:")
+                    for _position in sample_loc_by_segment[str(_segment)][_sample]:
+                        chromosome = _position[0]
+                        start = _position[1]
+                        stop = _position[2]
+                        f.write(f"{chromosome},{start},{stop};")
 
-            # Align center table in screen
-            table = Align.center(table, vertical="middle")
-
-            shared_console.print(table)
+                f.write(f"\n")
 
         if input_as_number:
             self.logger.info(
