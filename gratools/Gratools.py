@@ -855,7 +855,7 @@ class Gratools:
             filter_len=filter_len,
         )
 
-    def save_specific_and_shared_segments(
+    def get_specific_and_shared_segments(
         self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None, output_csv=None
     ):
         """
@@ -880,8 +880,14 @@ class Gratools:
             sample_list_b = self._check_samples_file(sample_list_b_path)
         
         #[segment_list_shared,segment_list_specific]=list_segments
-        list_segments=self.get_specific_and_shared_segments(
-            sample_list_a,sample_list_b,filter_len,output_csv
+        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
+                          suffix=self.suffix, works_path=self.works_path,
+                          gfa_name=self.gfa_name)
+        list_segments = bam.get_specific_and_shared_segments(
+            samples_list_A=sample_list_a,
+            samples_list_B=sample_list_b,
+            filter_len=filter_len,
+            output_csv=output_csv
         )
 
         if output_csv:
@@ -961,32 +967,6 @@ class Gratools:
 
         return dict_segments
 
-
-    def get_specific_and_shared_segments(
-        self, sample_list_a=None, sample_list_b=None, filter_len=None, output_csv=None
-    ):
-        """
-        Count specific and shared segments based on the provided sample lists.
-
-        Args:
-            sample_list_a_path (Path, optional): Path to the file containing the list of samples to check for shared segments.
-            sample_list_b_path (Path, optional): Path to the file containing the list of samples to check for specific segments.
-            filter_len (int, optional): Minimum length of segments to be considered.
-            output_csv (bool) : output the segments in a csv file (if False, only print stats)
-
-        Returns:
-            segment_list_shared (list): List of segments id that are shared by the samples in samples_list_A, filtered.
-            segment_list_specific (list): List of segments id that are specific to the samples in samples_list_A (not in the samples in samples_list_B), filtered.
-        """
-        bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
-                          suffix=self.suffix, works_path=self.works_path,
-                          gfa_name=self.gfa_name)
-        return bam.get_specific_and_shared_segments(
-            samples_list_A=sample_list_a,
-            samples_list_B=sample_list_b,
-            filter_len=filter_len,
-            output_csv=output_csv
-        )
 
     def get_segment_by_depth(
         self, input_as_number, lower_bound, upper_bound, filter_len

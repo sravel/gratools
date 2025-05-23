@@ -78,7 +78,7 @@ def specific_and_shared_segments(ctx, **kwargs):
                         outdir=kwargs.get('outdir'),
                         meta=kwargs
                         )
-    gratools.save_specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
+    gratools.get_specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
                                           sample_list_b_path=kwargs.get('sample_list_b_path'),
                                           filter_len=kwargs.get('filter_len'),
                                           output_csv=kwargs.get('output_csv'))
