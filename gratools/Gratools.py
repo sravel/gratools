@@ -1011,7 +1011,7 @@ class Gratools:
         task_id = self.progress.add_task("GFA parsing progress...", total=len(sample_list_a), visible=True)
         with self.progress:
             for sample in sample_list_a:
-                self.progress.update(task_id, advance=1)
+
                 sample_bed_file_path = self.bed_path / f"{sample}.bed"
                 sample_bed = BedTool(sample_bed_file_path)
 
@@ -1027,6 +1027,8 @@ class Gratools:
                     if sample not in dict_segments[seg_id]:
                         dict_segments[seg_id][sample]=[]
                     dict_segments[seg_id][sample].append(seg_pos)
+
+                self.progress.update(task_id, advance=1)
 
         return dict_segments
 
