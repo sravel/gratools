@@ -15,6 +15,8 @@ from rich.progress import (
     TimeElapsedColumn,
     TimeRemainingColumn,
 )
+
+import time
 from rich.console import Console, Group
 from rich.table import Table
 from rich.panel import Panel
@@ -22,6 +24,9 @@ from rich.live import Live
 from time import sleep
 from shutil import rmtree
 import multiprocessing
+from concurrent.futures import ThreadPoolExecutor
+
+from multiprocessing import Pool
 from concurrent.futures import ProcessPoolExecutor
 from .logger_config import shared_console, configure_logger, update_logger_suffix
 from .__init__ import header_tool, __version__
@@ -988,6 +993,7 @@ class Gratools:
                     if not segment in unique_shared:
                         f_specific.write(line)
 
+    
 
     def find_specific_and_shared_segments(
             self, segment_list_shared, segment_list_specific, sample_list_a=None):
@@ -1001,37 +1007,66 @@ class Gratools:
         Returns:
             dict_segments (dict) : for each segment in list_segments, gives its positions on each sample in sample_list_a
         """
-        dict_segments=defaultdict(dict)# seg_id : dict{sample_name : list_pos}
+        # dict_segments=defaultdict(dict)# seg_id : dict{sample_name : list_pos}
+        dict_segments = {seg_id: {} for seg_id in segment_list_shared}
 
-        self.logger.info(f"Find the position of the segments in {sample_list_a}")
-        def filter_ids(feature):
-            return feature[3].strip("+-") in segment_list_shared
+        def get_positions(sample, filtered_bed_all, dict_segments_keys, progress):
+            filtered_list = [line for line in filtered_bed_all]
+            # print(f"[get_positions<] - sample={sample}, {len(filtered_list)} lignes a traiter")
 
+            local_result = {seg_id: {} for seg_id in dict_segments_keys}
+            
+            task_id = progress.add_task(
+                f"GET POSITION {sample[:10]:<12}",
+                total=len(filtered_list),
+                visible=True
+            )
 
-        task_id = self.progress.add_task("Find the position of the segments", total=len(sample_list_a), visible=True)
-        with self.progress:
-            for sample in sample_list_a:
+            for bed_line in filtered_list:
+                [chr, start, stop, seg, frag, hap] = bed_line
+                seg_id = seg.strip("+-")
+                seg_pos = f'{chr}:{start}-{stop}'
+                
+                if sample not in local_result.get(seg_id, {}):
+                    local_result.setdefault(seg_id, {})[sample] = []
+                
+                local_result[seg_id][sample].append(seg_pos)
+                progress.update(task_id, advance=1)
 
-                sample_bed_file_path = self.bed_path / f"{sample}.bed"
-                sample_bed = BedTool(sample_bed_file_path)
+            return local_result
 
-                # filter bed with the segments
-                filtered_bed_all = [e for e in sample_bed.filter(filter_ids)]
-                filtered_bed_all_bt = BedTool(filtered_bed_all)
+        
+        threads = self.threads
+        bed_path = self.bed_path
+        with self.progress as progress:
+            with ThreadPoolExecutor(max_workers=threads) as executor:
+                futures = []
+                task_id = self.progress.add_task("FILTER BY SAMPLE", total=len(sample_list_a), visible=True)
+                for sample in sample_list_a:
+                    sample_bed_file_path = bed_path / f"{sample}.bed"
+                    sample_bed = BedTool(sample_bed_file_path)
 
-                for bed_line in filtered_bed_all_bt:
-                    [chr,start,stop,seg,frag,hap]=bed_line
-                    seg_id=seg.strip("+-")
-                    # seg_orient=seg[0] # add seg_orient to the output csv ?
-                    seg_pos=f'{chr}:{start}-{stop}'
-                    if sample not in dict_segments[seg_id]:
-                        dict_segments[seg_id][sample]=[]
-                    dict_segments[seg_id][sample].append(seg_pos)
+                    filtered_bed_all = sample_bed.filter(lambda f: f[3].strip("+-") in segment_list_shared)
+                    
+                    progress.update(task_id, advance=1)
 
-                self.progress.update(task_id, advance=1)
+                    futures.append(executor.submit(get_positions, sample, filtered_bed_all, dict_segments.keys(), progress))
+
+                
+                for f in as_completed(futures):
+
+                    local_result = f.result()
+                    task_id_get_res = self.progress.add_task("GET RESULT", total=len(local_result), visible=True)
+
+                    for seg_id, sample_map in local_result.items():
+                        for sample, seg_pos_list in sample_map.items():
+                            dict_segments[seg_id].setdefault(sample, []).extend(seg_pos_list)
+
+                        progress.update(task_id_get_res, advance=1)
+                    
 
         return dict_segments
-
+    
 
     def get_segment_by_depth(
         self, input_as_number, lower_bound, upper_bound, filter_len
@@ -1118,3 +1153,6 @@ if __name__ == "__main__":
     # bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
     # print(bam_path_input)
     # bam = Bam(bam_path=bam_path_input)
+
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
