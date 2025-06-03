@@ -171,15 +171,17 @@ Display statistics about the node detph
 .. code-block:: bash
 
         $ gratools depth_nodes_stat -g Og_cactus.gfa.gz -f 50 -t 4
-        02-13 15:20 |  INFO     | Number of samples in GFA: 5, filter_len=50
-        02-13 15:21 |  INFO     | Saving segments samples info to Og_cactus.gfa_node_depth_filtered_50_stat_samples.csv
-        Node_depth  Segments  Percentage  Filtered_Segments  Filtered_Percentage
-        1    575292       24.43               1257                 0.60
-        2    316053       13.42               7345                 3.50
-        3    301588       12.81               5604                 2.67
-        4    501321       21.29              11500                 5.47
-        5    660741       28.06             184340                87.76
 
+                               Depth node statistics
+		┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+		┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
+		┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+		│ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
+		│ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
+		│ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
+		│ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
+		│ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
+		└───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
 
 * For more details, see :ref:`depth_nodes_stat_doc` in the documentation.
 
