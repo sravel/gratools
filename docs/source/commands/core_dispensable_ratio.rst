@@ -24,8 +24,8 @@ Displays the ratio of core and dispensable segments
 .. code-block:: bash
 
     $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input_as_number --shared_samples_min 4 --specific_samples_max 2 -f 50 -t 4
-    02-14 15:39 |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
-    02-14 15:39 |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
+    |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
+    |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
                     Category  Count Segments  Total Segments  Percentage
                Shared (core)         1162062         2354995       49.34
              Specific (disp)          891345         2354995       37.85
