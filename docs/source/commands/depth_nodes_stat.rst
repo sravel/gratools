@@ -17,7 +17,7 @@ Options
 Usage Examples
 --------------
 
-Display statistics about the node detph
+Display statistics about the node depth
 .......................................
 
 .. code-block:: bash
