@@ -37,7 +37,7 @@ Display statistics about the node depth
 
 .. admonition:: Columns explanation
 
-    1. **Segmant_depth** is the depth of the nodes described in the corresponding columns. For example, line 1 describes nodes that only 1 individual passes through.
+    1. **Segment_depth** is the depth of the nodes described in the corresponding columns. For example, line 1 describes nodes that only 1 individual passes through.
     2. **Segments** is a number of segments
     3. **Percentage** is a percentage of segments based on the total number of segments.
     4. **Filtered_Segments** is a number of segments longer than the filter specified by the user.
