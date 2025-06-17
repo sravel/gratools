@@ -7,88 +7,44 @@
 
 |PyPI pyversions| |Downloads|
 
-.. contents:: Table of Contents
-    :depth: 2
-
-**Homepage:** `https://gratools.readthedocs.io/en/latest/ <https://gratools.readthedocs.io/en/latest/>`_
-
-GraTools is a powerful tool for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
-and the complexity of the GFA file.
+**GraTools is a powerful tool for analyzing and handling pangenome graphs quickly, whatever the model and therefore the size
+and the complexity of the GFA file.**
 
 It allows users to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
 Additionally, it provides essential statistics for chromosomes and samples data.
-
 With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
 
-Installation
+GraTools has been developed by IRD and CIRAD, as part of a collaboration between the PANEEC/DIADE and PHIM research teams.
+
+.. image:: ./docs/source/_static/paneec_small.png
+
+.. image:: ./docs/source/_static/ird_small.png
+
+.. image:: ./docs/source/_static/cirad_small.png
+
+
+Documentation
 ============
 
-Prerequisite
------------------------------
-* python v?
-* `Bedtools <https://bedtools.readthedocs.io>`_
+https://gratools.readthedocs.io/en/latest/
 
 
-Install GraTools PyPI package
------------------------------
+Install GraTools
+============
 
-Simply install the GraTools python package through *pip*:
+GraTools can be installed like any standard Python package.
+For a quick start, please refer to the `quick start guide <https://gratools.readthedocs.io/en/latest/quick_start.html#>`_ in the official documentation.
 
-.. code-block:: bash
-
-    python3 -m pip install -U pip setuptools build
-    python3 -m pip install GraTools # not yet on Pypi
-
-Install GraTools DEV version
-----------------------------
-
-* Static Version
-
-If you want to test some future feature, you can install the *dev* version with the following commands:
-
-.. code-block:: bash
-
-    python3 -m pip install -U pip setuptools build
-    python3 -m pip install gratools@git+https://forge.ird.fr/diade/gratools.git@main
-
-Or, alternatively, you can directly clone this git repository:
-
-* Modifiable version
-
-.. code-block:: bash
-
-    git clone https://forge.ird.fr/diade/gratools.git
-    cd gratools
-    python3 -m pip install -U pip setuptools build
-    python3 -m pip install -e .
-
-Usage of Gratools
+Using GraTools
 =================
 
-Commands available
-------------------
+To get a list of available commands and their descriptions, simply type gratools in your terminal. 
+This will display all the commands available in  Gratools.
 
-.. code-block:: bash
+For more details, refer to the `quick start guide <https://gratools.readthedocs.io/en/latest/quick_start.html#getting-commands-list-and-help>`_ or the `full command manual <https://gratools.readthedocs.io/en/latest/commands/gratools_all.html>`_ in the official documentation.
 
-    Usage: gratools [OPTIONS] COMMAND [ARGS]...
 
-    Options:
-      -v, --version                   Show the version and exit.
-      -t, --threads INTEGER           Number of threads  [default: 1]
-      -vv, --verbosity [DEBUG|INFO|WARNING|ERROR|CRITICAL]
-                                      Set the logging verbosity level.  [default: DEBUG]
-      -l, --log-path DIRECTORY        Path to the log files.  [default: .]
-      -h, --help                      Show this message and exit.
-
-    Commands:
-      extract_sub_graph             Extract sub GFA files based on genomic positions on an embedded sample
-      get_fasta                     Extract fasta from graph files (recover the individual sequences)
-      segments_info                 Provide stats on the level of sharing/non-sharing of nodes
-      show_chr                      Show sample names and chromosomes on GFA files
-      show_samples                  Show sample names on GFA files
-      specific_and_shared_segments  Shared and specific nodes
-
-If you want to test a GFA file
+Test GraTools with a GFA file
 -------------
 
 .. code-block:: bash
@@ -97,21 +53,6 @@ If you want to test a GFA file
     tar -zxvf data-gratools.tar.gz
 
 
-.. image:: ./docs/source/_static/tree_data_test.png
-
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
-| GFA filename              | Model              | #samples             | #chromosomes         | #ref                 |
-+===========================+====================+======================+======================+======================+
-| ecoli_MGC_graph.full.gfa  | Bacteria           | 13                   | 1/sample             | ?                    |
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
-| chr1_renamePaths.gfa.gz   | Human              | ?                    | ?                    | ?                    |
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
-| NewRiceGraph_MGC.gfa.gz   | Asian Rice         | 13 ()                | min 12/sample        | ?                    |
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
-| MGC_RiceGraph_Chr8.gfa.gz | Asian Rice         | 13                   |  1/sample            | ?                    |
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
-| Og_cactus.gfa.gz          | African Rice       | 5                    | min 12/sample        | ?                    |
-+---------------------------+--------------------+----------------------+----------------------+----------------------+
 
 
 Citation
@@ -129,23 +70,25 @@ Authors
 =======
 
 * Sébastien RAVEL (PHIM, CIRAD)
-* Camille CARRETTE (DIADE, IRD/SYNGENTA)
-* Nina MARTHE (DIADE, IRD)
-* Mohamed MOURDAS (DIADE, IRD)
-* François SABOT (DIADE, IRD)
-* Christine TRANCHANT (DIADE, IRD)
+* Camille CARRETTE (PANEEC/DIADE, IRD/SYNGENTA)
+* Nina MARTHE (PANEEC/DIADE, IRD)
+* Mohamed MOURDAS (PANEEC/DIADE, IRD)
+* François SABOT (PANEEC/DIADE, IRD)
+* Christine TRANCHANT (PANEEC/DIADE, IRD)
 
 Thanks
 ======
 
-Thanks to Cécile Triay for this beautiful logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
+* Cécile Triay for the logo. 
+* the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
 
 License
 =======
 
-Licencied under GLPLv3.
+Licensed under GLPLv3.
 
 Intellectual property belongs to `IRD <https://www.ird.fr>`_ , `CIRAD <https://www.cirad.fr/>`_ and previously cited authors.
+
 
 
 .. |PyPI pyversions| image:: https://img.shields.io/pypi/pyversions/gratools.svg
