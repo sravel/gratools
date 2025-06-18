@@ -6,7 +6,7 @@ import sqlite3
 import tempfile
 import re
 from collections import Counter, OrderedDict, defaultdict, namedtuple
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -875,7 +875,7 @@ class AsyncGfaDatabase:
                 item_was_retrieved = True
 
                 if batch is None:  # Sentinel pour arrêter le writer
-                    self.logger.debug("SQL writer received sentinel (None). Preparing to stop.")
+                    self.logger.debug("SQL writer received end. Preparing to stop.")
                     break  # Sortir de la boucle while principale
 
                 if not batch:  # Un lot vide (liste vide), pas le sentinel
@@ -898,7 +898,7 @@ class AsyncGfaDatabase:
                     batch,
                 )
                 await self._conn.commit()
-                self.logger.debug(f"SQL writer successfully committed data batch {processed_data_batches}.")
+                # self.logger.debug(f"SQL writer successfully committed data batch {processed_data_batches}.")
 
             except asyncio.TimeoutError:
                 # Timeout en attendant un item de la queue
@@ -924,10 +924,8 @@ class AsyncGfaDatabase:
             finally:
                 if item_was_retrieved:
                     self._write_queue.task_done()
-                    if batch is not None and batch:  # Si c'était un lot de données réel
-                        self.logger.debug(f"SQL writer marked data batch {processed_data_batches} as done.")
-                    elif batch is None:
-                        self.logger.debug("SQL writer marked sentinel (None) as done.")
+                    # if batch is not None and batch:  # Si c'était un lot de données réel
+                    #     self.logger.debug(f"SQL writer marked data batch {processed_data_batches} as done.")
                     # Pas de log spécial pour un lot vide après task_done
 
         self.logger.debug("SQL writer task has stopped.")
@@ -951,7 +949,7 @@ class AsyncGfaDatabase:
             return
 
         self.logger.debug(
-            f"Adding batch of {len(links)} links to write queue. Current queue size: {self._write_queue.qsize()}"
+            f"SQL writer adding batch of {len(links)} links to write queue. Current queue size: {self._write_queue.qsize()}"
         )
         await self._write_queue.put(links)
 
@@ -1218,7 +1216,7 @@ class AsyncBedWriter:
 
         try:
             self.logger.debug(
-                f"Enqueuing {len(lines)} lines for sample '{sample}'. Current queue size: {self._queue.qsize()}"
+                f"BED writer enqueuing {len(lines)} lines for sample '{sample}'. Current queue size: {self._queue.qsize()}"
             )
             self._queue.put_nowait((sample, lines))  # Can raise asyncio.QueueFull if maxsize is hit
         except asyncio.QueueFull:
@@ -1261,7 +1259,7 @@ class AsyncBedWriter:
                 # Flush buffer for this sample if it's full
                 if len(buffers[current_sample]) >= self.batch_size:
                     self.logger.debug(
-                        f"Flushing BED buffer for sample '{current_sample}' (size: {len(buffers[current_sample])})."
+                        f"BED writer flushing BED buffer for sample '{current_sample}' (size: {len(buffers[current_sample])})."
                     )
                     await self._flush_sample(current_sample,
                                              buffers[current_sample])  # _flush_sample clears the buffer passed
@@ -1286,7 +1284,7 @@ class AsyncBedWriter:
                 # If TimeoutError or CancelledError occurred in wait_for, get() didn't return.
                 if 'current_sample' in locals():  # Indicates get() succeeded
                     self._queue.task_done()
-                    self.logger.debug(f"BED writer marked item for sample '{current_sample}' as done.")
+                    # self.logger.debug(f"BED writer marked item for sample '{current_sample}' as done.")
                     del current_sample  # Clean up to avoid using stale var if next iteration errors early
 
             # Periodically flush all buffers if shutdown is requested (helps drain faster)
@@ -1312,7 +1310,7 @@ class AsyncBedWriter:
                 # Assuming lines in buffer_lines already have newline characters.
                 # If not, add them: await f.write("".join(line + "\n" for line in buffer_lines))
                 await f.writelines(buffer_lines)
-            self.logger.debug(f"Successfully flushed {len(buffer_lines)} lines to '{path.name}'.")
+            # self.logger.debug(f"Successfully flushed {len(buffer_lines)} lines to '{path.name}'.")
             buffer_lines.clear()  # Clear the buffer that was passed, after successful write
         except IOError as e:  # More specific exception for file operations
             self.logger.error(
@@ -1658,9 +1656,9 @@ class GFA:
         self.logger.debug(f"Sorting BED file: {bed_path.name}")
         try:
             sample_bed = BedTool(bed_path.as_posix())
-            # .sort() returns a new BedTool object, then saveas overwrites original
-            sorted_bed = sample_bed.sort()
-            sorted_bed.saveas(bed_path.as_posix())  # Overwrites the original file
+            tmp_path = bed_path.with_suffix(".sorted.bed")
+            sample_bed.sort(output=tmp_path.as_posix())
+            tmp_path.replace(bed_path)
             self.logger.debug(f"Finished sorting BED file: {bed_path.name}")
         except Exception as e:  # Bedtools can raise various errors
             self.logger.error(f"Error sorting BED file '{bed_path.name}': {e}", exc_info=True)
@@ -1841,7 +1839,7 @@ class GFA:
                                 if bed_lines_for_sample:  # Ensure there are lines to enqueue
                                     bed_writer.enqueue(sample_name, bed_lines_for_sample)
                                     # Yield control if many walks are processed rapidly
-                                    if self.walks_count % 100 == 0:  # Every 100 walks
+                                    if self.walks_count % 10 == 0:  # Every 2 walks
                                         await asyncio.sleep(0)
 
                         # Other GFA line types (P - Path, C - Containment, E - Edge (GFA2), U - Gap (GFA2), etc.)
@@ -1914,6 +1912,12 @@ class GFA:
             # So, we need to find all .bed files in self.bed_path that were potentially created.
             # A more robust way: AsyncBedWriter could return a list of files it actually wrote/flushed.
 
+            # Shutdown shared thread executor
+            if self.shared_executor:
+                self.logger.debug("Shutting down shared ThreadPoolExecutor.")
+                self.shared_executor.shutdown(wait=True)  # Wait for submitted tasks to complete
+            loop.close()  # Only if this `run` method owns the loop lifecycle entirely.
+
             # Assuming dict_samples_chrom keys are the samples for which BEDs might exist:
             beds_to_sort = []
             if self.bed_path and self.bed_path.exists():
@@ -1931,36 +1935,34 @@ class GFA:
                     total=len(beds_to_sort),
                     visible=True,  # Make sure progress bar is visible
                 )
-                with self.progress:  # Manage progress bar display
-                    # Submit BED sorting tasks to the ThreadPoolExecutor
-                    sort_futures = [
-                        loop.run_in_executor(
-                            None,  # Uses default executor (self.shared_executor)
-                            self._process_single_bed,  # Method to call
-                            bed_file_path,  # Argument for the method
-                            sort_task_id  # Argument for the method (for progress update)
-                        )
-                        for bed_file_path in beds_to_sort
-                    ]
-                    # Wait for all sorting tasks to complete
-                    loop.run_until_complete(asyncio.gather(*sort_futures))
+                bed_sort_workers = min(self.threads, len(beds_to_sort))
+                with ThreadPoolExecutor(max_workers=bed_sort_workers) as bed_sort_specific_executor:
+                    with self.progress:  # Contexte pour la barre de progression Rich
+                        futures = [
+                            bed_sort_specific_executor.submit(
+                                self._process_single_bed,  # Ou _process_single_bed_low_memory
+                                bed_file_path,
+                                sort_task_id
+                            )
+                            for bed_file_path in beds_to_sort
+                        ]
+                        # Attendre que toutes les tâches soumises soient terminées
+                        # `wait` bloque jusqu'à ce que les futures soient complétées.
+                        done, not_done = wait(futures)
 
-                self.progress.remove_task(sort_task_id)  # Or stop if not transient
+                        if not_done:
+                            self.logger.warning(f"{len(not_done)} BED sorting tasks did not complete.")
+                            for future_not_done in not_done:
+                                try:
+                                    future_not_done.result(timeout=0.1)  # Tenter d'obtenir une exception
+                                except Exception as e:
+                                    self.logger.error(f"Task error for uncompleted sort: {e}", exc_info=True)
+                    self.progress.remove_task(sort_task_id)
                 self.logger.info("All BED file sorting tasks complete.")
-                # Shutdown shared thread executor
-                if self.shared_executor:
-                    self.logger.debug("Shutting down shared ThreadPoolExecutor.")
-                    self.shared_executor.shutdown(wait=True)  # Wait for submitted tasks to complete
-
 
         except Exception as e:
             self.logger.error(f"Error during GFA.run execution: {e}", exc_info=True)
         finally:
-            # Loop closing is usually handled by asyncio.run() or if this `run` is the end of script.
-            # If this GFA object's lifecycle involves multiple `run` calls or complex async mgmt,
-            # loop closing needs careful consideration. Assuming here that the loop
-            # is managed externally or this is a one-shot process.
-            # loop.close() # Only if this `run` method owns the loop lifecycle entirely.
             self.logger.debug("GFA.run() finished.")
 
     def _parse_walk_line(self, fields: List[str]) -> Optional[Tuple[str, List[str]]]:
