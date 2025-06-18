@@ -1,244 +1,313 @@
-from cloup import command, option_group, option
-from .common_decorators import option_GFA, common_options_decorator
-from .Gratools import Gratools
-import click
-from .useful_function import CustomCommand, validate_percentage_or_int
+# Standard library imports
 from pathlib import Path
+from typing import Any  # For type hinting kwargs
+
+# Third-party imports
+import click
+from cloup import command, option, option_group
+# from cloup.constraints import ErrorFmt, RequireAtLeast # Not used in this file directly
+
+# Local application/library specific imports
+from .Gratools import Gratools
+from .common_decorators import common_options_decorator, options_for_gfa_handling
+# Assuming CustomCommand and validate_percentage_or_int are correctly defined
+from .useful_function import CustomCommand, validate_percentage_or_int
+
 
 @command(
     "core_dispensable_ratio",
     cls=CustomCommand,
-    short_help="Displays the ratio of core and dispensable segments",
+    short_help="Calculates and displays the ratio of core and dispensable segments.",
     help="""
-    Provides ratio information about core segments (shared by a large proportion of individuals)
-    and dispensable segments (specific to individuals).
+    This command analyzes segments in the GFA to determine the ratio of core segments
+    (shared by a significant proportion of samples) versus dispensable segments
+    (present in a smaller subset of samples). The thresholds for defining 'core'
+    and 'dispensable' can be specified as absolute numbers of samples or as percentages
+    of the total number of samples in the GFA. A length filter can also be applied.
+    Results are displayed in the console and saved to a CSV file.
+    This command relies on a pre-existing GraTools index of the input GFA.
+
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/core_dispensable_ratio.html
     """,
-    no_args_is_help=True
+    no_args_is_help=True,
 )
 @option_group(
-    "Core_dispensable_ratio Options",
-    *option_GFA,
+    "Core/Dispensable Ratio Options",  # Group name for clarity
+    *options_for_gfa_handling,  # Common GFA options (path, threads, output_directory, suffix, index_links)
     option(
-        '--input_as_number/--input_as_percentage',
+        "--input-as-number/--input-as-percentage",
+        "input_as_number_flag",  # Explicit dest name to avoid conflict with Gratools param
         is_flag=True,
-        required=True,
-        help='Select input mode for shared min and specific max'
+        required=True,  # User must specify the input mode
+        help="Specify whether --shared-min and --specific-max are absolute numbers or percentages.",
     ),
     option(
-        '--shared_samples_min', '-sh',
+        "--shared-min",
+        "-sm",  # Short option
+        callback=validate_percentage_or_int,  # Your custom validator
+        required=True,  # This threshold is essential for the analysis
+        help="Minimum number/percentage of samples for a segment to be 'core'.",
+    ),
+    option(
+        "--specific-max",
+        "-spm",  # Short option (changed from -sp to avoid conflict if other commands use it)
         callback=validate_percentage_or_int,
-        default=None,
-        required=True,
-        show_default=True,
-        help='Minimum number or percentage of samples sharing a segment (determines the core).'
+        required=True,  # This threshold is essential for the analysis
+        help="Maximum number/percentage of samples for a segment to be 'dispensable'.",
     ),
     option(
-        '--specific_samples_max', '-sp',
-        callback=validate_percentage_or_int,
-        default=None,
-        required=True,
-        show_default=True,
-        help='Maximum number or percentage of samples sharing a segment (determines the dispensable).'
-    ),
-    option(
-        '--filter_len', '-f',
+        "--filter-len",
+        "-fl",
         type=int,
-        default=0,
+        default=0,  # Default to 0 (no length filtering)
         show_default=True,
-        help='Minimum segment length'
-    )
+        help="Minimum segment length (bp) to include in filtered analysis. 0 means no length filter.",
+    ),
 )
-@common_options_decorator
+@common_options_decorator  # Global options like verbosity, log_path
 @click.pass_context
-def core_dispensable_ratio(ctx, **kwargs) -> None:
+def core_dispensable_ratio_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to calculate and display the ratio of core and dispensable segments.
+    CLI command to calculate and display the ratio of core and dispensable segments.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        outdir=kwargs.get('outdir'),
-        meta=kwargs
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),  # From options_for_gfa_handling or common_options
+        meta=kwargs,  # Pass all kwargs for verbosity, log_path, etc.
+        index_links=kwargs.get("index_links", True)  # From options_for_gfa_handling
     )
-    gratools.core_dispensable_ratio(
-        input_as_number=kwargs.get('input_as_number'),
-        shared_min=kwargs.get('shared_samples_min'),
-        specific_max=kwargs.get('specific_samples_max'),
-        filter_len=kwargs.get('filter_len')
+
+    # Call the updated method name in Gratools
+    gratools_instance.run_core_dispensable_ratio_analysis(
+        input_as_number=kwargs.get("input_as_number_flag"),  # Use dest name
+        shared_min=kwargs.get("shared_min"),
+        specific_max=kwargs.get("specific_max"),
+        filter_len=kwargs.get("filter_len")
     )
+
 
 @command(
     "depth_nodes_stat",
     cls=CustomCommand,
-    short_help="Display statistics about the node depth",
+    short_help="Displays statistics about segment depth (sharing across samples).",
     help="""
-    Analyzes node sharing across samples by returning a table with the number of nodes
-    by their depth in the graph. Two columns display the same information but only on the nodes
-    that are longer than the length filter (-f).
+    This command analyzes how segments are shared across different samples by
+    calculating the 'depth' of each segment (i.e., the number of unique samples
+    it is found in). It outputs a table showing the count of segments for each
+    depth level. An optional length filter can be applied to consider only segments
+    above a certain size for a 'filtered' count.
+    Results are displayed in the console and saved to a CSV file.
+    This command relies on a pre-existing GraTools index.
+
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/depth_nodes_stat.html
     """,
-    no_args_is_help=True
+    no_args_is_help=True,
 )
 @option_group(
-    "Depth_nodes_stat Options",
-    *option_GFA,
+    "Node Depth Statistics Options",  # Group name
+    *options_for_gfa_handling,
     option(
-        '--filter_len', '-f',
+        "--filter-len",
+        "-fl",
         type=int,
         default=0,
         show_default=True,
-        help='Minimum node length'
-    )
+        help="Minimum segment length (bp) for 'filtered' depth counts. 0 means no length filter.",
+    ),
 )
 @common_options_decorator
 @click.pass_context
-def depth_node_stat(ctx, **kwargs) -> None:
+def depth_nodes_stat_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to display statistics about the node depth.
+    CLI command to display statistics about segment depth.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        outdir=kwargs.get('outdir'),
-        meta=kwargs
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),
+        meta=kwargs,
+        index_links=kwargs.get("index_links", True)
     )
-    gratools.depth_nodes_stat(filter_len=kwargs.get('filter_len'))
+
+    # Call the updated method name in Gratools
+    gratools_instance.run_depth_nodes_statistics(
+        filter_len=kwargs.get("filter_len")
+    )
+
 
 @command(
     "specific_and_shared_segments",
     cls=CustomCommand,
-    short_help="Shared and specific nodes",
+    short_help="Identifies segments shared by or specific to defined sample groups.",
     help="""
-    Compares segments between two groups of samples.
-    Identifies shared and specific segments for each group.
+    This command compares segments between two (optional) groups of samples (A and B),
+    both defined by providing files listing sample names. It identifies:
+    1. Segments shared by ALL samples in group A.
+    2. Segments specific to group A (i.e., present in ALL of A and ABSENT from ALL of B).
+    An optional length filter can be applied. Results are logged to the console.
+    This command relies on a pre-existing GraTools index.
+
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html
     """,
-    no_args_is_help=True
+    no_args_is_help=True,
 )
 @option_group(
-    "Specific_and_shared_segments Options",
-    *option_GFA,
+    "Specific and Shared Segments Options",
+    *options_for_gfa_handling,
     option(
-        '--sample_list_a_path', '-s',
-        type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-        required=True,
-        help='Path to the sample list A file.'
+        "--samples-list-A",
+        "-sla",
+        type=click.Path(
+            exists=True, file_okay=True, dir_okay=False, readable=True,
+            resolve_path=True, path_type=Path
+        ),
+        required=True,  # List A is fundamental to this analysis
+        help="Path to a file listing sample names for group A (one sample per line).",
     ),
     option(
-        '--sample_list_b_path', '-sp',
-        type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-        help='Path to the sample list B file.'
+        "--samples-list-B",
+        "-slb",
+        type=click.Path(
+            exists=True, file_okay=True, dir_okay=False, readable=True,
+            resolve_path=True, path_type=Path
+        ),
+        required=False,  # List B is optional (for specificity check)
+        help="Path to a file listing sample names for group B (one sample per line). Required for specificity analysis.",
     ),
     option(
-        '--filter_len', '-f',
+        "--filter-len",
+        "-fl",
         type=int,
         default=0,
         show_default=True,
-        help='Minimum segment length'
-    )
+        help="Minimum segment length (bp) to consider. 0 means no length filter.",
+    ),
 )
 @common_options_decorator
 @click.pass_context
-def specific_and_shared_segments(ctx, **kwargs) -> None:
+def specific_and_shared_segments_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to identify shared and specific segments between two sample groups.
+    CLI command to identify segments shared by and specific to given sample groups.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        outdir=kwargs.get('outdir'),
-        meta=kwargs
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),
+        meta=kwargs,
+        index_links=kwargs.get("index_links", True)
     )
-    gratools.specific_and_shared_segments(
-        sample_list_a_path=kwargs.get('sample_list_a_path'),
-        sample_list_b_path=kwargs.get('sample_list_b_path'),
-        filter_len=kwargs.get('filter_len')
+
+    # Call the updated method name in Gratools
+    gratools_instance.run_specific_and_shared_segments_analysis(
+        sample_list_a_path=kwargs.get("samples_list_A"),
+        sample_list_b_path=kwargs.get("samples_list_B"),  # Can be None
+        filter_len=kwargs.get("filter_len")
     )
+
 
 @command(
-    "get_segment_by_depth",
-    short_help="List nodes shared between percentages or numbers of individuals",
+    "get_segments_by_depth",
+    cls=CustomCommand,
+    short_help="Lists segments within a specified depth range (sample sharing).",
     help="""
-    Generate a list of nodes shared between a lower and an upper percentage or number of individuals.
-    For example: --input_as_percentage -low 90 -up 100 will generate the list of core nodes in the graph.
-    Or --input_as_number -low 0 -up 2 will generate the list of nodes shared between 0, 1, and 2 individuals.
+    This command generates a list of segments (nodes) that are shared by a number
+    of samples falling within a specified range. The range can be defined by
+    absolute numbers of individuals or by percentages of the total GFA samples.
+    For example, using percentages: --input-as-percentage --lower-bound 90 --upper-bound 100
+    would list core segments. Using numbers: --input-as-number --lower-bound 0 --upper-bound 2
+    would list segments found in 0, 1, or 2 individuals.
+    An optional length filter can be applied. Output can be to console or a CSV file.
+    Relies on a pre-existing GraTools index.
+
     For more details, see the full documentation:
-    https://gratools.readthedocs.io/en/latest/commands/get_segment_by_depth.html
+    https://gratools.readthedocs.io/en/latest/commands/get_segments_by_depth.html
     """,
-    no_args_is_help=True
+    no_args_is_help=True,
 )
 @option_group(
-    "Recovery by depth Options",
-    *option_GFA,
+    "Segment Recovery by Depth Options",
+    *options_for_gfa_handling,
     option(
-        '--input_as_number/--input_as_percentage',
+        "--input-as-number/--input-as-percentage",
+        "input_as_number_flag",
         is_flag=True,
         required=True,
-        help='Select input mode for the interval'
+        help="Define if --lower-bound and --upper-bound are absolute numbers or percentages.",
     ),
     option(
-        '--lower_bound', '-low',
+        "--lower-bound",
+        "-lb",
         callback=validate_percentage_or_int,
         required=True,
-        help='Lower bound of the individual interval'
+        help="Lower bound of the depth interval (inclusive).",
     ),
     option(
-        '--upper_bound', '-up',
+        "--upper-bound",
+        "-ub",  # Short option
         callback=validate_percentage_or_int,
         required=True,
-        help='Upper bound of the individual interval'
+        help="Upper bound of the depth interval (inclusive).",
     ),
     option(
-        '--filter_len', '-f',
+        "--filter-len",
+        "-fl",
         type=int,
         default=0,
         show_default=True,
-        help='Minimum node length'
+        help="Minimum segment length (bp) to consider. 0 means no length filter.",
     ),
     option(
-        '--saved_file/--terminal_output',
+        "--save-to-file/--display-to-terminal",
+        "output_to_file_flag",
         is_flag=True,
-        default=True,
+        default=True,  # Default to saving to a file
         show_default=True,
-        required=False,
-        help='Save result to a file'
-    )
+        help="Save results to a CSV file instead of displaying to the terminal.",
+    ),
 )
 @common_options_decorator
 @click.pass_context
-def get_segment_by_depth(ctx, **kwargs) -> None:
+def get_segments_by_depth_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to list nodes shared between specified bounds of individuals.
+    CLI command to list segments shared by a number of individuals within specified bounds.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        meta=kwargs
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),
+        meta=kwargs,
+        index_links=kwargs.get("index_links", True)
     )
-    gratools.display_segment_by_depth(
-        kwargs.get('input_as_number'),
-        lower_bound=kwargs.get('lower_bound'),
-        upper_bound=kwargs.get('upper_bound'),
-        filter_len=kwargs.get('filter_len'),
-        output_file=kwargs.get('saved_file')
+
+    # Call the updated method name in Gratools
+    gratools_instance.display_or_save_segments_by_depth(
+        input_as_number=kwargs.get("input_as_number_flag"),
+        lower_bound=kwargs.get("lower_bound"),
+        upper_bound=kwargs.get("upper_bound"),
+        filter_len=kwargs.get("filter_len"),
+        output_to_file=kwargs.get("output_to_file_flag")  # Use dest name
     )
