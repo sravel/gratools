@@ -117,14 +117,14 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 * For more details, see :ref:`get_fasta_doc` in the documentation.
 
-extract_sub_graph
+extract_subgraph
 -----------------
 
 Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
 
 .. code-block:: bash
 
-    $ gratools extract_sub_graph -g Og_cactus.gfa.gz \
+    $ gratools extract_subgraph -g Og_cactus.gfa.gz \
                 --sample CG14 --chr CG14_Chr07 --start 100000 --end 150000 -t 4
     ╭──────────────────────────────────────── Global Tracker ──────────────────────────────────────╮
     │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:04 0:00:00 │
@@ -138,7 +138,7 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 
     01-13 14:25 |  INFO     | Generated GFA file Og_cactus_subgraph_CG14-CG14_Chr07-100000-150000.gfa.gz
 
-* For more details, see :ref:`extract_sub_graph_doc` in the documentation.
+* For more details, see :ref:`extract_subgraph_doc` in the documentation.
 
 core_dispensable_ratio
 ----------------------
