@@ -154,3 +154,38 @@ get_fasta:
     COMMAND_BASE: "get_fasta"
   rules:
     - *individual_test_rules
+
+test_get_fasta_command:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_NAME: "get_fasta"
+  rules:
+    - !reference [.individual_test_job_rules, rules]
+
+test_core_dispensable_ratio_command:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_NAME: "core_dispensable_ratio"
+  rules:
+    - !reference [.individual_test_job_rules, rules]
+
+test_depth_nodes_stat_command:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_NAME: "depth_nodes_stat"
+  rules:
+    - !reference [.individual_test_job_rules, rules]
+
+test_specific_and_shared_segments_command:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_NAME: "specific_and_shared_segments"
+  rules:
+    - !reference [.individual_test_job_rules, rules]
+
+test_get_segments_by_depth_command:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_NAME: "get_segments_by_depth"
+  rules:
+    - !reference [.individual_test_job_rules, rules]
