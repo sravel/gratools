@@ -1,130 +1,214 @@
-from cloup import command, option_group, option
-from cloup.constraints import ErrorFmt, RequireAtLeast
-from .common_decorators import option_GFA, common_options_decorator
-from .Gratools import Gratools
-import click
-from .useful_function import CustomCommand
-from pathlib import Path
+# Standard library imports
 from functools import wraps
+from pathlib import Path
+from typing import Any  # For type hinting kwargs
 
-mutually_exclusive_fasta = RequireAtLeast(0).rephrased(
-    help="""The get_fasta command cannot be used with both '--samples_list' and '--all_samples' at the same time.
-            If neither option is provided, the command will extract sequences only for the sample specified with '--sample.'""",
-    error=f'The following parameters are mutually exclusive:\n{ErrorFmt.param_list}'
+# Third-party imports
+import click
+from cloup import command, option, option_group
+from cloup.constraints import ErrorFmt, RequireAtLeast
+
+# Local application/library specific imports
+from .Gratools import Gratools  # Assuming Gratools is in the same directory or a submodule
+from .common_decorators import common_options_decorator, options_for_gfa_handling  # Your custom decorators
+from .useful_function import CustomCommand  # Your custom command class
+
+# Constraint for mutually exclusive options in FASTA-related commands
+mutually_exclusive_fasta_options = RequireAtLeast(0).rephrased(  # Allow 0 or 1, but not both
+    help="""The --samples-list and --all-samples options are mutually exclusive.If neither is provided, sequences might be extracted only for the query sample.""",
+    error=f"The following parameters are mutually exclusive:\n{ErrorFmt.param_list}",
 )
 
-def common_extract_decorator(func):
-    """A decorator to apply all common option groups for extraction commands."""
 
+def common_extraction_options_decorator(func: Any) -> Any:  # Renamed for clarity
+    """
+    A decorator to apply common option groups for subgraph/sequence extraction commands.
+    Includes options for GFA input, query region, sample selection, and merge distance.
+    """
+
+    # This decorator groups common options often needed for extraction tasks.
+    # It uses `options_for_gfa_handling` for GFA path, threads, etc., and adds specific
+    # options for defining the extraction query.
     @option_group(
-        "Extraction Options",
-        *option_GFA,
-        option('--sample', '-sn', type=str, required=True, help='Name of the sample to extract.'),
-        option('--chr', '-c', type=str, required=True, help='Name of the chromosome to extract.'),
-        option('--start', '-s', type=click.IntRange(0, None), default=0, show_default=True,
-               help='Start position on the chromosome.'),
-        option('--end', '-e', type=click.IntRange(1, None), help='End position on the chromosome. (default=length of chromosome)'),
-        option('--merge', '-d', type=click.IntRange(-1, None), default=-1,
-               help='Controlling how close two regions must be in order to merge. If -1, use 10% of length. See https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge'),
-        mutually_exclusive_fasta(
-            option('--samples_list', '-l',
-                   type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                   help='Path to a file with a list of samples (one sample per line). This option is mutually exclusive with --all_samples.'),
-            option('--all_samples', is_flag=True, default=False, show_default=True,
-                   help='Use all samples in the graph. This option is mutually exclusive with --samples_list.')
-        )
+        "Extraction Query Options",  # Group name
+        *options_for_gfa_handling,  # Assumes this provides --gfa, --threads, --outdir, --suffix, etc.
+        option(
+            "--sample-query",  # Changed from --sample for clarity, to distinguish from --samples-list
+            "-sq",  # Short option
+            type=str,
+            required=True,
+            help="Name of the primary query sample to define the region.",
+        ),
+        option(
+            "--chrom-query",
+            "-chr",
+            type=str,
+            required=True,
+            help="Name of the chromosome for the query region.",
+        ),
+        option(
+            "--start-query",
+            "-s",
+            type=click.IntRange(min=0),  # Start can be 0 (0-based)
+            default=0,
+            show_default=True,
+            help="Start position of the query region on the chromosome (0-based).",
+        ),
+        option(
+            "--stop-query",  # Changed from --end
+            "-e",
+            type=click.IntRange(min=1),  # End must be at least 1 if start is 0
+            required=False,  # Making it optional, Gratools can default to chrom end
+            help="Stop position of the query region on the chromosome (exclusive). Defaults to chromosome end if not provided.",
+        ),
+        option(
+            "--merge-dist",
+            "-d",
+            type=click.IntRange(min=-1),  # Allow -1 for auto-calculation
+            default=-1,  # Default to auto-calculate based on query region size
+            show_default=True,
+            help="Merge distance for 'bedtools merge -d'. If -1, uses 10% of query region length. 0 for abutting. See bedtools merge docs.",
+        ),
+        # Mutually exclusive options for selecting additional samples
+        mutually_exclusive_fasta_options(  # Applied constraint
+            option(
+                "--samples-list",
+                "-sl",  # Short option
+                type=click.Path(
+                    exists=True,
+                    file_okay=True,
+                    dir_okay=False,  # Ensure it's a file
+                    readable=True,
+                    resolve_path=True,
+                    path_type=Path,  # Converts to Path object
+                ),
+                required=False,  # Not always required
+                help="Path to a file listing additional sample names (one per line) to include in the extraction. Mutually exclusive with --all-samples.",
+            ),
+            option(
+                "--all-samples",
+                "-as",
+                is_flag=True,
+                default=False,
+                show_default=True,
+                help="Include all samples from the GFA in the extraction (relative to the query region). Mutually exclusive with --samples-list.",
+            ),
+        ),
     )
-    @wraps(func)
-    def wrapper(*args, **kwargs):
+    @wraps(func)  # Preserves metadata of the wrapped function
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         return func(*args, **kwargs)
 
     return wrapper
 
+
 @command(
-    "extract_sub_graph",
+    "extract_subgraph",
     cls=CustomCommand,
-    short_help="Extract a subgraph from a GFA",
+    short_help="Extracts a subgraph from a GFA file based on a query region.",
     help="""
-    Extract a specific region of the graph based on sample, chromosome, and start/end coordinates.
-    The extracted subgraph can be saved as a new GFA file, and optionally a corresponding FASTA file can be generated.
+    This command extracts a specific region from the GFA, defined by a query
+    sample, chromosome, and start/end coordinates. The extracted subgraph,
+    containing all paths traversing this region (for the query sample and
+    any other specified samples), is saved as a new GFA file.
+    Optionally, a corresponding FASTA file of the sequences in the subgraph can be generated.
+    This command relies on a pre-existing GraTools index of the input GFA.
+
     For more details, see the full documentation:
-    https://gratools.readthedocs.io/en/latest/commands/extract_sub_graph.html
+    https://gratools.readthedocs.io/en/latest/commands/extract_subgraph.html
     """,
-    no_args_is_help=True
+    no_args_is_help=True,
 )
-@common_extract_decorator
+@common_extraction_options_decorator  # Applies all common extraction options
 @option_group(
-    "Subgraph Extraction Options",
-    option('--build_fasta/--no-build_fasta', is_flag=True, default=False, show_default=True,
-           help='Generate a FASTA file from the extracted subgraph.')
+    "Subgraph Specific Output Options",  # Options specific to this command
+    option(
+        "--build-fasta/--no-build-fasta",
+        "generate_fasta_for_subgraph",  # Explicit dest name
+        is_flag=True,
+        default=False,
+        show_default=True,
+        help="Generate a FASTA file from the sequences within the extracted subgraph.",
+    ),
 )
-@common_options_decorator
+@common_options_decorator  # Applies global options like verbosity, log_path
 @click.pass_context
-def extract_sub_graph(ctx, **kwargs) -> None:
+def extract_subgraph_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to extract a subgraph from a GFA file.
+    CLI command to extract a subgraph from a GFA file.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        outdir=kwargs.get('outdir'),
-        suffix=kwargs.get('suffix'),
-        sample_name_query=kwargs.get('sample'),
-        chromosome_query=kwargs.get('chr'),
-        start_query=kwargs.get('start'),
-        stop_query=kwargs.get('end'),
-        merge=kwargs.get('merge'),
-        meta=kwargs
+    # Instantiate Gratools with parameters from kwargs
+    # Gratools constructor will use these to set up its state.
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),  # Pass user-defined suffix if provided
+        sample_name_query=kwargs.get("sample_query"),
+        chromosome_query=kwargs.get("chrom_query"),
+        start_query=kwargs.get("start_query"),
+        stop_query=kwargs.get("stop_query"),
+        merge=kwargs.get("merge_dist"),
+        meta=kwargs,  # For verbosity, log_path, etc.
+        index_links=kwargs.get("index_links", True)  # From options_for_gfa_handling or default
     )
-    gratools.extract_sub_graph(
-        samples_list_path=kwargs.get('samples_list'),
-        build_fasta=kwargs.get('build_fasta'),
-        all_samples=kwargs.get('all_samples')
+
+    # Call the main extraction logic in Gratools
+    gratools_instance.extract_subgraph(  # Corrected method name
+        samples_list_path=kwargs.get("samples_list"),
+        build_fasta_flag=kwargs.get("generate_fasta_for_subgraph"),  # Use dest name
+        all_samples_flag=kwargs.get("all_samples")  # Use dest name
     )
-    if kwargs.get('build_fasta'):
-        gratools.generate_fasta()
 
 @command(
     "get_fasta",
     cls=CustomCommand,
-    short_help="Extracts a specific sequence region (fasta format)",
+    short_help="Extracts sequences for a specific genomic region in FASTA format.",
     help="""
-    Extracts a specific sequence region across all individuals in a graph based on coordinates provided for a linear genome (included in the graph).
+    Extracts sequences corresponding to a defined genomic region (query sample,
+    chromosome, start/end) for the query sample and any additional specified samples.
+    The output is a FASTA file containing these sequences.
+    This command effectively runs a subgraph extraction focused on sequence output.
+    Relies on a pre-existing GraTools index.
+
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/get_fasta.html
     """,
     no_args_is_help=True,
-    show_constraints=True
+    show_constraints=True,  # Show constraints like mutually_exclusive_fasta_options
 )
-@common_extract_decorator
-@common_options_decorator
+@common_extraction_options_decorator  # Applies all common extraction options
+@common_options_decorator  # Applies global options
 @click.pass_context
-def get_fasta(ctx, **kwargs) -> None:
+def get_fasta_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    Command to extract a specific sequence region in FASTA format.
+    CLI command to extract sequences for a specific genomic region in FASTA format.
 
     Args:
-        ctx: Click context containing command-line arguments.
-        **kwargs: Additional keyword arguments.
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
     """
-    gratools = Gratools(
-        gfa_path=kwargs.get('gfa'),
-        threads=kwargs.get('threads'),
-        outdir=kwargs.get('outdir'),
-        sample_name_query=kwargs.get('sample'),
-        chromosome_query=kwargs.get('chr'),
-        start_query=kwargs.get('start'),
-        stop_query=kwargs.get('end'),
-        merge=kwargs.get('merge'),
-        meta=kwargs
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("num_threads"),
+        outdir=kwargs.get("output_directory"),
+        suffix=kwargs.get("output_file_suffix"),
+        sample_name_query=kwargs.get("sample_query"),
+        chromosome_query=kwargs.get("chrom_query"),
+        start_query=kwargs.get("start_query"),
+        stop_query=kwargs.get("stop_query"),
+        merge=kwargs.get("merge_dist"),
+        meta=kwargs,
+        index_links=kwargs.get("index_links", True)
     )
-    gratools.extract_sub_graph(
-        samples_list_path=kwargs.get('samples_list'),
-        build_fasta=True,
-        all_samples=kwargs.get('all_samples')
+
+    # For "get_fasta", build_fasta_flag is implicitly True.
+    gratools_instance.extract_subgraph(
+        samples_list_path=kwargs.get("samples_list"),
+        build_fasta_flag=True,  # Always true for get_fasta command
+        all_samples_flag=kwargs.get("all_samples")
     )
-    gratools.generate_fasta()
