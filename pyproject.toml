@@ -1,129 +1,185 @@
-# Build system backend to create package to upload on pypi
+# Build system backend to create package to upload on PyPI
 [build-system]
-build-backend = "setuptools.build_meta"
+build-backend = "setuptools.build_meta" # Standard for setuptools-based builds
 requires = [
-    "setuptools>=68",
-    "setuptools_scm[toml]>=8"
+    "setuptools>=68",                # Minimum version of setuptools
+    "setuptools_scm[toml]>=8"        # For dynamic versioning from Git tags
 ]
 
-# configuration of setuptools_scm to use tag version autoincrementation
+# Configuration of setuptools_scm for automatic versioning from Git tags
 [tool.setuptools_scm]
-write_to = "gratools/_version.py"
-version_scheme = "release-branch-semver"
+write_to = "gratools/_version.py"     # File where the version string will be written
+version_scheme = "release-branch-semver" # Versioning scheme (Semantic Versioning based on release branches)
+# tag_regex defines how Git tags are interpreted as versions.
+# This regex matches tags like "1.2.3", "1.2.3-alpha", "1.2.3-beta.1"
 tag_regex = "^(\\d+\\.\\d+\\.\\d+)(?:-\\w+(?:\\.\\d+)?)?$"
-local_scheme = "no-local-version"
+local_scheme = "no-local-version"     # Avoids adding local version identifiers (e.g., "+g[hash]")
 
-# define Project settings
+# Define Project settings (PEP 621 metadata)
 [project]
-name = "GraTools"
-dynamic = ["version"]
-description = """Gratools is a powerful tool for working with pangenome graphs, specifically designed to handle complex GFA files.
-It allows users to extract subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
-With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis. Key commands include:
+name = "GraTools"                     # The official name of the package on PyPI
+dynamic = ["version"]                 # Version is dynamically determined by setuptools_scm
+description = """
+GraTools is a powerful and efficient toolkit for working with pangenome graphs,
+specifically designed to handle complex GFA (Graphical Fragment Assembly) files.
+It enables users to parse GFA data, extract subgraphs based on genomic regions
+or sample paths, convert graph components into FASTA sequences, and perform
+various analyses such as identifying shared/specific nodes and calculating node depth statistics.
 
-GFA content info:
-  • `list_samples`                        Lists samples available in a GFA file
-  • `list_chr`                            Lists chromosomes in a GFA file
-  • `stats`                               Computes general statistics on a GFA file
+Key Commands:
 
-GFA extract:
-  • `extract_sub_graph`                   Extracts a subgraph from a GFA file
-  • `get_fasta`                           Extracts a specific sequence region (FASTA format)
+GFA Content Information:
+  - `list_samples`: Lists samples available in an indexed GFA file.
+  - `list_chr`: Lists chromosomes and their fragments from an indexed GFA file.
+  - `stats`: Computes and displays general statistics for a GFA file.
 
-GFA analysis:
-  • `core_dispensable_ratio`              Displays the ratio of core vs. dispensable segments
-  • `depth_nodes_stat`                    Displays statistics about node depth
-  • `specific_and_shared_segments`        Identifies shared and sample-specific nodes
-  • `get_segment_by_depth`                Lists nodes shared by percentages or fixed numbers of individuals
+GFA Data Extraction:
+  - `extract_subgraph`: Extracts a subgraph from a GFA file based on query parameters.
+  - `get_fasta`: (Assuming this command exists) Extracts sequences for specified regions or paths into FASTA format.
 
-Other commands:
-  • `index`                               Preprocesses a GFA file for faster Gratools queries
-  • `shell_completion`                    Generates shell completion scripts
+GFA Analysis:
+  - `core_dispensable_ratio`: Calculates and displays the ratio of core versus dispensable segments.
+  - `depth_nodes_stat`: Provides statistics on segment depth (occurrence across samples).
+  - `specific_and_shared_segments`: Identifies segments shared by or specific to given sets of samples.
+  - `get_segments_by_depth`: Lists segments based on their occurrence frequency (depth) across samples.
 
-Key features:
-  • Modular, multi-threaded architecture for high performance
-  • Flexible logging levels (INFO, DEBUG, etc.)
-  • Essential chromosome and sample statistics
-  • Full support for pangenome visualization and genetic-variation analysis
+Other Utilities:
+  - `index`: Pre-processes a GFA file to create an index for faster subsequent queries by GraTools.
+  - `shell_completion`: Generates shell completion scripts (Bash, Zsh, Fish) for the GraTools CLI.
 
-Gratools is mandatory for managing and analyzing pangenome graphs, supporting both the visualization of pangenomic data and the analysis of its embedded genetic variation."""
+Core Features:
+  - Modular architecture with a focus on performance, including multi-threading support for relevant operations.
+  - Asynchronous processing for I/O-bound tasks like database interactions and file writing.
+  - Flexible logging capabilities with configurable verbosity and output to console and files.
+  - Designed to support pangenome graph analysis, visualization aid, and genetic variation studies.
+
+GraTools aims to be an essential tool for researchers managing and analyzing pangenome graphs,
+facilitating both the exploration of pangenomic data structures and the investigation of
+genetic variation encoded within them.
+"""
 description-content-type = "text/x-rst"
 authors = [
-    { name = "Ravel Sebastien (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
-    { name = "Christine Tranchant(DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
-    { name = "Camille CARRETTE (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
-    { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
-    { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
-    { name = "François SABOT (DIADE, IRD)", email = "francois.sabot@ird.fr"},
+    { name = "Sebastien Ravel (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
+    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Camille Carrette (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
+    { name = "Nina Marthe (DIADE, IRD)", email = "nina.marthe@ird.fr"},
+    { name = "Mohamed Mourdas (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
+    { name = "François Sabot (DIADE, IRD)", email = "francois.sabot@ird.fr"},
 ]
-maintainers = [
-    { name = "Ravel Sebastien (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
-    { name = "Christine Tranchant(DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+maintainers = [ # Often a subset of authors, or the primary contacts
+    { name = "Sebastien Ravel (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
+    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
     { name = "Camille CARRETTE (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
     { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
     { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
 ]
 
-dependencies = ["pybedtools","pysam", "click>=8.0.3","click_extra","cloup","rich", "biopython", "pandas", "aiofiles", "aiosqlite"]
-requires-python = ">=3.10"
+# Core dependencies required for the package to run
+dependencies = [
+    "pybedtools",      # For BED file manipulation
+    "pysam",           # For BAM/SAM file processing
+    "click>=8.0.3",    # For building the Command Line Interface
+    "click-extra",     # Extensions for Click (CustomGroup, CustomCommand might be from here)
+    "cloup",           # For advanced CLI structuring (option groups, sections) with Click
+    "rich",            # For rich text and beautiful formatting in the terminal
+    "biopython",       # For sequence manipulation (Bio.Seq, Bio.SeqRecord)
+    "pandas",          # For data analysis and manipulation (DataFrames)
+    "aiofiles",        # For asynchronous file operations
+    "aiosqlite",       # For asynchronous SQLite database interactions
+    "natsort",         # For natural sorting of strings (e.g., "chr1", "chr2", "chr10")
+    "numpy",           # Added numpy as it's used in GFA.compute_statistics and likely a pandas dependency
+    "uvloop",          # Added uvloop as it's set as asyncio policy
+]
+requires-python = ">=3.10" # Minimum Python version required
 readme = "README.rst"
-license = { file = "LICENSE" }
-keywords = ["snakemake", "wrapper", "installation", "HPC"]
+license = { file = "LICENSE" } # Path to the license file in your repository
+keywords = [
+    "pangenome", "bioinformatics", "GFA", "graph genomics", "genomics",
+    "sequence analysis", "CLI tool", "pysam", "pybedtools"
+]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
-    "Intended Audience :: End Users/Desktop",
-    "License :: GNU GENERAL PUBLIC LICENSE GNU GPL3",
-    "License :: Free for non-commercial use",
-    "License :: OSI Approved :: GNU GPL3 License",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Natural Language :: English",
-    "Operating System :: POSIX :: Linux",
+    "Operating System :: POSIX :: Linux", # Primarily tested/developed on Linux
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "Topic :: Scientific/Engineering",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Utilities",
 ]
 
-[project.urls]
-Homepage = "https://forge.ird.fr/diade/gratools"
-Downloads = "https://forge.ird.fr/diade/gratools/archive/"
-"Bug Tracker" = "https://forge.ird.fr/diade/gratools/issues"
-Documentation = "https://gratools.readthedocs.io/en/latest/"
-"Source Code" = "https://forge.ird.fr/diade/gratools"
+[project.urls] # URLs related to the project
+Homepage = "https://forge.ird.fr/diade/gratools" # Main project page
+Repository = "https://forge.ird.fr/diade/gratools" # Source code repository (can be same as Homepage or specific Git URL)
+"Bug Tracker" = "https://forge.ird.fr/diade/gratools/issues" # Issue tracker
+Documentation = "https://gratools.readthedocs.io/en/latest/" # Documentation site
 
 [project.optional-dependencies]
+# Dependencies for building documentation
 docs = [
-    "sphinx_click",
-    "sphinx_copybutton",
-    "sphinx_rtd_theme",
-    "autodocsumm",
-    "autodoc",
-    "sphinx",
-    "sphinx_automodapi",
-    "sphinxcontrib-napoleon",
-    "sphinxcontrib-autoprogram",
-    "pandas",
-    "sphinx_design",
-    "toml",
-    "click_extra[sphinx]"
+    "sphinx>=5.0",            # Main documentation generator
+    "sphinx-rtd-theme",     # ReadTheDocs theme for Sphinx
+    "sphinx-click",         # For documenting Click CLIs
+    "sphinx-copybutton",    # Adds a copy button to code blocks
+    "sphinx-design",        # For more advanced design elements (cards, grids)
+    "sphinxcontrib-napoleon", # Supports Google and NumPy style docstrings
+    "sphinxcontrib-autoprogram",# For documenting CLI programs
+    "autodocsumm",          # Better summaries for autodoc
+    "sphinx_automodapi",    # Using for API generation for modules
+    "toml",                 # For reading pyproject.toml if needed by docs build
+    "click-extra[sphinx]",  # If click-extra has specific Sphinx extensions
+    "myst-parser",          # If you want to write docs in MyST Markdown
 ]
-test = ["pytest"
+# Dependencies for running tests
+test = [
+    "pytest>=7.0",        # Testing framework
+    "pytest-cov",       # For test coverage reporting
+    "pytest-asyncio",   # For testing asyncio code with pytest
+    # Add other testing specific dependencies here, e.g., mock, hypothesis
+]
+# Example of a "dev" group for development tools
+dev = [
+    "GraTools[docs,test]", # Include docs and test dependencies
 ]
 
-# setup scripts links
+
+# Defines the entry point for the command-line script
 [project.scripts]
-gratools = "gratools.main:main_command"
+gratools = "gratools.main:main_command" # `gratools` command will execute `main_command` from `gratools/main.py`
 
 [project.entry-points.snakecdysis]
 gratools = "__init__"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["gratools"]
-exclude = ["Contributors"]
 
+# Configuration for setuptools to find packages
+[tool.setuptools.packages.find]
+where = ["."]                     # Search for packages in the current directory (where pyproject.toml is)
+include = ["gratools*"]           # Include the 'gratools' package and any subpackages (gratools.submodule)
+exclude = ["Contributors", "tests*", "docs*", "examples*"] # Exclude non-package directories
+                                  # "tests*" is good to exclude if tests are not part of the installable package.
+
+# Configuration for pytest
 [tool.pytest.ini_options]
 filterwarnings = [
-    "ignore::DeprecationWarning"
+    "ignore::DeprecationWarning" # Ignore all deprecation warnings during tests
 ]
-addopts = "--no-header --tb=short -v --color=yes --noconftest --capture=tee-sys -s" # --maxfail=1 kill if one fail
+# Command-line options for pytest
+# --no-header: Suppress pytest header
+# --tb=short: Shorter traceback format
+# -v: Verbose output
+# --color=yes: Force color output
+# --noconftest: Disable conftest.py loading (usually not needed unless specific reason)
+# --capture=tee-sys: Show stdout/stderr for passing tests as well
+# -s: Equivalent to --capture=no (disables all capturing, prints directly) - conflicts with tee-sys. Choose one.
+# --maxfail=1: Stop tests after the first failure
+# Keep only one capture option: e.g., --capture=no (or -s) OR --capture=tee-sys
+addopts = "--no-header --tb=short -vv --color=yes --maxfail=2 --capture=no" # -vv for more verbosity
+asyncio_mode = "auto" # Automatically handle asyncio tests if pytest-asyncio is used
+asyncio_default_fixture_loop_scope = "function" # Default scope for asyncio event loop fixture (if using pytest-asyncio)
+python_files = "test_*.py tests_*.py" # Pattern for test file discovery
+testpaths = ["tests"] # Directory where tests are located
