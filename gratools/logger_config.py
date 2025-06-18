@@ -212,11 +212,11 @@ def configure_logger(
     # Includes more details (module, function) if in debug mode.
     file_log_formatter = logging.Formatter(
         fmt=(
-                "%(asctime)s | %(name)-20s | " +
-                ("%(funcName)-25s | " if is_debug_mode else "") +
-                "%(levelname)-8s | %(message)s"
+                "%(asctime)s |" +
+                (" %(funcName)-25s | " if is_debug_mode else "") +
+                " %(message)s"
         ),
-        datefmt="%Y-%m-%d %H:%M:%S",  # Changed to standard ISO-like format
+        datefmt="%Y-%m-%d %H:%M",  # Changed to standard ISO-like format
     )
 
     # Configure the custom RichHandler for console output
@@ -224,7 +224,7 @@ def configure_logger(
         rich_tracebacks=is_debug_mode,  # Enable rich tracebacks in debug mode
         markup=True,  # Allow Rich markup in log messages
         show_time=False,  # Time will be part of the formatter for consistency
-        show_level=False,  # Level will be part of the formatter
+        show_level=True,  # Level will be part of the formatter
         show_path=is_debug_mode,  # Show path to source file in debug mode
         console=shared_console,  # Use the globally shared Rich Console
         keywords=RichHandler.KEYWORDS + ["GraTools", "GFA"]  # Example: Highlight custom keywords
