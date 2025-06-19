@@ -6,9 +6,10 @@ import multiprocessing  # For Manager and ProcessPoolExecutor
 import subprocess
 import sys  # For sys.argv
 from collections import OrderedDict, defaultdict  # Keep only if directly used by Gratools methods
-from concurrent.futures import ProcessPoolExecutor  # For parallelize_samples
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor  # For parallelize_samples
 from copy import deepcopy
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from shutil import rmtree
 from time import sleep
@@ -1306,7 +1307,7 @@ class Gratools:
             shared_progress_report_dict = manager.dict()
             futures_map = {}  # Map future to sample_name for easier result handling
 
-            with ProcessPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
+            with ThreadPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
                                                                                 console=shared_console,
                                                                                 refresh_per_second=2, screen=False,
                                                                                 transient=False) as live_progress:
