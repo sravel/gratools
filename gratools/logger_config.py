@@ -16,6 +16,7 @@ from rich.traceback import install as install_rich_traceback  # For enhanced tra
 # `record=True` allows capturing output, useful for testing or saving console content.
 shared_console = Console(record=True)
 
+
 # Define a list of available colors for potential use in logging or UI.
 # This list is not directly used by the current logging setup but is good to have defined.
 AVAILABLE_RICH_COLORS: List[str] = [
@@ -261,8 +262,6 @@ def configure_logger(
     # Prevent log messages from propagating to the root logger,
     # especially if the root logger has its own handlers (e.g., default basicConfig).
     logger.propagate = False
-
-    logger.info(f"Logger '{name}' configured. Level: {effective_verbosity}. Log files base: '{log_file_basename}.*'")
     return logger
 
 
@@ -289,10 +288,7 @@ def update_logger_file_suffix(logger: logging.Logger, new_file_suffix: str) -> l
         The same logger instance, now with updated file handlers.
     """
     if not new_file_suffix:  # If new suffix is empty, no change needed or could be an error.
-        logger.debug("update_logger_file_suffix called with an empty new_suffix. No changes made.")
         return logger
-
-    logger.info(f"Attempting to update log file suffix to include: '{new_file_suffix}'")
 
     handlers_to_add_back = []  # Store new handlers to add after iterating
 
@@ -307,16 +303,12 @@ def update_logger_file_suffix(logger: logging.Logger, new_file_suffix: str) -> l
             handler.close()
 
             old_log_path = Path(handler.baseFilename)
-            logger.debug(f"Processing old log file: {old_log_path}")
 
             # Construct new filename: insert new_file_suffix before the final extension.
             new_stem = f"{old_log_path.stem}{new_file_suffix}"
             new_log_path = old_log_path.with_name(f"{new_stem}{old_log_path.suffix}")
 
-            logger.debug(f"New log file path will be: {new_log_path}")
-
             if old_log_path.exists() and old_log_path != new_log_path:
-                logger.debug(f"Copying content from '{old_log_path}' to '{new_log_path}'.")
                 try:
                     # Ensure target directory exists for the new log file
                     new_log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -339,13 +331,11 @@ def update_logger_file_suffix(logger: logging.Logger, new_file_suffix: str) -> l
                 new_file_handler.setFormatter(original_formatter)
                 new_file_handler.setLevel(original_level)
                 handlers_to_add_back.append(new_file_handler)
-                logger.info(f"Switched FileHandler to new log file: '{new_log_path.name}'")
 
                 # Delete old log file only if successfully switched and content copied
                 if old_log_path.exists() and old_log_path != new_log_path:
                     try:
                         old_log_path.unlink(missing_ok=True)  # missing_ok in case it was already removed
-                        logger.debug(f"Deleted old log file: '{old_log_path.name}'")
                     except OSError as e:
                         logger.warning(f"Failed to delete old log file '{old_log_path.name}': {e}", exc_info=True)
             except Exception as e:
