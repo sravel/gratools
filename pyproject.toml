@@ -57,7 +57,7 @@ GraTools aims to be an essential tool for researchers managing and analyzing pan
 facilitating both the exploration of pangenomic data structures and the investigation of
 genetic variation encoded within them.
 """
-description-content-type = "text/x-rst"
+
 authors = [
     { name = "Sebastien Ravel (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
     { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
