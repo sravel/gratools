@@ -1,5 +1,8 @@
 from __future__ import annotations  # Ensures type hints are parsed correctly, good practice
 
+import logging
+from datetime import time, datetime
+
 # Third-party imports
 import click  # Though Group and Command are from click_extra, BadParameter is from click
 from click_extra import Command, Group  # Using Command and Group from click_extra
@@ -54,8 +57,21 @@ class CustomCommand(Command):  # Inherits from click_extra.Command
         to this command.
         """
         kwargs.setdefault("context_settings", CONTEXT_SETTINGS)
+        self.logger = logging.getLogger("GraTools")
         super().__init__(*args, **kwargs)
 
+    def invoke(self, ctx):
+        """Mesure et affiche le temps d'exécution autour de l’appel réel."""
+        start = datetime.now()
+        try:
+            return super().invoke(ctx)
+        finally:
+            elapsed = datetime.now() - start
+            self.logger.info(
+                f"Command '[bold green]{self.name}[/bold green]' completed in: [bold magenta]{elapsed}[/bold magenta]"
+            )
+
+        return result
     def get_help(self, ctx: click.Context) -> str:
         """
         Overrides the default help generation to prepend a custom header.
