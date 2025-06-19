@@ -54,6 +54,7 @@ def main_command(ctx: click.Context) -> None:
     if ctx.invoked_subcommand is None:
         # Example: Could print a welcome message or brief overview if desired,
         # but `no_args_is_help=True` usually handles this by showing help.
+
         pass
 
 
