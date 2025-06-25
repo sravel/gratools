@@ -1620,7 +1620,7 @@ class GFA:
     bam_path: Optional[Path] = None
 
     found_minigraph: bool = False
-    index_links: bool = True  # Flag to control link indexing
+    index_links: bool = False  # Flag to control link indexing
     db_links: Optional[AsyncGfaDatabase] = None  # Instantiated in post_init
 
     # Statistics counters
@@ -1713,7 +1713,7 @@ class GFA:
             "{task.completed}/{task.total} lines",
             TimeElapsedColumn(),
             TimeRemainingColumn(),
-            refresh_per_second=10,  # Higher refresh can be costly
+            refresh_per_second=1,  # Higher refresh can be costly
             transient=True,  # Progress bar disappears after completion
             console=shared_console
         )
@@ -1773,9 +1773,8 @@ class GFA:
         """
         self.logger.debug(f"Sorting BED file: {bed_path.name}")
         try:
-            sample_bed = BedTool(bed_path.as_posix())
             tmp_path = bed_path.with_suffix(".sorted.bed")
-            sample_bed.sort(output=tmp_path.as_posix())
+            sample_bed = BedTool(bed_path.as_posix()).sort(output=tmp_path.as_posix())
             tmp_path.replace(bed_path)
             self.logger.debug(f"Finished sorting BED file: {bed_path.name}")
         except Exception as e:  # Bedtools can raise various errors
@@ -1939,6 +1938,7 @@ class GFA:
                             self._parse_segment(fields, bam_file_out)  # Pass fields list
 
                         case "L":  # Links line
+                            self.link_count += 1
                             if self.index_links and self.db_links:
                                 link_info = self._parse_link_line(fields)  # Pass fields list
                                 if link_info:
@@ -2726,7 +2726,7 @@ class GratoolsBam:
             TextColumn("{task.completed}/{task.total} segs"),
             TimeElapsedColumn(),
             TimeRemainingColumn(),
-            refresh_per_second=5,  # Reduced refresh rate for potentially long BAM ops
+            refresh_per_second=1,  # Reduced refresh rate for potentially long BAM ops
             transient=True,
         )
         if not self.bam_path.exists():

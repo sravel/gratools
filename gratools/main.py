@@ -4,7 +4,7 @@ from typing import Any
 
 # Third-party imports
 import click
-from cloup import group, command, option_group # For CLI structure
+from cloup import group, command, option_group, option # For CLI structure
 
 # Local application/library specific imports
 # Assuming these modules contain the actual command function definitions
@@ -83,7 +83,16 @@ def main_command(ctx: click.Context) -> None:
 )
 @option_group(
     "Index Generation Options",
-    *options_for_gfa_handling[:-2]
+    *options_for_gfa_handling[:-2],
+    option(
+        "--index-links/--no-index-links",
+        "index_links",  # Explicit dest name
+        is_flag=True,
+        default=False,
+        show_default=True,
+        help="index links on DB",
+    ),
+
 )
 @common_options_decorator
 @click.pass_context
@@ -103,6 +112,7 @@ def index_gfa_file(ctx: click.Context, **kwargs: Any) -> None:
         threads=kwargs.get("threads"),
         outdir=kwargs.get("output_directory"), # Pass outdir if provided by common_options_decorator or options_for_gfa_handling
         meta=kwargs, # Pass all kwargs; Gratools constructor picks what it needs (e.g., index_links, verbosity)
+        index_links=kwargs.get("index_links")
     )
 
 

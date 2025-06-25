@@ -158,7 +158,7 @@ class Gratools:
     gzip_gfa: bool = field(init=False, default=False)  # Auto-detected
     merge: Optional[int] = None
     meta: Dict[str, Any] = field(default_factory=dict, repr=False)
-    index_links: bool = True  # Passed to GFA class
+    index_links: bool = False  # Passed to GFA class
     debug: bool = False
 
     # Attributes initialized in post_init or later methods
@@ -1716,7 +1716,7 @@ if __name__ == "__main__":
                 threads=gratools_meta.get("threads", 1),
                 # outdir=Path("gratools_test_output"), # Optional: custom main output dir
                 meta=gratools_meta,
-                index_links=True,  # True to test DB link indexing
+                index_links=index_links,  # True to test DB link indexing
                 # --- Query parameters for subgraph extraction (example) ---
                 # sample_name_query="sampleA", # From dummy GFA or your test GFA
                 # chromosome_query="chr1",
