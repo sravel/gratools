@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Optional, Tuple, Set
 # Third-party imports
 import aiofiles
 import aiosqlite
-import numpy as np
-import pandas as pd
+from numpy import mean, median, std, histogram
+from pandas import set_option, read_csv, DataFrame, merge
 import uvloop
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
@@ -42,7 +42,7 @@ from .logger_config import shared_console  # Assuming shared_console is used for
 asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
 
 # Configure display precision of floats for pandas
-pd.set_option("display.precision", 2)
+set_option("display.precision", 2)
 
 LinkInfo = namedtuple(
     "LinkInfo",
@@ -437,7 +437,7 @@ class SubGraph:
                 # chunksize est le nombre de lignes par morceau. À ajuster selon la RAM disponible.
                 # 1,000,000 est un bon point de départ.
                 self.logger.info(f"'{self.sample_name}': Lecture du bed")
-                chunk_iterator = pd.read_csv(
+                chunk_iterator = read_csv(
                     self.bed_path,
                     sep='\t',
                     header=None,  # Les fichiers BED n'ont généralement pas de header
@@ -2465,7 +2465,7 @@ class GFA:
                 # Step 2: Segment Length Stats
                 current_progress.update(stats_task_id, description="[cyan]Stats: Segment Lengths")
                 node_lengths = list(self.dict_segments_size.values())
-                median_node_length = float(np.median(node_lengths)) if node_lengths else 0.0
+                median_node_length = float(median(node_lengths)) if node_lengths else 0.0
 
                 avg_top5_percent_length = 0.0
                 median_top5_percent_length = 0.0
@@ -2474,14 +2474,14 @@ class GFA:
                     num_top_5_percent = max(1, int(0.05 * len(node_lengths)))
                     top_5_percent_nodes_lengths = sorted(node_lengths, reverse=True)[:num_top_5_percent]
                     if top_5_percent_nodes_lengths:
-                        avg_top5_percent_length = float(np.mean(top_5_percent_nodes_lengths))
-                        median_top5_percent_length = float(np.median(top_5_percent_nodes_lengths))
+                        avg_top5_percent_length = float(mean(top_5_percent_nodes_lengths))
+                        median_top5_percent_length = float(median(top_5_percent_nodes_lengths))
 
                 # Histogram of node lengths
                 # Bins: [0-500), [500-1000), [1000-2000), [2000-inf)
                 length_bins = [0, 500, 1000, 2000, float("inf")]
                 bin_labels = ["0-499bp", "500-999bp", "1000-1999bp", "2000+bp"]
-                hist_counts, _ = np.histogram(node_lengths, bins=length_bins)
+                hist_counts, _ = histogram(node_lengths, bins=length_bins)
                 segment_length_bin_counts = dict(zip(bin_labels, map(int, hist_counts)))  # Ensure int for counts
                 current_progress.update(stats_task_id, advance=1)
 
@@ -2495,12 +2495,12 @@ class GFA:
                     similarities.append(len(unique_samples_for_seg))
                     depths.append(len(sample_occurrences_list))
 
-                sim_mean = float(np.mean(similarities)) if similarities else 0.0
-                sim_median = float(np.median(similarities)) if similarities else 0.0
-                sim_std = float(np.std(similarities)) if similarities else 0.0
-                depth_mean = float(np.mean(depths)) if depths else 0.0
-                depth_median = float(np.median(depths)) if depths else 0.0
-                depth_std = float(np.std(depths)) if depths else 0.0
+                sim_mean = float(mean(similarities)) if similarities else 0.0
+                sim_median = float(median(similarities)) if similarities else 0.0
+                sim_std = float(std(similarities)) if similarities else 0.0
+                depth_mean = float(mean(depths)) if depths else 0.0
+                depth_median = float(median(depths)) if depths else 0.0
+                depth_std = float(std(depths)) if depths else 0.0
                 current_progress.update(stats_task_id, advance=1)
 
                 # Step 4: Graph Density
@@ -2650,7 +2650,7 @@ class GFA:
             else:  # Should not happen with current stats_results structure
                 flat_stats_for_df.append((category, "Value", metrics_dict))
 
-        df_stats = pd.DataFrame(flat_stats_for_df, columns=["Category", "Metric", "Value"])
+        df_stats = DataFrame(flat_stats_for_df, columns=["Category", "Metric", "Value"])
 
         # Apply smart formatting for numbers in the 'Value' column before saving
         def format_value(x):
@@ -3145,7 +3145,7 @@ class GratoolsBam:
                 ("Segments Missing SW Tag (Skipped)", category_counts["missing_sw_tag"], total_segments_in_bam,
                  (category_counts["missing_sw_tag"] / total_segments_in_bam) * 100))
 
-        df_results = pd.DataFrame(results_data, columns=["Category", "Count", "Total Relevant Segments", "Percentage"])
+        df_results = DataFrame(results_data, columns=["Category", "Count", "Total Relevant Segments", "Percentage"])
 
         # Define output CSV file path
         # Suffix construction needs care if specific_max_cutoff is None
@@ -3231,12 +3231,12 @@ class GratoolsBam:
             self.logger.warning(f"{segments_missing_sw_tag} segments were skipped due to missing SW tag.")
 
         # Prepare data for DataFrame
-        df_raw = pd.DataFrame(list(depth_counts_raw.items()), columns=["Segment_Depth", "Raw_Count"])
-        df_filtered = pd.DataFrame(list(depth_counts_filtered.items()),
+        df_raw = DataFrame(list(depth_counts_raw.items()), columns=["Segment_Depth", "Raw_Count"])
+        df_filtered = DataFrame(list(depth_counts_filtered.items()),
                                    columns=["Segment_Depth", f"Filtered_Count_Len>={filter_min_len}"])
 
         # Merge the two dataframes on Segment_Depth
-        df_stats = pd.merge(df_raw, df_filtered, on="Segment_Depth", how="outer").fillna(0)
+        df_stats = merge(df_raw, df_filtered, on="Segment_Depth", how="outer").fillna(0)
 
         # Calculate percentages
         total_raw_segments_counted = df_stats["Raw_Count"].sum()
@@ -3559,7 +3559,7 @@ class GratoolsBam:
             self.logger.info("No node data to export.")
             return
 
-        df_nodes = pd.DataFrame(nodes_data_list)
+        df_nodes = DataFrame(nodes_data_list)
         try:
             df_nodes.to_csv(output_csv_path, index=False)
             self.logger.info(f"Node information successfully exported to '{output_csv_path}'.")
