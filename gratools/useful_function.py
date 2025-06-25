@@ -1,7 +1,7 @@
 from __future__ import annotations  # Ensures type hints are parsed correctly, good practice
 
 import logging
-from datetime import time, datetime
+from datetime import datetime
 
 # Third-party imports
 import click  # Though Group and Command are from click_extra, BadParameter is from click
@@ -65,13 +65,14 @@ class CustomCommand(Command):  # Inherits from click_extra.Command
         start = datetime.now()
         try:
             return super().invoke(ctx)
+        except Exception as e:
+            self.logger.error(f"Error during command execution: {e}")
         finally:
             elapsed = datetime.now() - start
             self.logger.info(
                 f"Command '[bold green]{self.name}[/bold green]' completed in: [bold magenta]{elapsed}[/bold magenta]"
             )
 
-        return result
     def get_help(self, ctx: click.Context) -> str:
         """
         Overrides the default help generation to prepend a custom header.

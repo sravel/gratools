@@ -3,6 +3,7 @@ import asyncio
 import gzip
 import logging
 import sqlite3
+import subprocess
 import tempfile
 import re
 from collections import Counter, OrderedDict, defaultdict, namedtuple
@@ -10,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Set
 
@@ -21,7 +23,7 @@ import pandas as pd
 import uvloop
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
-from pybedtools import BedTool
+from pybedtools import BedTool, cleanup
 from pysam import AlignedSegment, AlignmentFile, index, qualitystring_to_array, view
 from rich.progress import (
     BarColumn,
@@ -170,6 +172,7 @@ class SubGraph:
     segment_id_last: Optional[str] = None  # Tracks the last segment ID overall for this SubGraph instance
     works_path: Optional[Path] = None
     merge: Optional[int] = None
+    build_fasta_flag: Optional[bool] = False
     gfa_walk_list: List[str] = field(default_factory=list, repr=False)
     gfa_link_list: List[str] = field(default_factory=list, repr=False)
     gfa_segment_list: List[str] = field(default_factory=list, repr=False)
@@ -509,6 +512,30 @@ class SubGraph:
             )
         return final_filtered_bed
 
+    def filter_bed_with_awk(self) -> BedTool:
+        """
+        Filtre un fichier BED en utilisant awk en ligne de commande
+        pour extraire uniquement les lignes contenant un ID d'intérêt.
+        """
+        self.logger.info(f"'{self.sample_name}': Début du filtrage avec awk pour {len(self.segment_id_set)} IDs.")
+
+        segment_id_file = self.works_path / f"{self.sample_name}_segment_ids.txt"
+        filtered_bed_path = self.works_path / f"{self.sample_name}_filtered.bed"
+
+        # Sauvegarde des IDs dans un fichier
+        with open(segment_id_file, "w") as f:
+            for seg_id in self.segment_id_set:
+                f.write(f"{seg_id}\n")
+
+        awk_script = f'''awk 'NR==FNR {{ids[$1]; next}} substr($4, 2) in ids' "{segment_id_file}" "{self.bed_path}" > "{filtered_bed_path}"'''
+
+        with open(filtered_bed_path, "w") as out_f:
+            subprocess.run(awk_script, shell=True, check=True, stdout=out_f)
+
+        self.logger.info(f"'{self.sample_name}': Fichier filtré avec awk écrit à : {filtered_bed_path}")
+
+        return BedTool(filtered_bed_path)
+
     def filter_bed_by_ids(self) -> BedTool:
         """
         Filtre un fichier BED en ne conservant que les lignes dont la partie "base" de l'ID
@@ -517,11 +544,8 @@ class SubGraph:
         Utilise la méthode .filter() de pybedtools.
         """
         self.logger.info(
-            f'{self.sample_name}: Début du filtrage (méthode .filter) du BED {self.bed_path} '
-            f'pour {len(self.segment_id_set)} IDs de base.'
-        )
+            f'{self.sample_name}: Début du filtrage du BED {self.bed_path} pour {len(self.segment_id_set)} IDs de base.')
         try:
-            self.logger.info(f'{self.sample_name}: Chargement du fichier BED original: {self.bed_path}')
             original_bed = BedTool(self.bed_path.as_posix())
         except Exception as e:
             if self.progress_dict and self.task_id is not None:
@@ -533,21 +557,22 @@ class SubGraph:
 
         # Copie locale pour éviter les accès répétés à self dans la fonction de filtrage (micro-optimisation, lisibilité)
         # Ceci est déjà un set grâce à la vérification dans __init__ ou au début de la méthode.
-        _ids_to_search_in_set = self.segment_id_set
+        _ids_to_search_in_set = frozenset(self.segment_id_set)
 
+        @lru_cache(maxsize=None)
         def keep_feature_based_on_id_logic(feature) -> bool:
             # feature.name correspond à la 4ème colonne du fichier BED
-            base_id = feature[3][1:]
-            if base_id in _ids_to_search_in_set:
-                return True
-            return False
+            name_field = feature.name
+            base_id = name_field[1:]
+            return base_id in _ids_to_search_in_set
 
         self.logger.info(f'{self.sample_name}: Application du filtre pybedtools.filter...')
-
         # La méthode .filter() retourne un itérateur (Filterator).
         # Elle ne lit pas tout le fichier en mémoire d'un coup.
-        filtered_bed_generator = original_bed.filter(keep_feature_based_on_id_logic).saveas()
-        self.logger.info(f"'{self.sample_name}': Filtrage terminé.")
+        filtered_bed_generator = original_bed.filter(keep_feature_based_on_id_logic)
+        self.logger.info(f'{self.sample_name}: Fin filtre, sauvegarde...')
+        filtered_bed_generator = filtered_bed_generator.saveas()
+        self.logger.info(f"'{self.sample_name}': Filtrage terminé. lignes conservées.")
 
         return filtered_bed_generator
 
@@ -583,82 +608,45 @@ class SubGraph:
                     "Cannot determine chromosome positions. Ensure build_walks (or equivalent setting segment_id_set) was called."
                 )
             return
-        filtered_bed_all = self.filter_bed_by_ids_pandas_chunked()
+        # filtered_bed_all = self.filter_bed_by_ids_pandas_chunked()
         # filtered_bed_all = self.filter_bed_by_ids()
+        filtered_bed_all = self.filter_bed_with_awk()
 
-        # if filtered_bed_all.file_type == 'empty':
-        #     if self.progress_dict and self.task_id is not None:
-        #         self.progress_dict[self.task_id] = {
-        #             "progress": 7, "total": 7,
-        #             "description": f"[red]'{self.sample_name}': No segments in BED.",
-        #         }
-        #     self.logger.error(
-        #         f"'{self.sample_name}': No matching segments found in BED file '{self.bed_path}' "
-        #         f"for segment IDs: {list(self.segment_id_set)[:5]}..."  # Log a few example IDs
-        #     )
+        if filtered_bed_all.file_type == 'empty':
+            if self.progress_dict and self.task_id is not None:
+                self.progress_dict[self.task_id] = {
+                    "progress": 7, "total": 7,
+                    "description": f"[red]'{self.sample_name}': No segments in BED.",
+                }
+            self.logger.error(
+                f"'{self.sample_name}': No matching segments found in BED file '{self.bed_path}' "
+                f"for segment IDs: {list(self.segment_id_set)[:5]}..."  # Log a few example IDs
+            )
 
         self.progress_dict[self.task_id] = {
             "progress": 3, "total": 7,  # Mark as complete
             "description": f"'{self.sample_name}': BED filtering successful, proceeding to merge..",
         }
-        # Convert to DataFrame after merging (without -d, i.e., only abutting features)
-        self.logger.info(f"'{self.sample_name}': create dataframe 1")
-        df_all = filtered_bed_all.merge(
-            c=[4, 5, 6], o=["collapse", "distinct", "distinct"]  # bedtools merge columns: name, score, strand
-        ).to_dataframe(
-            names=[
-                "chromosome",
-                "start",
-                "stop",
-                "segment_id_collapsed",  # Collapsed names
-                "fragment_collapsed",  # Collapsed scores (used as fragment here)
-                "haplotype_index_distinct",  # Collapsed strands (used as haplotype here)
-            ],
-        )
-        # Convert to DataFrame after merging with distance `self.merge`
-        self.logger.info(f"'{self.sample_name}': create dataframe 2")
-        df_all_collapse = filtered_bed_all.merge(
-            d=self.merge, c=[4, 5, 6], o=["collapse", "distinct", "distinct"]
-        ).to_dataframe(
-            names=[
-                "chromosome",
-                "start",
-                "stop",
-                "segment_id_collapsed",
-                "fragment_collapsed",
-                "haplotype_index_distinct",
-            ]
-        )
-        self.logger.info(f"'{self.sample_name}': dataframe 2 size: {len(df_all_collapse)}")
-        Path(filtered_bed_all.fn).unlink(missing_ok=True) # clean temps file
-
-        # Save DataFrames to CSV if works_path is set
-        self.logger.info(f"'{self.sample_name}': Save to files....")
         if self.works_path:
             file_output_all = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_all.csv"
             file_output_collapse = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_collapse_d{self.merge}.csv"
-            try:
-                df_all.to_csv(file_output_all, index=False, sep="\t")
-                df_all_collapse.to_csv(file_output_collapse, index=False, sep="\t")
-            except Exception as e:
-                self.logger.error(f"Error saving region CSV files: {e}")
 
-        if df_all_collapse.empty:  # Use the collapse version as it determines regions for compute_intersection
-            self.logger.error(
-                f"'{self.sample_name}': No regions derived after merging segments from the BED file."
-            )
-            if self.progress_dict and self.task_id is not None:
-                self.progress_dict[self.task_id] = {
-                    "progress": 7, "total": 7,
-                    "description": f"[red]'{self.sample_name}': No regions after merge.",
-                }
-            return
+        # Convert to DataFrame after merging (without -d, i.e., only abutting features)
+        self.logger.info(f"'{self.sample_name}': create dataframe 1")
+        merged_all_bed = filtered_bed_all.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]) # bedtools merge columns: name, score, strand
+        merged_all_bed.saveas(file_output_all)
+        self.logger.info(f"'{self.sample_name}': create dataframe 2")
+        merged_collapse_bed = merged_all_bed.merge(d=self.merge, c=[4, 5, 6], o=["collapse", "distinct", "distinct"])
+        merged_collapse_bed.saveas(file_output_collapse)
+
+
 
         # Define regions for subsequent intersection based on the collapsed dataframe
         self.logger.info(f"'{self.sample_name}': calculate regions base on merge dataframe")
-        self.regions = df_all_collapse[["chromosome", "start", "stop"]].to_dict(
-            orient="records"
-        )
+        self.regions = [
+            {"chromosome": feature.chrom, "start": feature.start, "stop": feature.stop}
+            for feature in merged_collapse_bed
+        ]
         self.logger.debug(
             f"'{self.sample_name}': Found {len(self.regions)} regions for processing. Example: {self.regions[0] if self.regions else 'None'}."
         )
@@ -678,6 +666,7 @@ class SubGraph:
         self.logger.info(f"'{self.sample_name}': build_segments ....")
         self.build_segments()  # build_segments uses self.segment_id_set
 
+
         # Log completion
         if self.progress_dict and self.task_id is not None:
             self.progress_dict[self.task_id] = {
@@ -686,9 +675,7 @@ class SubGraph:
                 "description": f"[green]'{self.sample_name}': End processing",
             }
 
-        # Dans la classe SubGraph (fichier Graph.py)
-
-    def build_fasta(self) -> None:
+    def build_fasta(self, walk_line) -> None:
         """
         Build FASTA sequences from the GFA walks (`self.gfa_walk_list`).
 
@@ -2874,7 +2861,7 @@ class GratoolsBam:
                 temp_bam_path = Path(bam_temp_file.name)
 
                 # Write segment IDs to the temporary text file
-                for seg_id in natsorted(list_segments):
+                for seg_id in list_segments:
                     list_seg_file.write(f"{seg_id}\n")
                 list_seg_file.flush()  # Ensure data is written before pysam view reads it
 

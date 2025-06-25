@@ -152,7 +152,7 @@ dev = [
 [project.scripts]
 gratools = "gratools.main:main_command" # `gratools` command will execute `main_command` from `gratools/main.py`
 
-[project.entry-points.snakecdysis]
+[project.entry-points.gratools]
 gratools = "__init__"
 
 

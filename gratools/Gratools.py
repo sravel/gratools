@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple, Set  # Added Set, Tuple
 # Third-party imports
 import pandas as pd
 from Bio import SeqIO, SeqRecord  # For generate_fasta
+from importlib_metadata import FastPath
 from rich.align import Align  # For display_segment_by_depth
 from rich.console import Console, Group  # For parallelize_samples progress
 from rich.live import Live  # For parallelize_samples progress
@@ -32,6 +33,7 @@ from rich.progress import (  # For parallelize_samples progress
 from rich.table import Table  # For display methods
 from rich import box
 from natsort import natsorted
+from pybedtools import cleanup
 
 # Local application/library specific imports
 # Assuming these are correctly in .Graph module or same directory
@@ -1046,7 +1048,8 @@ class Gratools:
             stop_query=self.stop_query,
             works_path=self.works_path,  # For saving intermediate files like regions.csv
             merge=self.merge,
-            logger=self.logger  # Pass down logger
+            logger=self.logger,  # Pass down logger
+            build_fasta_flag=self.build_fasta
         )
         self.dict_gfa_graph_object[self.sample_name_query] = self.sub_graph_query
 
@@ -1054,8 +1057,8 @@ class Gratools:
         self.sub_graph_query.compute_intersection()  # Intersects query region with sample's BED
         self.sub_graph_query.build_walks()  # Builds W and L lines from intersections
         self.sub_graph_query.build_segments()  # Fetches S lines for segments in walks
-        if self.build_fasta:
-            self.sub_graph_query.build_fasta()  # Generates FASTA sequences
+        # if self.build_fasta:
+        #     self.sub_graph_query.build_fasta()  # Generates FASTA sequences
 
         self.logger.info(
             f"Finished processing query sample '{self.sample_name_query}'. "
@@ -1115,10 +1118,18 @@ class Gratools:
         all_regions_collapse_dfs: List[pd.DataFrame] = []
 
         temp_files_to_delete: List[Path] = []
+        header = [
+            "chromosome",
+            "start",
+            "stop",
+            "segment_id_collapsed",
+            "fragment_collapsed",
+            "haplotype_index_distinct",
+        ]
 
         for temp_csv_path in temp_regions_pattern:
             try:
-                df = pd.read_csv(temp_csv_path, sep="\t", header=0)
+                df = pd.read_csv(temp_csv_path, sep="\t", header=None, names=header)
                 if not df.empty: all_regions_dfs.append(df)
                 temp_files_to_delete.append(temp_csv_path)
             except Exception as e:
@@ -1127,7 +1138,7 @@ class Gratools:
 
         for temp_csv_path_collapse in temp_regions_collapse_pattern:
             try:
-                df_collapse = pd.read_csv(temp_csv_path_collapse, sep="\t", header=0)
+                df_collapse = pd.read_csv(temp_csv_path_collapse, sep="\t", header=None, names=header)
                 if not df_collapse.empty: all_regions_collapse_dfs.append(df_collapse)
                 temp_files_to_delete.append(temp_csv_path_collapse)  # Also delete collapse temp files
             except Exception as e:
@@ -1240,7 +1251,8 @@ class Gratools:
             segment_id_last_query=self.sub_graph_query.segment_id_last_query,
             works_path=self.works_path,
             merge=self.merge,
-            logger=self.logger  # Pass logger
+            logger=self.logger,  # Pass logger
+            build_fasta_flag=self.build_fasta
         )
 
         try:
@@ -1251,7 +1263,7 @@ class Gratools:
 
             if self.build_fasta:
                 self.logger.debug(f"'{sample_name}': Building FASTA sequences after subgraph processing.")
-                current_sample_subgraph.build_fasta()
+                # current_sample_subgraph.build_fasta()
                 if shared_progress_dict is not None and task_id_rich is not None:  # Example of adding a step
                     shared_progress_dict[task_id_rich] = {"progress": 7, "total": 7,
                                                           "description": f"[green]'{sample_name}': FASTA done"}
@@ -1288,13 +1300,13 @@ class Gratools:
         overall_progress = Progress(
             TextColumn("[bold blue]{task.description}"), BarColumn(),
             "[progress.percentage]{task.percentage:>3.1f}%", "{task.completed}/{task.total} Samples",
-            TimeElapsedColumn(), TimeRemainingColumn(), refresh_per_second=2,  # Slower refresh for overall
+            TimeElapsedColumn(), TimeRemainingColumn(), refresh_per_second=0.1,  # Slower refresh for overall
             console=shared_console, transient=False  # Keep overall progress visible
         )
         task_specific_progress = Progress(  # For individual sample steps
             TextColumn("[cyan]{task.description}"), BarColumn(),
             "[progress.percentage]{task.percentage:>3.1f}%", "{task.completed}/{task.total} Steps",
-            TimeElapsedColumn(), refresh_per_second=5,  # Faster refresh for task steps
+            TimeElapsedColumn(), refresh_per_second=0.2,  # Faster refresh for task steps
             console=shared_console, transient=False  # Keep task details visible until all done
         )
         progress_group_layout = Group(
@@ -1307,9 +1319,9 @@ class Gratools:
             shared_progress_report_dict = manager.dict()
             futures_map = {}  # Map future to sample_name for easier result handling
 
-            with ThreadPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
+            with ProcessPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
                                                                                 console=shared_console,
-                                                                                refresh_per_second=2, screen=False,
+                                                                                refresh_per_second=0.2, screen=False,
                                                                                 transient=False) as live_progress:
 
                 overall_task = overall_progress.add_task("Processing Samples...", total=len(samples_to_process))
@@ -1378,6 +1390,8 @@ class Gratools:
         # Clear Rich progress bars after completion if transient was not enough or for manual cleanup
         overall_progress.stop()
         task_specific_progress.stop()
+        # use pybedtools cleanup to remove temporary files
+        cleanup()
         self.logger.info("Parallel subgraph processing for all samples finished.")
 
     def concatenate_and_generate_subgfa_file(self) -> None:
@@ -1436,11 +1450,11 @@ class Gratools:
                 f_gz.write(f"{subgraph_info_header}\n".encode("utf-8"))
 
                 # Write S, L, W lines, sorted for deterministic output
-                for s_line in natsorted(list(all_s_lines)):
+                for s_line in sorted(list(all_s_lines)):
                     f_gz.write(f"{s_line}\n".encode("utf-8"))
-                for l_line in natsorted(list(all_l_lines)):
+                for l_line in sorted(list(all_l_lines)):
                     f_gz.write(f"{l_line}\n".encode("utf-8"))
-                for w_line in natsorted(list(all_w_lines)):
+                for w_line in sorted(list(all_w_lines)):
                     f_gz.write(f"{w_line}\n".encode("utf-8"))
             self.logger.info(f"Successfully generated combined subgraph GFA: '{sub_gfa_output_path.name}'")
         except IOError as e:
