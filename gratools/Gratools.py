@@ -734,7 +734,7 @@ class Gratools:
                           header_style="bold magenta")
             table.add_column("Category", justify="left", style="blue", no_wrap=True)
             table.add_column("Metric", justify="left", style="cyan", no_wrap=True)
-            table.add_column("Value", justify="right", style="green")  # Right align for numbers
+            table.add_column("Value", justify="left", style="green")  # Right align for numbers
             for _idx, row in df_stats.iterrows():
                 table.add_row(str(row["Category"]), str(row["Metric"]), str(row["Value"]))
             shared_console.print(table)
@@ -1238,9 +1238,9 @@ class Gratools:
             bed_path=sample_bed_file,
             sample_name=sample_name,  # Current sample being processed
             # Parameters inherited from the main query context:
-            segment_id_set=deepcopy(self.sub_graph_query.segment_id_set),
+            segment_id_set=frozenset(self.sub_graph_query.segment_id_set),
             # Crucial: copy to avoid interference if modified
-            dict_segments_samples=deepcopy(self.sub_graph_query.dict_segments_samples),  # Also copy
+            dict_segments_samples=self.sub_graph_query.dict_segments_samples,  # Also copy
             sample_name_query=self.sample_name_query,
             chromosome_query=self.chromosome_query,
             start_query=self.start_query,
@@ -1319,7 +1319,7 @@ class Gratools:
             shared_progress_report_dict = manager.dict()
             futures_map = {}  # Map future to sample_name for easier result handling
 
-            with ProcessPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
+            with ThreadPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
                                                                                 console=shared_console,
                                                                                 refresh_per_second=0.2, screen=False,
                                                                                 transient=False) as live_progress:
