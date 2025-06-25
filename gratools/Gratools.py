@@ -1104,15 +1104,10 @@ class Gratools:
         final_regions_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions{self.suffix}.csv"
         final_regions_collapse_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions_collapse_d{self.merge or 0}{self.suffix}.csv"
 
-        # Correct glob patterns based on SubGraph's actual save pattern:
-        # SubGraph saves as: self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions.csv"
-        # So, bam_stem is from the main GFA's BAM segments file.
-        bam_stem_for_glob = self.bam_segments_file.stem if self.bam_segments_file else (self.gfa_name or "unknown_gfa")
-
         temp_regions_pattern = self.works_path.glob(
-            f"{bam_stem_for_glob}_*_regions_all.csv")  # From SubGraph.get_chr_pos save
+            f"*_regions_all.csv")  # From SubGraph.get_chr_pos save
         temp_regions_collapse_pattern = self.works_path.glob(
-            f"{bam_stem_for_glob}_*_regions_collapse_d{self.merge or 0}.csv")
+            f"*_regions_collapse_d{self.merge or 0}.csv")
 
         all_regions_dfs: List[pd.DataFrame] = []
         all_regions_collapse_dfs: List[pd.DataFrame] = []

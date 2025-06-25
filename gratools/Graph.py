@@ -534,7 +534,7 @@ class SubGraph:
 
         self.logger.info(f"'{self.sample_name}': Fichier filtré avec awk écrit à : {filtered_bed_path}")
 
-        return BedTool(filtered_bed_path)
+        return BedTool(filtered_bed_path), filtered_bed_path, segment_id_file
 
     def filter_bed_by_ids(self) -> BedTool:
         """
@@ -610,7 +610,7 @@ class SubGraph:
             return
         # filtered_bed_all = self.filter_bed_by_ids_pandas_chunked()
         # filtered_bed_all = self.filter_bed_by_ids()
-        filtered_bed_all = self.filter_bed_with_awk()
+        filtered_bed_all, filtered_bed_path, segment_id_file = self.filter_bed_with_awk()
 
         if filtered_bed_all.file_type == 'empty':
             if self.progress_dict and self.task_id is not None:
@@ -657,7 +657,10 @@ class SubGraph:
                 "total": 7,
                 "description": f"[cyan]'{self.sample_name}': Found corresponding chr pos",
             }
-
+        if Path(filtered_bed_path).exists():
+            filtered_bed_path.unlink()
+        if Path(segment_id_file).exists():
+            segment_id_file.unlink()
         # Process regions: compute intersection, build walks, build segments
         self.logger.info(f"'{self.sample_name}': compute_intersection ....")
         self.compute_intersection()
