@@ -1314,7 +1314,7 @@ class Gratools:
             shared_progress_report_dict = manager.dict()
             futures_map = {}  # Map future to sample_name for easier result handling
 
-            with ThreadPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
+            with ProcessPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
                                                                                 console=shared_console,
                                                                                 refresh_per_second=0.2, screen=False,
                                                                                 transient=False) as live_progress:
