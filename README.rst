@@ -73,7 +73,12 @@ Test GraTools with a GFA file
 
 
 Discovering GraSuite
-------------
+========
+
+.. image:: https://forge.ird.fr/diade/GraSuite/-/raw/main/img/grasuite.png
+   :width: 200px
+   :align: center
+
 
 GraTools is one of the tools in `GraSuite <https://forge.ird.fr/diade/GraSuite>`_, a comprehensive ecosystem of tools for working with GFA pangenome graphs — from creation to analysis and visualization.
 
