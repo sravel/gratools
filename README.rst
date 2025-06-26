@@ -38,8 +38,27 @@ For a quick start, please refer to the `quick start guide <https://gratools.read
 Using GraTools
 =================
 
-To get a list of available commands and their descriptions, simply type gratools in your terminal. 
-This will display all the commands available in  Gratools.
+
+Gratools is composed of multiple commands that can be used with the following syntax:
+
+.. code-block:: bash
+
+    gratools [command] [options]
+
+To view the list of available commands and their descriptions, simply run:
+
+.. code-block:: bash
+
+    gratools
+
+This will display all the commands supported by Gratools.
+
+For example, to list the chromosomes per sample in a GFA file
+
+.. code-block:: bash
+
+    gratools show_chr --gfa graph.gfa --full
+
 
 For more details, refer to the `quick start guide <https://gratools.readthedocs.io/en/latest/quick_start.html#getting-commands-list-and-help>`_ or the `full command manual <https://gratools.readthedocs.io/en/latest/commands/gratools_all.html>`_ in the official documentation.
 
@@ -53,7 +72,10 @@ Test GraTools with a GFA file
     tar -zxvf data-gratools.tar.gz
 
 
+Discovering GraSuite
+------------
 
+GraTools is one of the tools in `GraSuite <https://forge.ird.fr/diade/GraSuite>`_, a comprehensive ecosystem of tools for working with GFA pangenome graphs — from creation to analysis and visualization.
 
 Citation
 ========
