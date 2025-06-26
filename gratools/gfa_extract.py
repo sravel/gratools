@@ -154,13 +154,13 @@ def extract_subgraph_command(ctx: click.Context, **kwargs: Any) -> None:
         stop_query=kwargs.get("stop_query"),
         merge=kwargs.get("merge_dist"),
         meta=kwargs,  # For verbosity, log_path, etc.
-        index_links=kwargs.get("index_links", True)  # From options_for_gfa_handling or default
+        index_links=kwargs.get("index_links", True),  # From options_for_gfa_handling or default
+        build_fasta_flag=kwargs.get("generate_fasta_for_subgraph"),  # Use dest name
     )
 
     # Call the main extraction logic in Gratools
     gratools_instance.extract_subgraph(  # Corrected method name
         samples_list_path=kwargs.get("samples_list"),
-        build_fasta_flag=kwargs.get("generate_fasta_for_subgraph"),  # Use dest name
         all_samples_flag=kwargs.get("all_samples")  # Use dest name
     )
 
@@ -203,12 +203,12 @@ def get_fasta_command(ctx: click.Context, **kwargs: Any) -> None:
         stop_query=kwargs.get("stop_query"),
         merge=kwargs.get("merge_dist"),
         meta=kwargs,
-        index_links=kwargs.get("index_links", True)
+        index_links=kwargs.get("index_links", True),
+        build_fasta_flag = True,  # Always true for get_fasta command
     )
 
     # For "get_fasta", build_fasta_flag is implicitly True.
     gratools_instance.extract_subgraph(
         samples_list_path=kwargs.get("samples_list"),
-        build_fasta_flag=True,  # Always true for get_fasta command
         all_samples_flag=kwargs.get("all_samples")
     )

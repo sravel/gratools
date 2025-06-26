@@ -112,7 +112,7 @@ class Gratools:
         Stop position for query operations. If None, might be inferred as chromosome end. Defaults to None.
     suffix : Optional[str]
         Custom suffix for output files. If None, a default suffix based on query parameters is generated. Auto-initialized.
-    build_fasta : bool
+    build_fasta_flag : bool
         Flag to enable FASTA file generation during subgraph extraction. Defaults to False.
     gzip_gfa : bool
         Flag indicating if the input GFA file is gzipped. Auto-detected.
@@ -154,7 +154,7 @@ class Gratools:
     start_query: int = 0  # Default to 0, assuming 0-based start
     stop_query: Optional[int] = None
     suffix: Optional[str] = None
-    build_fasta: bool = False
+    build_fasta_flag: bool = False
     gzip_gfa: bool = field(init=False, default=False)  # Auto-detected
     merge: Optional[int] = None
     meta: Dict[str, Any] = field(default_factory=dict, repr=False)
@@ -999,7 +999,6 @@ class Gratools:
 
     # --- SubGraph Extraction and Processing ---
     def extract_subgraph(self, samples_list_path: Optional[Path] = None,
-                         build_fasta_flag: bool = False,
                          all_samples_flag: bool = False) -> None:
         """
         Extracts a subgraph based on a query region and optionally for other specified samples.
@@ -1008,12 +1007,9 @@ class Gratools:
         Parameters:
             samples_list_path (Optional[Path]): Path to a file containing a list of additional
                                                 samples to process (one per line).
-            build_fasta_flag (bool): If True, generate FASTA files for the extracted subgraphs.
             all_samples_flag (bool): If True and `samples_list_path` is not given, process all
                                      samples found in the GFA (relative to the query region).
         """
-        self.build_fasta = build_fasta_flag  # Set instance attribute
-
         # Determine which other samples (besides query sample) to process
         # The query sample (self.sample_name_query) is processed first regardless.
         other_samples_to_process = self._get_samples_for_processing(samples_list_path, all_samples_flag)
@@ -1049,7 +1045,7 @@ class Gratools:
             works_path=self.works_path,  # For saving intermediate files like regions.csv
             merge=self.merge,
             logger=self.logger,  # Pass down logger
-            build_fasta_flag=self.build_fasta
+            build_fasta_flag=self.build_fasta_flag
         )
         self.dict_gfa_graph_object[self.sample_name_query] = self.sub_graph_query
 
@@ -1057,8 +1053,8 @@ class Gratools:
         self.sub_graph_query.compute_intersection()  # Intersects query region with sample's BED
         self.sub_graph_query.build_walks()  # Builds W and L lines from intersections
         self.sub_graph_query.build_segments()  # Fetches S lines for segments in walks
-        # if self.build_fasta:
-        #     self.sub_graph_query.build_fasta()  # Generates FASTA sequences
+        if self.build_fasta_flag:
+            self.sub_graph_query.build_fasta()  # Generates FASTA sequences
 
         self.logger.info(
             f"Finished processing query sample '{self.sample_name_query}'. "
@@ -1079,7 +1075,7 @@ class Gratools:
 
         self._merge_and_save_region_dataframes()  # Merges per-sample region CSVs
 
-        if self.build_fasta:
+        if self.build_fasta_flag:
             self.generate_combined_fasta_file()  # Writes combined FASTA
 
     def _is_subgraph_extraction_main_call(self) -> bool:
@@ -1247,7 +1243,7 @@ class Gratools:
             works_path=self.works_path,
             merge=self.merge,
             logger=self.logger,  # Pass logger
-            build_fasta_flag=self.build_fasta
+            build_fasta_flag=self.build_fasta_flag
         )
 
         try:
@@ -1256,9 +1252,9 @@ class Gratools:
             # 2. Calls compute_intersection, build_walks, build_segments for these found regions.
             current_sample_subgraph.get_chr_pos(progress_dict=shared_progress_dict, task_id=task_id_rich)
 
-            if self.build_fasta:
+            if self.build_fasta_flag:
                 self.logger.debug(f"'{sample_name}': Building FASTA sequences after subgraph processing.")
-                # current_sample_subgraph.build_fasta()
+                current_sample_subgraph.build_fasta()
                 if shared_progress_dict is not None and task_id_rich is not None:  # Example of adding a step
                     shared_progress_dict[task_id_rich] = {"progress": 7, "total": 7,
                                                           "description": f"[green]'{sample_name}': FASTA done"}
@@ -1314,7 +1310,7 @@ class Gratools:
             shared_progress_report_dict = manager.dict()
             futures_map = {}  # Map future to sample_name for easier result handling
 
-            with ThreadPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
+            with ProcessPoolExecutor(max_workers=num_workers) as executor, Live(progress_group_layout,
                                                                                 console=shared_console,
                                                                                 refresh_per_second=0.2, screen=False,
                                                                                 transient=False) as live_progress:
@@ -1459,8 +1455,8 @@ class Gratools:
         """
         Generates a combined FASTA file from sequences collected in all processed SubGraph objects.
         """
-        if not self.build_fasta:  # Check if FASTA generation was enabled for subgraphs
-            self.logger.info("FASTA generation was not enabled (build_fasta=False). Skipping combined FASTA.")
+        if not self.build_fasta_flag:  # Check if FASTA generation was enabled for subgraphs
+            self.logger.info("FASTA generation was not enabled (build_fasta_flag=False). Skipping combined FASTA.")
             return
         if not self.dict_gfa_graph_object:
             self.logger.info("No SubGraph objects processed. Cannot generate combined FASTA file.")

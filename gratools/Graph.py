@@ -37,7 +37,7 @@ from natsort import natsorted
 
 # Local application/library specific imports
 from .logger_config import shared_console  # Assuming shared_console is used for rich printing
-
+from .useful_function import RC_TRANS, reverse_complement_string
 # Apply uvloop event loop policy
 asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
 
@@ -271,25 +271,27 @@ class SubGraph:
                 "description": f"[cyan]'{self.sample_name}': Building walks and links",
             }
         old_region = None
+        # defaultdict for walks: Key= (chrom_name, haplo_idx), Value= dict of fragments
+        # Fragment dict: Key= chrom_fragment_id, Value= data for this fragment
+        walk_dict = defaultdict(
+            lambda: defaultdict(
+                lambda: {
+                    "seg_list": [],
+                    "start": float("inf"),  # Chromosomal start of the walk part
+                    "stop": float("-inf"),  # Chromosomal end of the walk part
+                }
+            )
+        )
         # Parcours région par région
         for intersect_region_bedtool in self.intersected_results_by_regions:
             fields = intersect_region_bedtool
             # fields = colonnes A + colonnes B (4 cols: chrom,start,stop,index)
             region_idx = int(fields[-1])
             if region_idx != old_region:
+                self.logger.info(f"{self.sample_name}: {region_idx}")
                 old_region = region_idx
                 region_start = None
-                # defaultdict for walks: Key= (chrom_name, haplo_idx), Value= dict of fragments
-                # Fragment dict: Key= chrom_fragment_id, Value= data for this fragment
-                walk_dict = defaultdict(
-                    lambda: defaultdict(
-                        lambda: {
-                            "seg_list": [],
-                            "start": float("inf"),  # Chromosomal start of the walk part
-                            "stop": float("-inf"),  # Chromosomal end of the walk part
-                        }
-                    )
-                )
+
             chromosome_name = fields.chrom
             segment_start_on_chr = fields.start  # Start of this segment on the chromosome
             segment_stop_on_chr = fields.stop  # End of this segment on the chromosome
@@ -318,16 +320,17 @@ class SubGraph:
                 self.segment_id_last = self.segment_id_last_query  # Also set the general last segment
 
             # Group segments by (chromosome, haplotype, fragment_id)
-            key = f"{chromosome_name}:{haplotype_index}"  # Walk identifier part
+            key = f"{chromosome_name}:{haplotype_index}:{region_idx}"  # Walk identifier part
             fragment_data = walk_dict[key][chromosome_fragment_id]
 
             fragment_data["seg_list"].append(oriented_segment_id)
             fragment_data["start"] = region_start
             fragment_data["stop"] = segment_stop_on_chr
 
+        self.logger.info(f"{self.sample_name}: build {len(walk_dict)} walks")
         # Process collected walks
         for chr_name_haplo_key, fragments_dict in walk_dict.items():
-            chr_name, haplotype_idx = chr_name_haplo_key.split(":")
+            chr_name, haplotype_idx, _ = chr_name_haplo_key.split(":")
             for fragment_id, data in fragments_dict.items():
                 # These are the actual genomic coordinates covered by this piece of the walk
                 walk_genomic_start = data["start"]
@@ -678,7 +681,7 @@ class SubGraph:
                 "description": f"[green]'{self.sample_name}': End processing",
             }
 
-    def build_fasta(self, walk_line) -> None:
+    def build_fasta(self) -> None:
         """
         Build FASTA sequences from the GFA walks (`self.gfa_walk_list`).
 
@@ -743,7 +746,7 @@ class SubGraph:
             # The original code's parsing `segments_order.replace('>', ',+').replace('<', ',-').split(',')[1:]`
             # implies the path format is ">s1<s2" style.
             oriented_segments_in_path: List[Tuple[str, str]] = []  # List of (orientation_char, segment_id)
-            if ">" in gfa_path_specification or "<" in gfa_path_specification:
+            if ">" in gfa_path_specification[0] or "<" in gfa_path_specification[0]:
                 # Format like >s1<s2
                 matches = re.findall(r"([<>])([^<>]+)", gfa_path_specification)
                 for orient_map_char, seg_id_str in matches:
@@ -761,7 +764,7 @@ class SubGraph:
 
             num_segments_in_walk = len(oriented_segments_in_path)
             # List to hold Bio.Seq fragments for constructing the full sequence of this walk
-            current_walk_seq_fragments: List[Seq] = []
+            current_walk_seq_fragments: List[str] = []
 
             self.logger.debug(
                 f"'{self.sample_name}': Processing walk on {chromosome_name} ({walk_genomic_start}-{walk_genomic_stop}) "
@@ -776,10 +779,10 @@ class SubGraph:
                     # or simply skip, which might create a shorter/disjointed sequence.
                     continue
 
-                current_segment_seq = Seq(self.dict_segments_sequence[segment_id])
+                current_segment_seq = self.dict_segments_sequence[segment_id]
 
                 if segment_orient_char == "-":
-                    current_segment_seq = current_segment_seq.reverse_complement()
+                    current_segment_seq = reverse_complement_string(current_segment_seq)
 
                 # Apply complex offsetting logic from the original code IF this is the query sample
                 if self.sample_name == self.sample_name_query:
@@ -854,7 +857,7 @@ class SubGraph:
                     f"(ID: {current_walk_sample_name}-{haplotype_index}). Skipping FASTA record for this walk.")
                 continue
 
-            final_walk_sequence = sum(current_walk_seq_fragments, Seq(""))
+            final_walk_sequence =  Seq("".join(current_walk_seq_fragments))
             if len(final_walk_sequence) == 0:
                 self.logger.debug(
                     f"'{self.sample_name}': Resulting sequence for walk on {chromosome_name} is empty. Skipping FASTA.")

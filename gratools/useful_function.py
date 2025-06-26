@@ -42,6 +42,15 @@ CONTEXT_SETTINGS = Context.settings(
     ),
 )
 
+# Vous pouvez mettre ceci comme une méthode statique ou une fonction utilitaire
+# pour ne pas le recréer à chaque appel.
+# C'est plus propre de le définir une seule fois.
+RC_TRANS = str.maketrans("ACGTNacgtn", "TGCANtgcan")
+
+def reverse_complement_string(s: str) -> str:
+    """Calcule rapidement le complément inverse d'une chaîne d'ADN."""
+    return s.translate(RC_TRANS)[::-1]
+
 
 class CustomCommand(Command):  # Inherits from click_extra.Command
     """
