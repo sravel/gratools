@@ -15,8 +15,6 @@ from rich.progress import (
     TimeElapsedColumn,
     TimeRemainingColumn,
 )
-
-import time
 from rich.console import Console, Group
 from rich.table import Table
 from rich.panel import Panel
@@ -24,13 +22,10 @@ from rich.live import Live
 from time import sleep
 from shutil import rmtree
 import multiprocessing
-from concurrent.futures import ThreadPoolExecutor
-
-from multiprocessing import Pool
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import ProcessPoolExecutor
 from .logger_config import shared_console, configure_logger, update_logger_suffix
 from .__init__ import header_tool, __version__
-from rich.align import Align
 from sys import argv
 
 pd.set_option("display.max_rows", None)  # Display all rows
@@ -120,16 +115,6 @@ class Gratools:
 
     def __post_init__(self):
         """Initialize paths and directories, logging, and other attributes."""
-        self.progress = Progress(
-            TextColumn("[bold blue]{task.description}"),  # Task description
-            BarColumn(),  # Progress bar
-            "[progress.percentage]{task.percentage:>3.1f}%",  # Percentage completed
-            "{task.completed}/{task.total} lines",  # Lines processed
-            TimeElapsedColumn(),  # Time elapsed
-            TimeRemainingColumn(),  # Estimated time remaining
-            refresh_per_second=10,  # Less frequent updates
-            transient=True
-        )
         # get GFA name without extension
         suffixes = "".join(self.gfa_path.suffixes)
         if ".gz" in suffixes:
@@ -1038,10 +1023,20 @@ class Gratools:
         
         threads = self.threads
         bed_path = self.bed_path
-        with self.progress as progress:
+        progress_bar = Progress(
+            TextColumn("[bold blue]{task.description}"),  # Task description
+            BarColumn(),  # Progress bar
+            "[progress.percentage]{task.percentage:>3.1f}%",  # Percentage completed
+            "{task.completed}/{task.total} lines",  # Lines processed
+            TimeElapsedColumn(),  # Time elapsed
+            TimeRemainingColumn(),  # Estimated time remaining
+            refresh_per_second=1,  # Less frequent updates
+            transient=True
+        )
+        with progress_bar as progress:
             with ThreadPoolExecutor(max_workers=threads) as executor:
                 futures = []
-                task_id = self.progress.add_task("FILTER BY SAMPLE", total=len(sample_list_a), visible=True)
+                task_id = progress.add_task("FILTER BY SAMPLE", total=len(sample_list_a), visible=True)
                 for sample in sample_list_a:
                     sample_bed_file_path = bed_path / f"{sample}.bed"
                     sample_bed = BedTool(sample_bed_file_path)
@@ -1056,7 +1051,7 @@ class Gratools:
                 for f in as_completed(futures):
 
                     local_result = f.result()
-                    task_id_get_res = self.progress.add_task("GET RESULT", total=len(local_result), visible=True)
+                    task_id_get_res = progress.add_task("GET RESULT", total=len(local_result), visible=True)
 
                     for seg_id, sample_map in local_result.items():
                         for sample, seg_pos_list in sample_map.items():
@@ -1127,7 +1122,7 @@ class Gratools:
                         chromosome = _position[0]
                         start = _position[1]
                         stop = _position[2]
-                        f.write(f"{chromosome}:{start}-{stop};")
+                        f.write(f"{chromosome},{start},{stop};")
 
                 f.write(f"\n")
 
