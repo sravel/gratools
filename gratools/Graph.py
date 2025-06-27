@@ -1481,7 +1481,7 @@ class GratoolsBam:
         shared_console.print(table)
 
 
-    def specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None):
+    def get_specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None, output_csv=None):
         """
         Count specific and shared segments based on the provided sample lists.
 
@@ -1489,19 +1489,21 @@ class GratoolsBam:
             samples_list_A (list): List of samples to check for shared segments.
             samples_list_B (list): List of samples to check for specific segments.
             filter_len (int): Minimum length of segments to be considered.
+            output_csv (bool) : output the segments in a csv file (if False, only print stats)
 
         Returns:
-            None
+            segment_list_shared (list): List of segments id that are shared by the samples in samples_list_A, filtered.
+            segment_list_specific (list): List of segments id that are specific to the samples in samples_list_A (not in the samples in samples_list_B), filtered.
         """
         samples_set_A = set(samples_list_A)
+        self.logger.info(f"Shared on samples: {samples_list_A}")
         if samples_list_B:
             samples_set_B = set(samples_list_B)
+            self.logger.info(f"Missing on samples: {samples_list_B}")
         # Counters for shared and specific segments
         counter = Counter()
-
-        # Log initial info
-        self.logger.info(f"Shared on samples: {samples_list_A}")
-        self.logger.info(f"Missing on samples: {samples_list_B}")
+        segment_list_shared=set()
+        segment_list_specific=set()
 
         # Read the BAM file and count total segments
         total_segments = self._nb_segments_total()
@@ -1522,10 +1524,14 @@ class GratoolsBam:
                 if samples_set_A.issubset(samples_set_GFA_seg):
                     counter['counter_shared_A'] += 1
                     counter['counter_shared_A_length'] += seg_length
+                    if output_csv:
+                        segment_list_shared.add(segment.query_name)
                     # No elements of samples_list_B are in samples_list_GFA_seg
                     if samples_list_B and samples_set_B.isdisjoint(samples_set_GFA_seg):
                         counter['counter_specific'] += 1
                         counter['counter_specific_length'] += seg_length
+                        if output_csv:
+                            segment_list_specific.add(segment.query_name)
                 self.progress.advance(task_id, advance=1)
 
         # Calculate percentages
@@ -1535,7 +1541,9 @@ class GratoolsBam:
         # Log results
         self.logger.info(
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
-        self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
+        if samples_list_B:
+            self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
+        return segment_list_shared, segment_list_specific
 
     def get_segment_by_depth(self, total_samples, input_as_number, lower_bound, upper_bound, filter_len):
         """

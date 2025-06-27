@@ -2,6 +2,7 @@ import logging
 import subprocess
 from collections import defaultdict, OrderedDict
 from pathlib import Path
+from  pybedtools import BedTool
 from dataclasses import dataclass, field
 import gzip
 from .Graph import GFA, SubGraph, human_sort_key, GratoolsBam
@@ -21,10 +22,10 @@ from rich.live import Live
 from time import sleep
 from shutil import rmtree
 import multiprocessing
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import ProcessPoolExecutor
 from .logger_config import shared_console, configure_logger, update_logger_suffix
 from .__init__ import header_tool, __version__
-from rich.align import Align
 from sys import argv
 
 pd.set_option("display.max_rows", None)  # Display all rows
@@ -149,7 +150,7 @@ class Gratools:
         self.logger.info(f"'Gratools' command line run {' '.join(argv)}")
         self.logger.info(f'Verbosity: "{verbosity}"')
         self.logger.info(f'Number of threads: {threads}')
-        self.logger.info(f'Log file path: {self.meta.get('log_path')}')
+        self.logger.info(f"Log file path: {self.meta.get('log_path')}")
         # if all test good create works_path
         self.logger.info(f"Output files were writting on:{self.works_path}")
 
@@ -915,29 +916,150 @@ class Gratools:
             filter_len=filter_len,
         )
 
-    def specific_and_shared_segments(
-        self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None
+    def get_specific_groups_sample(
+        self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None, output_csv=None
     ):
         """
-        Count specific and shared segments based on the provided sample lists.
+        Run get_specific_groups_sample and saves the result in a file
 
         Args:
-            sample_list_a_path (Path, optional): Path to the file containing the list of samples to check for shared segments.
-            sample_list_b_path (Path, optional): Path to the file containing the list of samples to check for specific segments.
+            sample_list_a (list): List of samples to check for shared segments.
+            sample_list_b (list): List of samples to check for specific segments.
             filter_len (int, optional): Minimum length of segments to be considered.
+            output_csv (bool) : output the segments in a csv file (if False, only print stats)
         """
+
+        sample_list_a = self._check_samples_file(sample_list_a_path)
+        sample_list_b = None
+        if sample_list_b_path:
+            sample_list_b = self._check_samples_file(sample_list_b_path)
+        
+        #[segment_list_shared,segment_list_specific]=list_segments
         bam = GratoolsBam(bam_path=self.bam_segments_file, threads=self.threads,
                           suffix=self.suffix, works_path=self.works_path,
                           gfa_name=self.gfa_name)
-        sample_list_A = self._check_samples_file(sample_list_a_path)
-        sample_list_B = None
-        if sample_list_b_path:
-            sample_list_B = self._check_samples_file(sample_list_b_path)
-        bam.specific_and_shared_segments(
-            samples_list_A=sample_list_A,
-            samples_list_B=sample_list_B,
+        segment_list_shared, segment_list_specific = bam.get_specific_and_shared_segments(
+            samples_list_A=sample_list_a,
+            samples_list_B=sample_list_b,
             filter_len=filter_len,
+            output_csv=output_csv
         )
+
+        if output_csv:
+            unique_shared = segment_list_shared.difference(segment_list_specific)
+
+            dict_segments=self.find_specific_groups_sample_position(segment_list_shared, sample_list_a)
+
+            csv_path_shared = Path(self.works_path / f"{self.gfa_name}_segment_shared{self.suffix}.csv")
+            csv_path_specific = Path(self.works_path / f"{self.gfa_name}_segment_specific{self.suffix}.csv")
+            self.logger.info(f"Generate CSV file {csv_path_shared}")
+            if sample_list_b:
+                self.logger.info(f"Generate CSV file {csv_path_specific}")
+
+
+            with open(csv_path_shared, "wt") as f_shared, open(csv_path_specific, "wt") as f_specific:
+                # add list of samples A and Bon comment first line
+                f_shared.write(f'# list of samples A: {",".join(sample_list_a)}\n')
+                f_shared.write(f'NODE_ID,{",".join(sample_list_a)}\n')
+
+                if sample_list_b:
+                    f_specific.write(f'# list of samples A: {",".join(sample_list_a)}\n')
+                    f_specific.write(f'# list of samples B: {",".join(sample_list_b)}\n')
+                    f_specific.write(f'NODE_ID,{",".join(sample_list_a)}\n')
+
+                for segment in sorted(segment_list_shared): # list segments shared
+                    line=segment
+                    for sample in sorted(sample_list_a):
+                        if sample in sorted(dict_segments[segment]):
+                            line+=',' # ',' separates the fields in the csv (seg_id then each sample)
+                            line+=';'.join(dict_segments[segment][sample]) # ';' separates the multiple positions of a segment on a genome
+                    line+='\n'
+                    f_shared.write(line)
+                    if sample_list_b and not segment in unique_shared:
+                        f_specific.write(line)
+            if not sample_list_b:
+                csv_path_specific.unlink()
+
+
+    def find_specific_groups_sample_position(
+            self, segment_list_shared, sample_list_a=None):
+        """
+        Finds the position of the segments un list_segments on the samples in sample_list_a
+
+        Args:
+            list_segments (list) : lists all the segments shared between the samples in sample_list_a
+            sample_list_a (list, optional): List of samples for shared segments.
+
+        Returns:
+            dict_segments (dict) : for each segment in list_segments, gives its positions on each sample in sample_list_a
+        """
+        # dict_segments=defaultdict(dict)# seg_id : dict{sample_name : list_pos}
+        dict_segments = {seg_id: {} for seg_id in segment_list_shared}
+
+        def get_positions(sample, filtered_bed_all, dict_segments_keys, progress):
+            filtered_list = [line for line in filtered_bed_all]
+
+            local_result = {seg_id: {} for seg_id in dict_segments_keys}
+            
+            task_id = progress.add_task(
+                f"GET POSITION {sample[:10]:<12}",
+                total=len(filtered_list),
+                visible=True
+            )
+
+            for bed_line in filtered_list:
+                [chr, start, stop, seg, frag, hap] = bed_line
+                seg_id = seg.strip("+-")
+                seg_pos = f'{chr}:{start}-{stop}'
+                
+                if sample not in local_result.get(seg_id, {}):
+                    local_result.setdefault(seg_id, {})[sample] = []
+                
+                local_result[seg_id][sample].append(seg_pos)
+                progress.update(task_id, advance=1)
+
+            return local_result
+
+        
+        threads = self.threads
+        bed_path = self.bed_path
+        progress_bar = Progress(
+            TextColumn("[bold blue]{task.description}"),  # Task description
+            BarColumn(),  # Progress bar
+            "[progress.percentage]{task.percentage:>3.1f}%",  # Percentage completed
+            "{task.completed}/{task.total} lines",  # Lines processed
+            TimeElapsedColumn(),  # Time elapsed
+            TimeRemainingColumn(),  # Estimated time remaining
+            refresh_per_second=1,  # Less frequent updates
+            transient=True
+        )
+        with progress_bar as progress:
+            with ThreadPoolExecutor(max_workers=threads) as executor:
+                futures = []
+                task_id = progress.add_task("FILTER BY SAMPLE", total=len(sample_list_a), visible=True)
+                for sample in sample_list_a:
+                    sample_bed_file_path = bed_path / f"{sample}.bed"
+                    sample_bed = BedTool(sample_bed_file_path)
+                    # TODO: replace filter by awk function
+                    filtered_bed_all = sample_bed.filter(lambda f: f[3].strip("+-") in segment_list_shared)
+                    
+                    progress.update(task_id, advance=1)
+
+                    futures.append(executor.submit(get_positions, sample, filtered_bed_all, dict_segments.keys(), progress))
+
+                
+                for f in as_completed(futures):
+
+                    local_result = f.result()
+                    task_id_get_res = progress.add_task("GET RESULT", total=len(local_result), visible=True)
+
+                    for seg_id, sample_map in local_result.items():
+                        for sample, seg_pos_list in sample_map.items():
+                            dict_segments[seg_id].setdefault(sample, []).extend(seg_pos_list)
+
+                        progress.update(task_id_get_res, advance=1)
+        return dict_segments
+    
 
     def get_segment_by_depth(
         self, input_as_number, lower_bound, upper_bound, filter_len
