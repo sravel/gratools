@@ -28,8 +28,6 @@ FORCE_TEST = os.environ.get("FORCE_TEST", "1") == "1"
 CAPTURE_OUTPUT = os.environ.get("CAPTURE_OUTPUT", "1") == "1"
 CI_PROJECT_DIR = os.environ.get("CI_PROJECT_DIR",None)
 
-print(f"GFA: {GFA}")
-
 console = Console()
 
 # Flag to allow subsequent tests only if the index test passed
@@ -43,7 +41,9 @@ TEST_CONFIGS = [
     ("extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t {}", "md5sum_extract.txt"),
     ("get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t {}", "md5sum_get_fasta.txt"),
     ("core_dispensable_ratio --input_as_number -sh 4 -sp 2 -f 50 -t {}","md5sum_core_dispensable_ratio.txt"),
-    (f"specific_groups_sample -sa {MD5_DIR}/list_A.txt -sb {MD5_DIR}/list_B.txt --suffix test -csv -t {{}}","md5sum_specific_groups_sample.txt")
+    (f"specific_groups_sample -sa {MD5_DIR}/list_A.txt -sb {MD5_DIR}/list_B.txt --suffix test -csv -t {{}}","md5sum_specific_groups_sample.txt"),
+    ("depth_nodes_stat -t {}","md5sum_depth_nodes_stat.txt"),
+    ("get_segment_by_depth --input_as_number -low 0 -up 2 -t {}","md5sum_get_segment_by_depth.txt")
 ]
 
 # Dictionary to track failures and totals per command
