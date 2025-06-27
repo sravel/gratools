@@ -1496,16 +1496,14 @@ class GratoolsBam:
             segment_list_specific (list): List of segments id that are specific to the samples in samples_list_A (not in the samples in samples_list_B), filtered.
         """
         samples_set_A = set(samples_list_A)
+        self.logger.info(f"Shared on samples: {samples_list_A}")
         if samples_list_B:
             samples_set_B = set(samples_list_B)
+            self.logger.info(f"Missing on samples: {samples_list_B}")
         # Counters for shared and specific segments
         counter = Counter()
         segment_list_shared=set()
         segment_list_specific=set()
-
-        # Log initial info
-        self.logger.info(f"Shared on samples: {samples_list_A}")
-        self.logger.info(f"Missing on samples: {samples_list_B}")
 
         # Read the BAM file and count total segments
         total_segments = self._nb_segments_total()
@@ -1543,7 +1541,8 @@ class GratoolsBam:
         # Log results
         self.logger.info(
             f"Shared segments between {samples_list_A}: {counter['counter_shared_A']}/{total_segments} ({percent_shared_A:.2f}%)\tShared segments size: {counter['counter_shared_A_length']}")
-        self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
+        if samples_list_B:
+            self.logger.info(f"Specific segments between {samples_list_A}:{counter['counter_specific']}/{total_segments} ({percent_specific:.2f}%)\tSpecific segments size: {counter['counter_specific_length']}")
         return segment_list_shared, segment_list_specific
 
     def get_segment_by_depth(self, total_samples, input_as_number, lower_bound, upper_bound, filter_len):

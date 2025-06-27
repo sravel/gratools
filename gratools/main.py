@@ -2,7 +2,7 @@ import click
 from cloup import group,command, option_group, option
 from .gfa_content_info import list_samples, list_chr
 from .gfa_extract import extract_sub_graph, get_fasta
-from .gfa_analysis import core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, get_segment_by_depth
+from .gfa_analysis import core_dispensable_ratio, depth_node_stat, specific_groups_sample, get_segment_by_depth
 from .others_cmd import shell_completion, secret_command
 from .__init__ import __version__
 from .useful_function import CustomGroup, CustomCommand
@@ -67,7 +67,7 @@ def stats(ctx, **kwargs):
 # ==========================
 main_command.section('GFA content info', list_samples, list_chr)
 main_command.section('GFA extract', extract_sub_graph, get_fasta)
-main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_and_shared_segments, get_segment_by_depth)
+main_command.section('GFA analysis', core_dispensable_ratio, depth_node_stat, specific_groups_sample, get_segment_by_depth)
 main_command.add_command(index)
 main_command.add_command(stats)
 main_command.add_command(shell_completion)

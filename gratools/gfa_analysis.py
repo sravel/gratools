@@ -53,32 +53,36 @@ def depth_node_stat(ctx, **kwargs):
                         )
     gratools.depth_nodes_stat(filter_len=kwargs.get('filter_len'))
 
-@command("specific_and_shared_segments", cls=CustomCommand,
+@command("specific_groups_sample", cls=CustomCommand,
          short_help="Shared and specific nodes",
          help="""Compares segments between two groups of samples.
                  Identifies shared and specific segments for each group.
                  For more details, see the full documentation:
-                 https://gratools.readthedocs.io/en/latest/commands/specific_and_shared_segments.html""",
+                 https://gratools.readthedocs.io/en/latest/commands/specific_groups_sample.html""",
          no_args_is_help=True)
-@option_group("Specific_and_shared_segments Options",
-              *option_GFA,
-              option('--sample_list_a_path', '-s',
+@option_group("specific_groups_sample Options",
+              *option_GFA[:-1],
+              option('--sample_list_a_path', '-sa',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                     required=True, help='Minimum samples or percentage'),
-              option('--sample_list_b_path', '-sp',
+                     required=True, help='File with samples list for group A'),
+              option('--sample_list_b_path', '-sb',
                      type=click.Path(exists=True, file_okay=True, readable=True, resolve_path=True, path_type=Path),
-                     help='Maximum samples or percentage'),
+                     help='File with samples list for group B'),
               option('--filter_len', '-f', type=int, default=0, show_default=True, help='Minimum segment length'),
-              option('--output_csv', '-csv', is_flag=True, default=False, help='Save the specific and shared segments in a csv file.'))
+              option('--output_csv', '-csv', is_flag=True, default=False, help='Save the specific and shared segments in a csv file.'),
+              option('--suffix', '-su', default='', type=str,
+                     required=True, help='Suffix added to output filename.'),
+              )
 @common_options_decorator
 @click.pass_context
-def specific_and_shared_segments(ctx, **kwargs):
+def specific_groups_sample(ctx, **kwargs):
     gratools = Gratools(gfa_path=kwargs.get('gfa'),
                         threads=kwargs.get('threads'),
                         outdir=kwargs.get('outdir'),
-                        meta=kwargs
+                        meta=kwargs,
+                        suffix=kwargs.get('suffix')
                         )
-    gratools.get_specific_and_shared_segments(sample_list_a_path=kwargs.get('sample_list_a_path'),
+    gratools.get_specific_groups_sample(sample_list_a_path=kwargs.get('sample_list_a_path'),
                                           sample_list_b_path=kwargs.get('sample_list_b_path'),
                                           filter_len=kwargs.get('filter_len'),
                                           output_csv=kwargs.get('output_csv'))

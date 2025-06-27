@@ -931,11 +931,11 @@ class Gratools:
             filter_len=filter_len,
         )
 
-    def get_specific_and_shared_segments(
+    def get_specific_groups_sample(
         self, sample_list_a_path=None, sample_list_b_path=None, filter_len=None, output_csv=None
     ):
         """
-        Run get_specific_and_shared_segments and saves the result in a file
+        Run get_specific_groups_sample and saves the result in a file
 
         Args:
             sample_list_a (list): List of samples to check for shared segments.
@@ -943,13 +943,6 @@ class Gratools:
             filter_len (int, optional): Minimum length of segments to be considered.
             output_csv (bool) : output the segments in a csv file (if False, only print stats)
         """
-        # TODO : rename output file; currently it doesnt contain information of the sample_list_b samples, only the sample_list_a
-        # TODO : similarly the log info says 'specific segments between sample_list_a', but nothing on sample_list_b
-        # TODO : add one or several progress bar
-        # TODO : add multithreading
-        # TODO : check if help is sufficient; redo the documentation
-        # TODO : change the help the options -s and -sp (sample_list_a/b_path), it is currently wrong
-        # TODO: not list but set
 
         sample_list_a = self._check_samples_file(sample_list_a_path)
         sample_list_b = None
@@ -967,36 +960,44 @@ class Gratools:
             output_csv=output_csv
         )
 
-
         if output_csv:
             unique_shared = segment_list_shared.difference(segment_list_specific)
 
-            dict_segments=self.find_specific_and_shared_segments(segment_list_shared, segment_list_specific, sample_list_a)
+            dict_segments=self.find_specific_groups_sample_position(segment_list_shared, sample_list_a)
 
-            csv_path_shared = Path(self.works_path / f"{self.gfa_name}_segment_shared_between_{'_'.join(sample_list_a)}{self.suffix}.csv")
-            csv_path_specific = Path(self.works_path / f"{self.gfa_name}_segment_specific_to_{'_'.join(sample_list_a)}{self.suffix}.csv")
-
-            self.logger.info(f"Generate CSV file {csv_path_shared}, {csv_path_specific}")
+            csv_path_shared = Path(self.works_path / f"{self.gfa_name}_segment_shared{self.suffix}.csv")
+            csv_path_specific = Path(self.works_path / f"{self.gfa_name}_segment_specific{self.suffix}.csv")
+            self.logger.info(f"Generate CSV file {csv_path_shared}")
+            if sample_list_b:
+                self.logger.info(f"Generate CSV file {csv_path_specific}")
 
 
             with open(csv_path_shared, "wt") as f_shared, open(csv_path_specific, "wt") as f_specific:
+                # add list of samples A and Bon comment first line
+                f_shared.write(f'# list of samples A: {",".join(sample_list_a)}\n')
                 f_shared.write(f'NODE_ID,{",".join(sample_list_a)}\n')
-                f_specific.write(f'NODE_ID,{",".join(sample_list_a)}\n')
-                for segment in segment_list_shared: # list segments shared
+
+                if sample_list_b:
+                    f_specific.write(f'# list of samples A: {",".join(sample_list_a)}\n')
+                    f_specific.write(f'# list of samples B: {",".join(sample_list_b)}\n')
+                    f_specific.write(f'NODE_ID,{",".join(sample_list_a)}\n')
+
+                for segment in sorted(segment_list_shared): # list segments shared
                     line=segment
-                    for sample in sample_list_a:
-                        if sample in dict_segments[segment]:
+                    for sample in sorted(sample_list_a):
+                        if sample in sorted(dict_segments[segment]):
                             line+=',' # ',' separates the fields in the csv (seg_id then each sample)
                             line+=';'.join(dict_segments[segment][sample]) # ';' separates the multiple positions of a segment on a genome
                     line+='\n'
                     f_shared.write(line)
-                    if not segment in unique_shared:
+                    if sample_list_b and not segment in unique_shared:
                         f_specific.write(line)
+            if not sample_list_b:
+                csv_path_specific.unlink()
 
-    
 
-    def find_specific_and_shared_segments(
-            self, segment_list_shared, segment_list_specific, sample_list_a=None):
+    def find_specific_groups_sample_position(
+            self, segment_list_shared, sample_list_a=None):
         """
         Finds the position of the segments un list_segments on the samples in sample_list_a
 
@@ -1012,7 +1013,6 @@ class Gratools:
 
         def get_positions(sample, filtered_bed_all, dict_segments_keys, progress):
             filtered_list = [line for line in filtered_bed_all]
-            # print(f"[get_positions<] - sample={sample}, {len(filtered_list)} lignes a traiter")
 
             local_result = {seg_id: {} for seg_id in dict_segments_keys}
             
@@ -1045,7 +1045,7 @@ class Gratools:
                 for sample in sample_list_a:
                     sample_bed_file_path = bed_path / f"{sample}.bed"
                     sample_bed = BedTool(sample_bed_file_path)
-
+                    # TODO: replace filter by awk function
                     filtered_bed_all = sample_bed.filter(lambda f: f[3].strip("+-") in segment_list_shared)
                     
                     progress.update(task_id, advance=1)
@@ -1063,8 +1063,6 @@ class Gratools:
                             dict_segments[seg_id].setdefault(sample, []).extend(seg_pos_list)
 
                         progress.update(task_id_get_res, advance=1)
-                    
-
         return dict_segments
     
 
