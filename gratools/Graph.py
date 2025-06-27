@@ -1460,9 +1460,25 @@ class GratoolsBam:
 
         df_samples_sorted = df_samples.sort_values(by='Segment_depth').reset_index(drop=True)
         samples_info_file = self.works_path.joinpath(f'{self.gfa_name}_node_depth_filtered_{filter_len}_stat_samples{self.suffix}.csv')
-        self.logger.info(f"Saving segments samples info to {samples_info_file}")
+        self.logger.info(f"Saving segments samples info to {samples_info_file}\n")
         df_samples_sorted.to_csv(samples_info_file, index=False)
-        print(df_samples_sorted.to_string(index=False))
+
+        table = Table(title=f"Depth node statistics")
+        table.add_column("Segment_depth", style="cyan")
+        table.add_column("Segments", style="green")
+        table.add_column("Percentage", style="green")
+        table.add_column("Filtered_segments", justify="center")
+        table.add_column("Filtered_Percentage", justify="center")
+
+        for depth in range(0,len(df_samples_sorted['Segment_depth'])):
+            table.add_row(f"{df_samples_sorted['Segment_depth'][depth]}",
+                          f"{df_samples_sorted['Segments'][depth]}",
+                          f"{df_samples_sorted['Percentage'][depth]:.2f}",
+                          f"{df_samples_sorted['Filtered_Segments'][depth]}",
+                          f"{df_samples_sorted['Filtered_Percentage'][depth]:.2f}")
+
+
+        shared_console.print(table)
 
 
     def get_specific_and_shared_segments(self, samples_list_A=None, samples_list_B=None, filter_len=None, output_csv=None):

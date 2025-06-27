@@ -154,3 +154,10 @@ get_fasta:
     COMMAND_BASE: "get_fasta"
   rules:
     - *individual_test_rules
+
+core_dispensable_ratio:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "core_dispensable_ratio"
+  rules:
+    - *individual_test_rules
