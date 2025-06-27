@@ -161,3 +161,17 @@ core_dispensable_ratio:
     COMMAND_BASE: "core_dispensable_ratio"
   rules:
     - *individual_test_rules
+
+depth_nodes_stat:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "depth_nodes_stat"
+  rules:
+    - *individual_test_rules
+
+get_segment_by_depth:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "get_segment_by_depth"
+  rules:
+    - *individual_test_rules

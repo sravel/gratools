@@ -40,7 +40,9 @@ TEST_CONFIGS = [
     ("list_chr --save --full -t {}", "md5sum_list_chr_full.txt"),
     ("extract_sub_graph -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t {}", "md5sum_extract.txt"),
     ("get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t {}", "md5sum_get_fasta.txt"),
-    ("core_dispensable_ratio --input_as_number -sh 4 -sp 2 -f 50 -t {}","md5sum_core_dispensable_ratio.txt")
+    ("core_dispensable_ratio --input_as_number -sh 4 -sp 2 -f 50 -t {}","md5sum_core_dispensable_ratio.txt"),
+    ("depth_nodes_stat -t {}","md5sum_depth_nodes_stat.txt"),
+    ("get_segment_by_depth -g Og_cactus.gfa.gz --input_as_number -low 0 -up 2")
 ]
 
 # Dictionary to track failures and totals per command
