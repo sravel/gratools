@@ -42,7 +42,7 @@ TEST_CONFIGS = [
     ("get_fasta -sn CG14 -c CG14_Chr07 --start 10000 --end 15000 --all_samples -t {}", "md5sum_get_fasta.txt"),
     ("core_dispensable_ratio --input_as_number -sh 4 -sp 2 -f 50 -t {}","md5sum_core_dispensable_ratio.txt"),
     ("depth_nodes_stat -t {}","md5sum_depth_nodes_stat.txt"),
-    ("get_segment_by_depth -g Og_cactus.gfa.gz --input_as_number -low 0 -up 2")
+    ("get_segment_by_depth --input_as_number -low 0 -up 2 -t {}","md5sum_get_segment_by_depth.txt")
 ]
 
 # Dictionary to track failures and totals per command

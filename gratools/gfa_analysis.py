@@ -98,5 +98,5 @@ def specific_and_shared_segments(ctx, **kwargs):
 @common_options_decorator
 @click.pass_context
 def get_segment_by_depth(ctx, **kwargs):
-    gratools = Gratools(gfa_path=kwargs.get('gfa'), threads=kwargs.get('threads'),meta=kwargs)
+    gratools = Gratools(gfa_path=kwargs.get('gfa'), threads=kwargs.get('threads'),outdir=kwargs.get('outdir'),meta=kwargs)
     gratools.display_segment_by_depth(kwargs.get('input_as_number'),lower_bound=kwargs.get('lower_bound'), upper_bound=kwargs.get('upper_bound'), filter_len=kwargs.get('filter_len'))

@@ -994,7 +994,7 @@ class Gratools:
                 shared_by = segments[_segment]
                 shared_by_percentage = round((shared_by / total_samples) * 100)
                 f.write(f"{_segment}\t{shared_by}\t{shared_by_percentage}\t")
-                for _sample in sample_loc_by_segment[str(_segment)]:
+                for _sample in sorted(sample_loc_by_segment[str(_segment)]):
                     f.write(f"{_sample}:")
                     for _position in sample_loc_by_segment[str(_segment)][_sample]:
                         chromosome = _position[0]
