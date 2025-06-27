@@ -23,7 +23,7 @@ def common_options_decorator(func):
     @option_group("Logging Options",
                   option('--verbosity', '-vv', default='INFO', type=click.Choice(LOG_LEVELS, case_sensitive=False),
                          required=False, help='Log verbosity level.'),
-                  option('--log-path', '-l', default=None, type=click.Path(writable=True, resolve_path=True),
+                  option('--log-path', '-log', default=None, type=click.Path(writable=True, resolve_path=True),
                          required=False, help='Directory path of log files.'),
                   )
     @wraps(func)

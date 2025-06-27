@@ -1151,6 +1151,3 @@ if __name__ == "__main__":
     # bam_path_input = Path("/shared/home/sravel/glp701/sandbox/toolbox/pangraphwizard_files/bam_files/segments.bam")
     # print(bam_path_input)
     # bam = Bam(bam_path=bam_path_input)
-
-
-from concurrent.futures import ThreadPoolExecutor, as_completed
