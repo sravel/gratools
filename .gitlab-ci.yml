@@ -11,7 +11,8 @@ variables:
   DATA_TEST: "/usr/local/gratools/data-gratools"
   GFA_FILE_PATH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
-  INDEX_DIR: "${DATA_TEST}/Rice/Og_cactus_GraTools_INDEX"
+  INDEX_DIR_SOURCE: "${DATA_TEST}/Rice/Og_cactus_GraTools_INDEX"
+  ARTIFACT_INDEX_PATH: "index_artifact"
   NUM_THREADS: 6
   FORCE_ALL_TESTS: 1
   CAPTURE_SUBPROCESS_OUTPUT: 1
@@ -133,9 +134,15 @@ quick_tests:
     expire_in: 10 days
     when: on_failure
   script:
-    - echo "Running test for $COMMAND_BASE using pre-built index..."
-    - echo "Checking for index files (restored from artifacts):"
-    - ls -lR ${INDEX_DIR} # Affiche le contenu de l'index pour vérification
+    - echo "Artifacts from 'index' job restored."
+    - echo "Listing restored artifacts:"
+    - ls -lR ${ARTIFACT_INDEX_PATH}
+    - echo "Creating a symbolic link to trick the test script."
+    # Crée les dossiers parents du chemin attendu par le script, au cas où ils n'existeraient pas
+    - mkdir -p $(dirname ${INDEX_DIR_SOURCE})
+    # Crée un lien symbolique de l'emplacement attendu vers l'emplacement réel de l'artifact
+    - ln -s ${CI_PROJECT_DIR}/${ARTIFACT_INDEX_PATH}/$(basename ${INDEX_DIR_SOURCE}) ${INDEX_DIR_SOURCE}
+    - echo "Symbolic link created. Now running test for $COMMAND_BASE..."
     - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k $COMMAND_BASE"
 
 index:
@@ -146,12 +153,17 @@ index:
     - echo "Generating GraTools index..."
     # Ce script doit générer les fichiers d'index dans le répertoire ${DIR_OUTPUT}
     - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k 'index'"
-    - echo "Index directory created at ${INDEX_DIR}"
-    - ls -lR ${INDEX_DIR} # Vérifie que le répertoire existe bien
+    - echo "Index generation complete. Moving it into the project directory for artifact creation."
+    # Crée le répertoire qui contiendra l'artifact
+    - mkdir -p ${ARTIFACT_INDEX_PATH}
+    # Déplace le répertoire de l'index généré vers notre répertoire d'artifact
+    - mv ${INDEX_DIR_SOURCE} ${ARTIFACT_INDEX_PATH}/
+    - echo "Index moved to ${CI_PROJECT_DIR}/${ARTIFACT_INDEX_PATH}/"
+    - ls -lR ${ARTIFACT_INDEX_PATH}
   artifacts:
     # On sauvegarde le contenu du répertoire de sortie
     paths:
-      - ${INDEX_DIR}
+      - ${ARTIFACT_INDEX_PATH}/
     # On ne veut garder l'artifact que si le job réussit
     when: on_success
     expire_in: 1 day # L'artifact sera supprimé après 1 jour
