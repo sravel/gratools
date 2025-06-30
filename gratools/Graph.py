@@ -33,6 +33,8 @@ from rich.progress import (
     TimeElapsedColumn,
     TimeRemainingColumn,
 )
+from rich.table import Table
+from rich import box
 from natsort import natsorted
 
 # Local application/library specific imports
@@ -678,7 +680,7 @@ class SubGraph:
             self.progress_dict[self.task_id] = {
                 "progress": 7,
                 "total": 7,
-                "description": f"[green]'{self.sample_name}': End processing",
+                "description": f"[cyan]'{self.sample_name}': End processing",
             }
 
     def build_fasta(self) -> None:
@@ -3167,11 +3169,40 @@ class GratoolsBam:
         try:
             df_results.to_csv(output_csv_path, index=False, float_format="%.2f")
             self.logger.info(f"Core/Dispensable ratio analysis saved to: {output_csv_path}")
-            # Print to console using Rich (or pandas default if shared_console not for this)
-            # For console, maybe a simpler table or key metrics.
-            shared_console.print(f"\n--- Core/Dispensable Ratio Analysis ({self.gfa_name}) ---")
-            shared_console.print(df_results.to_string(index=False))  # Pandas default string output
-            shared_console.print("---------------------------------------------------\n")
+
+            # Résumé
+            shared_console.rule("[bold green]Summary[/bold green]")
+            shared_console.print(
+                f"[cyan]Total segments in GFA:[/cyan] {total_segments_in_bam:,}"
+            )
+            shared_console.print(
+                f"[cyan]Total segments analyzed:[/cyan] {total_segments_processed:,}"
+            )
+            shared_console.print(
+                f"[cyan]Total segments passing length filter (≥ {filter_min_len}bp):[/cyan] {segments_passing_length_filter:,} "
+                f"({(segments_passing_length_filter / total_segments_processed) * 100:.2f}%)"
+            )
+            # Affichage tableau formaté Rich
+            table = Table(
+                title=f"[bold magenta]Core vs. Dispensable Segments[/bold magenta] — [cyan]{self.gfa_name}[/cyan]",
+                box=box.ROUNDED,
+                show_lines=False,
+            )
+
+            table.add_column("Category", style="bold cyan", justify="left")
+            table.add_column("Count", style="green", justify="right")
+            table.add_column("Total", style="yellow", justify="right")
+            table.add_column("Percentage", style="bold green", justify="right")
+
+            for _, row in df_results.iterrows():
+                table.add_row(
+                    str(row["Category"]),
+                    f"{int(row['Count']):,}",
+                    f"{int(row['Total Relevant Segments']):,}",
+                    f"{row['Percentage']:.2f}%"
+                )
+
+            shared_console.print(table)
 
         except IOError as e:
             self.logger.error(f"Failed to save Core/Dispensable ratio CSV to '{output_csv_path}': {e}")
@@ -3276,12 +3307,54 @@ class GratoolsBam:
         except IOError as e:
             self.logger.error(f"Failed to save node depth statistics CSV to '{output_csv_path}': {e}")
 
-        # Print to console
-        shared_console.print(f"\n--- Node Depth Statistics ({self.gfa_name}, Filter Length >= {filter_min_len}bp) ---")
-        shared_console.print(df_stats_sorted.to_string(index=False))
-        shared_console.print(f"Total segments analyzed (with SW tag): {total_raw_segments_counted}")
-        shared_console.print(f"Total segments passing length filter: {total_filtered_segments_counted}")
-        shared_console.print("----------------------------------------------------------\n")
+        try:
+            # Titre dynamique
+            table = Table(
+                title=f"[bold magenta]Node Depth Statistics[/bold magenta] — [cyan]{self.gfa_name}[/cyan] (Len ≥ {filter_min_len}bp)",
+                box=box.ROUNDED,
+            )
+
+            # Ajout des colonnes avec styles et justifications
+            table.add_column("Depth", style="bold cyan", justify="center")
+            table.add_column("Segments", style="green", justify="center")
+            table.add_column("Percentage", style="green", justify="center")
+            table.add_column("Filtered Segments", style="yellow", justify="center")
+            table.add_column("Filtered %", style="yellow", justify="center")
+
+            # Obtenir les bons noms de colonnes filtrées (dépend du filtre)
+            filtered_count_col = f"Filtered_Count_Len>={filter_min_len}"
+            filtered_pct_col = f"Filtered_Percentage_Len>={filter_min_len}"
+            if total_raw_segments_counted > 0:
+                filtered_pct = (total_filtered_segments_counted / total_raw_segments_counted) * 100
+            else:
+                filtered_pct = 0.0
+
+            # Résumé en dessus du tableau
+            shared_console.rule("\n[bold green]Summary[/bold green]")
+            shared_console.print(
+                f"[cyan]Total segments analyzed:[/cyan] {total_raw_segments_counted:,}"
+            )
+            shared_console.print(
+                f"[cyan]Total segments passing length filter:[/cyan] {total_filtered_segments_counted:,} "
+                f"([bold]{filtered_pct:.2f}%[/bold])\n"
+            )
+            # Ajout des lignes de données
+            for _, row in df_stats_sorted.iterrows():
+                table.add_row(
+                    f"{row["Segment_Depth"]:.0f}",
+                    f"{int(row['Raw_Count']):,}",
+                    f"{row['Raw_Percentage']:.2f}%",
+                    f"{int(row[filtered_count_col]):,}",
+                    f"{row[filtered_pct_col]:.2f}%"
+                )
+
+            # Impression du tableau
+            shared_console.print(table)
+
+
+        except Exception as e:
+            print(e)
+            self.logger.error(e, exc_info=True)
 
     def specific_and_shared_segments(
             self,

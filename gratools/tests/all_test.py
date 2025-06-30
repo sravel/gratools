@@ -1,4 +1,4 @@
-import asyncio  # For compute_links_checksum_async and test_gratools
+import os
 import hashlib
 import mmap
 import os

@@ -148,8 +148,8 @@ Displays the ratio of core and dispensable segments
 .. code-block:: bash
 
     $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input_as_number --shared_samples_min 4 --specific_samples_max 2 -f 50 -t 4
-    02-14 15:39 |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
-    02-14 15:39 |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
+    |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
+    |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
                     Category  Count Segments  Total Segments  Percentage
                Shared (core)         1162062         2354995       49.34
              Specific (disp)          891345         2354995       37.85
@@ -168,9 +168,9 @@ List nodes shared between percentages or numbers of individuals
 .. code-block:: bash
 
         $ gratools get_segment_by_depth -g Og_cactus.gfa.gz --input_as_number -low 0 -up 2
-        02-13 15:22 |  INFO     | Parameters: lower=0; upper=2;filter_len=0
-        02-13 15:23 |  INFO     | Generate CSV file Og_cactus_segment_by_depth_between_0-2_individuals.csv
-        02-13 15:23 |  INFO     | Number of segments found: 891345 between 0 and 2 individuals
+        |  INFO     | Parameters: lower=0; upper=2;filter_len=0
+        |  INFO     | Generate CSV file Og_cactus_segment_by_depth_between_0-2_individuals.csv
+        |  INFO     | Number of segments found: 891345 between 0 and 2 individuals
 
 * For more details, see :ref:`get_segment_by_depth_doc` in the documentation.
 
@@ -182,15 +182,17 @@ Display statistics about the node detph
 .. code-block:: bash
 
         $ gratools depth_nodes_stat -g Og_cactus.gfa.gz -f 50 -t 4
-        02-13 15:20 |  INFO     | Number of samples in GFA: 5, filter_len=50
-        02-13 15:21 |  INFO     | Saving segments samples info to Og_cactus.gfa_node_depth_filtered_50_stat_samples.csv
-        Node_depth  Segments  Percentage  Filtered_Segments  Filtered_Percentage
-        1    575292       24.43               1257                 0.60
-        2    316053       13.42               7345                 3.50
-        3    301588       12.81               5604                 2.67
-        4    501321       21.29              11500                 5.47
-        5    660741       28.06             184340                87.76
 
+                               Depth node statistics
+		┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+		┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
+		┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+		│ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
+		│ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
+		│ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
+		│ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
+		│ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
+		└───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
 
 * For more details, see :ref:`depth_nodes_stat_doc` in the documentation.
 
