@@ -9,9 +9,12 @@ stages:
 # Global regex variables to easily change trigger messages in one place.
 variables:
   DATA_TEST: "/usr/local/gratools/data-gratools"
-  GFA: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
+  GFA_FILE_PATH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
   INDEX_DIR: "${DATA_TEST}/Rice/Og_cactus_GraTools_INDEX"
+  NUM_THREADS: 6
+  FORCE_ALL_TESTS: 1
+  CAPTURE_SUBPROCESS_OUTPUT: 1
 
 # Prevent the whole pipeline from being launched for a normal push (e.g. README update)
 workflow:
