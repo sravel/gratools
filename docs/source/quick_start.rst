@@ -89,6 +89,17 @@ Lists samples available in a GFA file
 
 * For more details, see :ref:`list_samples_doc` in the documentation.
 
+stats
+-----
+
+* in a short format
+
+.. code-block:: bash
+
+    $ gratools stats -g Og_cactus.gfa.gz
+
+* For more details, see :ref:`stats_doc` in the documentation.
+
 get_fasta
 ---------
 
@@ -106,14 +117,14 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 * For more details, see :ref:`get_fasta_doc` in the documentation.
 
-extract_sub_graph
+extract_subgraph
 -----------------
 
 Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
 
 .. code-block:: bash
 
-    $ gratools extract_sub_graph -g Og_cactus.gfa.gz \
+    $ gratools extract_subgraph -g Og_cactus.gfa.gz \
                 --sample CG14 --chr CG14_Chr07 --start 100000 --end 150000 -t 4
     ╭──────────────────────────────────────── Global Tracker ──────────────────────────────────────╮
     │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:04 0:00:00 │
@@ -127,7 +138,7 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 
     01-13 14:25 |  INFO     | Generated GFA file Og_cactus_subgraph_CG14-CG14_Chr07-100000-150000.gfa.gz
 
-* For more details, see :ref:`extract_sub_graph_doc` in the documentation.
+* For more details, see :ref:`extract_subgraph_doc` in the documentation.
 
 core_dispensable_ratio
 ----------------------
@@ -172,16 +183,16 @@ Display statistics about the node detph
 
         $ gratools depth_nodes_stat -g Og_cactus.gfa.gz -f 50 -t 4
 
-                               Depth node statistics
-		┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
-		┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
-		┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
-		│ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
-		│ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
-		│ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
-		│ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
-		│ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
-		└───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
+                        Depth node statistics
+        ┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+        ┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
+        ┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+        │ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
+        │ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
+        │ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
+        │ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
+        │ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
+        └───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
 
 * For more details, see :ref:`depth_nodes_stat_doc` in the documentation.
 
