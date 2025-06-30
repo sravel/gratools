@@ -32,7 +32,7 @@ before_script:
   - "echo 'Branch:' ${CI_COMMIT_REF_NAME}"
   - "echo 'Pipeline source:' ${CI_PIPELINE_SOURCE}"
   - "python3 -m pip install pytest"
-  - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
+  - "gratools --version 2>/dev/null || python3 -m pip install GraTools[dev]@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
   - "echo 'Installation de GraTools :'"
   - "python3 -c \"import gratools; print('GraTools is installed in:', gratools.__file__)\""
   - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
