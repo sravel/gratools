@@ -7,6 +7,8 @@ gratools extract_subgraph
    :depth: 2
    :backlinks: entry
 
+The `extract_subgraph` command extracts a valid subgraph from a larger GFA file based on a genomic region. The region is defined using the coordinates from a *query sample*, but the command can extract all paths traversing that region for the query sample, a specified list of samples, or all samples in the graph. The output is a new, smaller GFA file containing only the relevant segments and links.
+
 Options
 -------
 
@@ -20,10 +22,14 @@ Usage Examples
 Extracting a subgraph for a specific region
 ...........................................
 
+This example extracts a subgraph corresponding to the region on `CG14_Chr07` from 100,000 to 150,000, including the paths for **all** samples (`--all-samples`) that traverse this region.
+
 .. code-block:: bash
 
     $ gratools extract_subgraph --gfa Og_cactus.gfa.gz \
-                    --sample-query CG14 --chrom-query CG14_Chr07 --start-query 100000 --stop-query 150000 --threads 4 --all-samples
+        --sample-query CG14 --chrom-query CG14_Chr07 --start-query 100000 --stop-query 150000 \
+        --all-samples --threads 4
+
     ╭──────────────────────────────────────── Global Tracker ──────────────────────────────────────╮
     │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:04 0:00:00 │
     ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -37,6 +43,8 @@ Extracting a subgraph for a specific region
 
 Extracting a subgraph for a specific region and generate a FASTA file from the subgraph
 .......................................................................................
+
+In addition to the GFA file, this command will also generate a FASTA file containing the sequences of all segments present in the extracted subgraph, using the `--build-fasta` flag.
 
 .. code-block:: bash
 
@@ -62,11 +70,14 @@ Extracting a subgraph for a specific region and generate a FASTA file from the s
 Extracting a subgraph for a list of samples provided in a file
 ..............................................................
 
+This example extracts a subgraph for the specified region but only includes the paths for the samples listed in `list_sample2extract.txt`.
+
 .. code-block:: bash
 
     $ cat list_sample2extract.txt
-        Og182
-        Tog5681
+    Og182
+    Tog5681
+
     $ gratools extract_subgraph --gfa Og_cactus.gfa.gz \
                 --sample-query CG14 --chrom-query CG14_Chr07 --start-query 0 --stop-query 50000 --samples-list list_sample2extract.txt --threads 4
     ╭─────────────────────────── Global Tracker ───────────────────────────────────────────────────╮
@@ -80,92 +91,103 @@ Extracting a subgraph for a list of samples provided in a file
 
 .. admonition:: Warning
 
-    Note that the name of the output name will have a similar name for a extract of subgraph without a list of sample,
-    it will replace a previous subgraph with the same query region.
+    The output filename is based on the query region, not the list of samples. Be aware that running this command with different sample lists but the same query region will overwrite previous results unless you specify a different output directory or suffix.
 
 Illustrated Example
 -------------------
 
 .. admonition:: Understanding the Process
 
-   1. **Linear Reference:**  The ``--sample-query`` and ``--chrom-query`` options specify the linear reference genome and chromosome.
-      ``--start-query`` and ``--stop-query`` define the region of interest.
+   1.  **Define a Region:** The ``--sample-query``, ``--chrom-query``, ``--start-query``, and ``--stop-query`` options define a genomic interval using a specific sample's coordinate system.
 
-   2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph.
-      Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
+   2.  **Identify Paths:** The tool identifies all paths for the selected samples (query sample, all samples, or a list) that pass through this genomic interval. The blue path in the graph below represents the traversal for the query sample.
 
-      .. graphviz:: ../dot_files/pan_graph_sub_extract_subgraph_1.dot
+       .. graphviz:: ../dot_files/pan_graph_sub_extract_subgraph_1.dot
 
-   3. **Extracted Subgraph:** ``extract_subgraph`` follows the paths in the graph corresponding to the specified region, generating a GFA.
-      The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=5`, and `end=16`.
+   3.  **Extract Subgraph:** All segments and links that are part of these identified paths are collected into a new GFA file. This ensures that the local topology around the region of interest is preserved for all selected samples.
 
-      .. graphviz:: ../dot_files/pan_graph_sub_extract_subgraph_2.dot
+       .. graphviz:: ../dot_files/pan_graph_sub_extract_subgraph_2.dot
 
 
-    Note that ``extract_subgraph`` does not cut the nodes. If the query position is in a middle of a node, the all node is extract.
-    This choice was made in order to preserve node ids through gratools manipulations.
+    **Important Note:** `extract_subgraph` does not cut segments. If a query coordinate falls in the middle of a segment, the entire segment is included in the subgraph. This design choice preserves the original segment IDs and graph topology.
 
 
-GFA exemple of merge option
----------------------------
+The `--merge-dist` Option Explained
+------------------------------------
 
-The ``--merge``, ``-d`` option is to controlling how close two features must be in order to merge.
-if -1 (default value) it use 10% of len of the query size.
-cf https://bedtools.readthedocs.io/en/latest/content/tools/merge.html#d-controlling-how-close-two-features-must-be-in-order-to-merge
+The ``--merge-dist`` (or ``-d``) option is a powerful parameter that controls how `gratools` identifies relevant walks, especially in graphs derived from fragmented assemblies.
+It corresponds to the `-d` parameter in `bedtools merge`.
 
-So considering GFA bellow:
+Before extracting nodes, `gratools` first identifies all walk intervals for each sample.
+The `--merge-dist` option **merges walk intervals from the same sample and chromosome** if they are closer than the specified distance.
+This is very useful for capturing a complete locus even if it is represented by multiple, non-contiguous W-lines in the GFA.
 
-.. code-block:: python
+-   **Default (`-d 0` or if the default behavior is 0):** Only intervals that overlap or are exactly adjacent (book-ended) are merged.
+    Walks separated by even a small distance will not be combined.
+-   **Custom Value (`-d N` where N > 0):** You can set a specific distance in base pairs.
+    A large value can be used to link distant fragments of the same chromosome, treating them as a single region of interest for extraction.
 
-    H	VN:Z:1.1	RS:Z:genomeA
-    S	1	ACGTA
-    S	2	CGTAC
-    S	3	GTACG
-    S	4	TACGT
-    S	5	AAAAA
-    S	6	CCCCC
-    S	7	GGGGG
-    S	8	TTTTT
-    S	9	AACCG
-    S	10	GTTAA
-    S	11	CCGGT
-    S	12	TAACC
-    S	13	GGTTA
-    S	14	ACCGG
-    S	15	TTAAC
-    S	16	CGGTT
-    S	17	AACGT
-    S	18	ACCGT
-    S	19	ACGGT
-    S	20	ACGTT
-    S	21	TGCAT
-    S	22	GCATG
-    S	23	CATGC
-    S	24	ATGCA
-    S	25	AACAA
-    S	26	AAGAA
-    S	27	AATAA
-    S	28	CCACC
-    S	29	CCTCC
-    S	30	CCGCC
-    W	genomeA	0	genomeA_chr1	0	150	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>26>27>28>29>30
-    W	genomeB	0	genomeB_chr1	0	140	>1>2>3>4>5>6>7>8>9>11>12>13>14>15>16>17>18>19>21>22>23>24>25>26>27>28>29>30
-    W	genomeC	0	genomeC_chr1_1	0	100	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20
-    W	genomeC	0	genomeC_chr1_2	0	100	>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>26>27>28>29>30
-    W	genomeD	0	genomeD_chr1	0	150	>1>2>3>4>5>6>7>8>9<20<19<18<17<16<15<14<13<12<11<10>21>22>23>24>25>26>27>28>29>30
-    W	genomeE	0	genomeE_chr1	0	205	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
-    W	genomeF	0	genomeF_chr1	0	260	>1>2>3>4>5>10>11>12>13>14>15>16>17>18>19>20>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
-    W	genomeG	0	genomeG_chr1	0	205	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25<20<19<18<17<16<15<14<13<12<11<10>26>27>28>29>30
-    W	genomeH	0	genomeH_chr1	0	195	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>21>22>23>24>25>11>12>13>14>15>16>17>18>19>20>26>27>28>29>30
-    W	genomeI	0	genomeI_chr1	0	195	>1>2>3>4>5>6>7>8>9>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>26>27>28>29>30
-    W	genomeJ	0	genomeJ_chr1	0	195	>1>2>3>4>5>6>7>8>9>10>11>12>13>14>15>16>17>18>19>21>22>23>24>25<20<19<18<17<16<15<14<13<12<11>26>27>28>29>30
+**Concrete Example:**
 
-if you request is
+Let's consider a GFA where many samples have fragmented or repetitive walks.
+We will run an extraction with a query region on `genomeA`, chromosome `genomeA_chr1`, from position 45 to 100.
+
+**Command 1: Merge Distance = 0 (`-d 0`)**
+
+With a merge distance of 0, `gratools` will only merge walks that touch.
 
 .. code-block:: bash
 
-    gratools extract_subgraph -gfa all_test.gfa --sample-query genomeA --chrom-query genomeA_chr1 --start-query 45 --stop-query 100 --all-samples
+    $ gratools extract_subgraph -g all_test.gfa --sample-query genomeA --chrom-query genomeA_chr1 \
+        --start-query 45 --stop-query 100 --all-samples -d 0
+
+The resulting GFA file contains:
+```gfa
+H	VN:Z:1.1	RS:Z:genomeA
+...
+S	10	GTTAA
+S	11	CCGGT
+...
+S	20	ACGTT
+...
+W	genomeA	0	genomeA_chr1	45	100	>10>11>12>13>14>15>16>17>18>19>20
+W	genomeC	0	genomeC_chr1_1	45	100	>10>11>12>13>14>15>16>17>18>19>20
+W	genomeC	0	genomeC_chr1_2	0	55	>10>11>12>13>14>15>16>17>18>19>20
+W	genomeE	0	genomeE_chr1	125	180	>10>11>12>13>14>15>16>17>18>19>20
+W	genomeE	0	genomeE_chr1	45	100	>10>11>12>13>14>15>16>17>18>19>20
+...
+```
+-   **Observation:** For `genomeE`, two separate walk (`W`) lines are present in the output. This is because both of `genomeE`'s paths (`45-100` and `125-180`) contain nodes from the query region (`>10>...>20`), but the paths themselves are treated as separate events because they are not adjacent. The subgraph only contains nodes 10 through 20.
+
+**Command 2: Merge Distance = 100 (`-d 100`)**
+
+With a merge distance of 100, `gratools` will treat walks from the same sample/chromosome that are within 100 bp of each other as a single large region.
 
 .. code-block:: bash
 
-    gratools extract_subgraph -gfa all_test.gfa --sample-query genomeA --chrom-query genomeA_chr1 --start-query 45 --stop-query 100 --all-samples -d 10000
+    $ gratools extract_subgraph -g all_test.gfa --sample-query genomeA --chrom-query genomeA_chr1 \
+        --start-query 45 --stop-query 100 --all-samples -d 100
+
+The resulting GFA file now contains more nodes:
+```gfa
+H	VN:Z:1.1	RS:Z:genomeA
+...
+S	10	GTTAA
+...
+S	20	ACGTT
+S	21	TGCAT
+...
+S	25	AACAA
+S	6	CCCCC
+S	7	GGGGG
+S	8	TTTTT
+S	9	AACCG
+...
+W	genomeA	0	genomeA_chr1	45	100	>10>11>12>13>14>15>16>17>18>19>20
+W	genomeE	0	genomeE_chr1	45	180	>10>11>12>13>14>15>16>17>18>19>20>21>22>23>24>25>10>11>12>13>14>15>16>17>18>19>20
+...
+```
+-   **Observation:** For `genomeE`, the two paths (`45-100` and `125-180`) are now merged into a single large path (`45-180`) because the 25 bp gap between them is less than the `merge-dist` of 100.
+-   **Result:** The subgraph is much larger. It now includes all nodes from the merged `genomeE` path, including nodes 21 through 25, which were not present in the first case. Similarly, the paths for `genomeF` were merged, bringing nodes 6, 7, 8, and 9 into the subgraph.
+
+**Conclusion:** Using a `--merge-dist` > 0 is essential for reconstructing complete loci when assemblies are fragmented, ensuring that all parts of a region of interest are included in the extracted subgraph.
