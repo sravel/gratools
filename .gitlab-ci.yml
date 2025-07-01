@@ -216,10 +216,10 @@ depth_nodes_stat:
   rules:
     - *individual_test_rules
 
-get_segment_by_depth:
+get_segments_by_depth:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "get_segment_by_depth"
+    COMMAND_BASE: "get_segments_by_depth"
   rules:
     - *individual_test_rules
 
