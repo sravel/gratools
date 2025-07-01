@@ -7,6 +7,8 @@ gratools stats
    :depth: 3
    :backlinks: entry
 
+The `stats` command provides a comprehensive overview of a GFA file's properties. It parses the graph (or uses a pre-existing GraTools index) to calculate a wide range of metrics related to its size, connectivity, and complexity. This is useful for quality control and for getting a high-level understanding of the pangenome structure.
+
 Options
 -------
 
@@ -18,141 +20,193 @@ Options
 Usage Examples
 --------------
 
-* in a short format
+**1. Display Consolidated Statistics Table (Default)**
+
+This command calculates all statistics and displays them in a single, consolidated table.
 
 .. code-block:: bash
 
     $ gratools stats -g Og_cactus.gfa.gz
 
+    ╭─────────────────────────┬─────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────╮
+    │ Category                │ Metric                                                      │ Value                                                                │
+    ├─────────────────────────┼─────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+    │ Graph Overview          │ GFA File Name                                               │ Og_cactus                                                            │
+    │ Graph Overview          │ GFA Version                                                 │ 1.1                                                                  │
+    │ Graph Overview          │ Total Segments (S lines)                                    │ 2,354,995                                                            │
+    │ Graph Overview          │ Total Links (L lines)                                       │ 6,670,282                                                            │
+    │ Graph Overview          │ Total Walks (W lines)                                       │ 23                                                                   │
+    │ Graph Overview          │ Unique Samples in Walks                                     │ 5                                                                    │
+    │ Segment Statistics      │ Total Segment Length (bp)                                   │ 57,119,496                                                           │
+    │ ...                     │ ...                                                         │ ...                                                                  │
+    ╰─────────────────────────┴─────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────╯
 
-Stats explained
+
+**2. Display Statistics by Category**
+
+For better readability, you can display the statistics in separate tables for each category using the `--by-category` flag.
+
+.. code-block:: bash
+
+    $ gratools stats -g Og_cactus.gfa.gz --by-category
+
+    --- GFA Statistics for: Og_cactus ---
+           Graph Overview Statistics
+    ╭──────────────────────────┬───────────╮
+    │ Metric                   │ Value     │
+    ├──────────────────────────┼───────────┤
+    │ GFA File Name            │ Og_cactus │
+    │ ...                      │ ...       │
+    ╰──────────────────────────┴───────────╯
+                                                 Segment Statistics Statistics
+    ╭───────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────╮
+    │ Metric                                        │ Value                                                                │
+    ├───────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+    │ Total Segment Length (bp)                     │ 57,119,496                                                           │
+    │ ...                                           │ ...                                                                  │
+    ╰───────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────╯
+    ...
+
+**3. Save Statistics to a File**
+
+To save the output in CSV format for later analysis, use the `--save` flag. The file will be saved within the GraTools index directory.
+
+.. code-block:: bash
+
+    $ gratools stats -g Og_cactus.gfa.gz --save
+
+
+Stats Explained
 ---------------
 
-Graph Stats
-...........
+The output is divided into several categories, each providing insight into a different aspect of the graph.
 
+Graph Overview
+..............
 
-.. list-table:: Graph Stats
+.. list-table:: Graph Overview
    :header-rows: 1
-   :widths: 30 70
+   :widths: 40 60
 
    * - Metric
      - Description
-   * - Walks Count
-     - Total number of walks parsed from the graph file.
-   * - Samples Count
-     - Number of distinct samples, computed from the walk lines.
-   * - Segments Count
-     - Total number of segments in the graph.
-   * - Links Count
-     - Total number of links connecting the segments.
-   * - Segments/Links Ratio
-     - Ratio of segments to links, indicating graph connectivity (Segments Count / Links Count).
-   * - Graph Size [bp]
-     - Total length of all nodes (sum of segment lengths).
-   * - Input Genomes Size [bp]
-     - Combined length of all paths represented in the graph.
-   * - Compress Ratio
-     - Ratio of input genomes size to graph size, showing the level of compression.
-   * - Graph Density
-     - Edge density calculated as: (2 × Links Count) / (Segments Count × (Segments Count − 1)).
+   * - GFA File Name
+     - The base name of the input GFA file.
+   * - GFA Version
+     - The GFA version declared in the file's header (e.g., 1.1).
+   * - Total Segments (S lines)
+     - The total count of segment lines (S-lines) in the GFA file.
+   * - Total Links (L lines)
+     - The total count of link lines (L-lines) in the GFA file.
+   * - Total Walks (W lines)
+     - The total count of walk lines (W-lines), representing paths for samples.
+   * - Unique Samples in Walks
+     - The number of distinct sample names found in the walk lines.
 
-Segment Stats
-.............
-
-.. list-table:: Segment Stats
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Metric
-     - Description
-   * - Average Segment Length [bp]
-     - Mean segment length calculated as (Graph Size / Segments Count).
-   * - Median Segment Length
-     - Median segment length computed on all segment lengths.
-   * - Top 5% Avg Segment Length
-     - Average length of the top 5% longest segments.
-   * - Top 5% Median Segment Length
-     - Median length of the top 5% longest segments.
-
-Bins (Segment Length)
-.....................
-
-.. list-table:: Bins (Segment Length)
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Metric
-     - Description
-   * - 0–500
-     - Number of segments with lengths between 0 and 500 bp.
-   * - 500–1000
-     - Number of segments with lengths between 500 and 1000 bp.
-   * - 1000–2000
-     - Number of segments with lengths between 1000 and 2000 bp.
-   * - 2000+
-     - Number of segments longer than 2000 bp.
-
-Similarity & Depth
+Segment Statistics
 ..................
 
-.. list-table:: Similarity & Depth
+.. list-table:: Segment Statistics
    :header-rows: 1
-   :widths: 30 70
+   :widths: 40 60
 
    * - Metric
      - Description
-   * - Similarity Mean
-     - Mean number of unique samples or paths traversing each segment (computed from the sample occurrences per segment).
-   * - Similarity Median
-     - Median number of unique samples or paths per node.
-   * - Similarity Std
-     - Standard deviation of the similarity values across nodes.
-   * - Depth Mean
-     - Average depth (total occurrences) per segment in all paths.
-   * - Depth Median
-     - Median depth per segment.
-   * - Depth Std
-     - Standard deviation of the depth values.
+   * - Total Segment Length (bp)
+     - The sum of the lengths of all unique segments in the graph. Also called Graph Size.
+   * - Average Segment Length (bp)
+     - The mean length of segments (`Total Segment Length / Total Segments`).
+   * - Median Segment Length (bp)
+     - The median length across all segments.
+   * - Avg Length of Top 5% Longest Segments (bp)
+     - The average length of the 5% of segments that are the longest.
+   * - Median Length of Top 5% Longest Segments (bp)
+     - The median length of the 5% of segments that are the longest.
+   * - Segment Length Distribution
+     - The number of segments falling into predefined length bins.
 
-Links Stats
-...........
+Link Statistics
+...............
 
-.. list-table:: Links Stats
+.. list-table:: Link Statistics
    :header-rows: 1
-   :widths: 30 70
+   :widths: 40 60
 
    * - Metric
      - Description
-   * - Max Degree
-     - Maximum number of links connected to any one segment.
-   * - Average Degree
-     - Average number of links per segment, computed as (2 × Links Count) / Segments Count.
-   * - Inverted Links
-     - Number of links with reversed orientation (e.g., + → −).
-   * - Negative Links
-     - Number of links with negative-to-negative orientation.
-   * - Self Links
-     - Number of links that connect a segment to itself
+   * - Max Segment Degree
+     - The highest number of links connected to any single segment in the graph.
+   * - Average Segment Degree
+     - The average number of links per segment (`2 * Total Links / Total Segments`).
+   * - Self-Links (S1 -> S1)
+     - The number of links that connect a segment to itself.
+   * - Inverted Links (S1+ -> S2-)
+     - The number of links connecting segments with opposite orientations.
+   * - Both Negative Links (S1- -> S2-)
+     - The number of links connecting two segments, both in their reverse-complement orientation.
+
+Path (Walk) Statistics
+......................
+
+.. list-table:: Path (Walk) Statistics
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Metric
+     - Description
+   * - Total Length of All Paths (bp)
+     - The sum of lengths of all paths (walks). Represents the total sequence content of the input genomes.
+   * - Graph Compression Ratio
+     - The ratio of total path length to total unique segment length. A value > 1 indicates sequence redundancy was collapsed into shared segments.
+   * - Max Segments in a Single Walk
+     - The highest number of segments found in any single walk (W-line).
+   * - Sum of First Segment Lengths in Walks
+     - The sum of the lengths of the first segment of each walk.
+
+Segment Sharing & Depth
+.......................
+
+.. list-table:: Segment Sharing & Depth
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Metric
+     - Description
+   * - Avg Unique Samples per Segment (Similarity Mean)
+     - The average number of distinct samples that pass through a segment.
+   * - Median Unique Samples per Segment (Similarity Median)
+     - The median number of distinct samples that pass through a segment.
+   * - StdDev Unique Samples per Segment (Similarity Std)
+     - The standard deviation of the number of unique samples per segment.
+   * - Avg Occurrences per Segment (Depth Mean)
+     - The average number of times a segment appears across all paths (walks).
+   * - Median Occurrences per Segment (Depth Median)
+     - The median number of times a segment appears across all paths.
+   * - StdDev Occurrences per Segment (Depth Std)
+     - The standard deviation of segment occurrences.
 
 Graph Structure
 ...............
 
 .. list-table:: Graph Structure
    :header-rows: 1
-   :widths: 30 70
+   :widths: 40 60
 
    * - Metric
      - Description
-   * - Connected Components Count
-     - Number of connected subgraphs in the graph.
-   * - Largest Connected Component Length [bp]
-     - Total sequence length of the largest connected component.
-   * - Dead Ends Count
-     - Number of segments with only one connection.
-   * - Disconnected Components Count
-     - Number of connected components excluding the largest one.
-   * - Total Length of Disconnected Components [bp]
-     - Sum of the sequence lengths for all disconnected components.
-   * - Isolated Components Count
-     - Number of segments with no connecting links.
+   * - Graph Density
+     - A measure of how close the graph is to being complete. Lower values indicate a sparse graph.
+   * - Segments/Links Ratio
+     - The ratio of segments to links.
+   * - Dead-End Segments (degree 1)
+     - The number of segments that have only one link connected to them.
+   * - Isolated Segments (degree 0)
+     - The number of segments that have no links.
+   * - Number of Connected Components (CCs)
+     - The number of distinct, separate subgraphs within the GFA.
+   * - Largest CC Size (bp)
+     - The total sequence length (sum of segment lengths) of the largest connected component.
+   * - Number of Disconnected CCs (excluding largest)
+     - The count of all connected components other than the largest one.
+   * - Total Length of Disconnected CCs (bp)
+     - The sum of the sequence lengths of all components other than the largest one.
