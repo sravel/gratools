@@ -21,31 +21,44 @@ Usage Examples
 Displays the ratio of core and dispensable segments
 ......................................................
 
+The following example calculates the ratio for a GFA containing 5 samples.
+Segments are considered "core" if they are shared by at least 4 samples (`--shared-min 4`) and "dispensable" if they are present in 2 or fewer samples (`--specific-max 2`).
+A length filter is also applied to only consider segments of 50 bp or longer (`--filter-len 50`).
+
+
 .. code-block:: bash
 
-    $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input_as_number --shared_samples_min 4 --specific_samples_max 2 -f 50 -t 4
-    |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
-    |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
-                    Category  Count Segments  Total Segments  Percentage
-               Shared (core)         1162062         2354995       49.34
-             Specific (disp)          891345         2354995       37.85
-                    Filtered          210046         2354995        8.92
-      Shared (core) Filtered          195840          210046       93.24
-    Specific (disp) Filtered            8602          210046        4.10
+    $ gratools core_dispensable_ratio -g ./data-gratools/Rice/Og_cactus.gfa.gz --input-as-number \
+    --shared-min 4 --specific-max 2 --filter-len 50 --threads 4
+    ─────────────────────────────────────────── Summary ──────────────────────────────────────
+    Total segments in GFA: 2,354,995
+    Total segments analyzed: 2,354,995
+    Total segments passing length filter (≥ 50bp): 210,046 (8.92%)
+                             Core vs. Dispensable Segments — Og_cactus
+    ╭────────────────────────────────────────────────────┬───────────┬───────────┬────────────╮
+    │ Category                                           │     Count │     Total │ Percentage │
+    ├────────────────────────────────────────────────────┼───────────┼───────────┼────────────┤
+    │ Shared (Core) - Raw                                │ 1,162,062 │ 2,354,995 │     49.34% │
+    │ Specific (Dispensable) - Raw                       │   891,345 │ 2,354,995 │     37.85% │
+    │ Shared (Core) - Filtered (Length >= 50bp)          │   195,840 │   210,046 │     93.24% │
+    │ Specific (Dispensable) - Filtered (Length >= 50bp) │     8,602 │   210,046 │      4.10% │
+    │ Segments Filtered Out by Length                    │ 2,144,949 │ 2,354,995 │     91.08% │
+    ╰────────────────────────────────────────────────────┴───────────┴───────────┴────────────╯
 
 Illustrated Example
 -------------------
 
 .. admonition::  Understanding the Process
 
-   1. **The shared min and specific max options :**  The ``--shared_samples_min`` (``-sh``) and ``--specific_samples_max`` (``-sp``) options specify the number of individuals that the user considers to be the core and dispensable genome.
+    1. **The `shared-min` and `specific-max` options:** The ``--shared-min`` (``-sm``) and ``--specific-max`` (``-spm``) options specify the number of samples a segment must be found in to be considered part of the "core" or "dispensable" genome, respectively.
 
-   2. **Input mode :** The user can specify the number or percentage to indicate the amount of individuals. With ``--input_as_percentage``, the user can specify -sh 10 and -sp 90, then the nodes that are in 90% or more individuals of the graphs will be considered in the core genome and those in 10% or less will be in the dispensable genome. With ``--input_as_number`` the user specifies the exact number to consider as the number of individuals that are core and dispensable in the graph.
+    2. **Input mode:** The user must specify whether the thresholds are absolute numbers or percentages.
+      - With ``--input-as-percentage``, the user can specify ``--shared-min 90%`` and ``--specific-max 10%``. Segments present in 90% or more of the samples will be considered "core," and those in 10% or less will be considered "dispensable."
+      - With ``--input-as-number``, the user specifies the exact number of samples.
 
-   3. **Example :** For the command ``Gratools Core_dispensable_ratio --input_in_number --specific_samples_max 2 --shared_samples_min 4``, the minimum number of individuals that the user considers to be the core genome is 4 and the maximum number of individuals that the user considers to be the dispensable genome is 2.
-
+    3. **Example:** For the command ``gratools core_dispensable_ratio --input-as-number --specific-max 2 --shared-min 4``, the minimum number of samples for a segment to be "core" is 4, and the maximum number of samples for it to be "dispensable" is 2.
       .. image:: ../png_files/core_dispensable_ratio_diagram.png
         :width: 500
         :alt: Core_dispensable_ratio command example
 
-   4. **Length filter :** The ``--filter_len`` (``-f``) applies a filter to nodes that are below the value specified by the user in integer format.
+    4. **Length filter:** The ``--filter-len`` (``-fl``) option applies a filter to exclude segments shorter than the specified value from the "filtered" analysis.
