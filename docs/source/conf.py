@@ -49,7 +49,6 @@ extensions = [
     'myst_parser',                 # Markdown support
     'sphinx_click',                # CLI docs via Click
     'click_extra.sphinx',          # Enhanced Click integration
-    'sphinxcontrib.autodoc_pydantic'
 ]
 
 # Configuration pour autosummary (si tu l'utilises)
