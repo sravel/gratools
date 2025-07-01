@@ -715,6 +715,20 @@ class Gratools:
             shared_console.print("[yellow]No GFA statistics data available to display.[/yellow]")
             return
 
+        # Calculate summary statistics
+        # total_segments = df_stats.loc[df_stats["Metric"] == "Total segments", "Value"].values[0]
+        # total_bases = df_stats.loc[df_stats["Metric"] == "Total bases", "Value"].values[0]
+        # avg_segment_length = float(df_stats.loc[df_stats["Metric"] == "Average segment length", "Value"].values[0])
+        num_samples = len(self.available_sample_names)
+
+        # Summary
+        shared_console.rule("[bold green]Summary[/bold green]")
+        shared_console.print(f"[cyan]GFA File:[/cyan] {self.gfa_name or 'N/A'}")
+        shared_console.print(f"[cyan]Total samples:[/cyan] {num_samples:,}")
+        # shared_console.print(f"[cyan]Total segments:[/cyan] {total_segments:,}")
+        # shared_console.print(f"[cyan]Total bases:[/cyan] {total_bases:,}")
+        # shared_console.print(f"[cyan]Average segment length:[/cyan] {avg_segment_length:,.2f} bp")
+
         shared_console.print(f"\n--- GFA Statistics for: {self.gfa_name or 'N/A'} ---")
         if by_category:
             categories = df_stats["Category"].unique()
@@ -814,7 +828,7 @@ class Gratools:
         return int(max_end_pos) if pd.notna(max_end_pos) else None
 
     @property
-    def available_sample_names(self) -> List[str]:  # Renamed from get_sample_names for clarity as property
+    def available_sample_names(self) -> List[str]:
         """
         Retrieves a sorted list of unique sample names present in the GFA data.
 
@@ -826,12 +840,15 @@ class Gratools:
             return []
         return natsorted(list(self.dict_samples_chrom.keys()))
 
-    def display_available_sample_names(self) -> None:  # Renamed
+    def display_available_sample_names(self) -> None:
         """Displays available sample names in a Rich Table."""
         sample_names_list = self.available_sample_names
         if not sample_names_list:
             shared_console.print("[yellow]No sample names available to display.[/yellow]")
             return
+        # Summary
+        shared_console.rule("[bold green]Summary[/bold green]")
+        shared_console.print(f"[cyan]Total samples in GFA:[/cyan] {len(sample_names_list):,}")
 
         table = Table(title=f"Available Samples in GFA: {self.gfa_name or 'N/A'}",  box=box.ROUNDED)
         table.add_column("Sample Name", style="cyan", no_wrap=True)
@@ -839,7 +856,7 @@ class Gratools:
             table.add_row(sample)
         shared_console.print(table)
 
-    def save_available_sample_names(self) -> None:  # Renamed
+    def save_available_sample_names(self) -> None:
         """Saves the list of available sample names to a CSV file."""
         if not self.works_path:
             self.logger.error("Working directory (works_path) not set. Cannot save sample names.")
@@ -939,6 +956,11 @@ class Gratools:
         num_samples = len(self.available_sample_names)
         min_chroms = df_summary["NUM_UNIQUE_CHROMOSOMES"].min() if not df_summary.empty else 0
         max_chroms = df_summary["NUM_UNIQUE_CHROMOSOMES"].max() if not df_summary.empty else 0
+        # Summary
+        shared_console.rule("[bold green]Summary[/bold green]")
+        shared_console.print(f"[cyan]Total samples:[/cyan] {num_samples:,}")
+        shared_console.print(f"[cyan]Min chromosomes per sample:[/cyan] {min_chroms:,}")
+        shared_console.print(f"[cyan]Max chromosomes per sample:[/cyan] {max_chroms:,}")
 
         table = Table(
             title=(f"{num_samples} Samples, {min_chroms}-{max_chroms} Unique Chromosomes/Sample "
@@ -947,7 +969,7 @@ class Gratools:
         )
         table.add_column("Sample Name", style="cyan", no_wrap=True)
         table.add_column("Unique Chromosomes (Comma-separated)", style="blue")
-        table.add_column("Number of Unique Chromosomes", justify="right", style="green")
+        table.add_column("Number of Unique Chromosomes", justify="left", style="green")
 
         for _idx, row in df_summary.iterrows():
             table.add_row(
@@ -972,6 +994,23 @@ class Gratools:
             "NUM_UNIQUE_CHROMOSOMES"].min() if df_summary is not None and not df_summary.empty else "N/A"
         max_chroms_title = df_summary[
             "NUM_UNIQUE_CHROMOSOMES"].max() if df_summary is not None and not df_summary.empty else "N/A"
+
+        # Calculate summary statistics
+        total_fragments = len(df_full_data)
+        total_samples = len(df_full_data['SAMPLES'].unique())
+        total_chromosomes = len(df_full_data['CHROMOSOMES_LIST'].unique())
+        min_fragment_length = df_full_data['END_FRAG'].min() - df_full_data['START_FRAG'].min()
+        max_fragment_length = df_full_data['END_FRAG'].max() - df_full_data['START_FRAG'].max()
+        avg_fragment_length = (df_full_data['END_FRAG'] - df_full_data['START_FRAG']).mean()
+
+        # Summary
+        shared_console.rule("[bold green]Summary[/bold green]")
+        shared_console.print(f"[cyan]Total samples:[/cyan] {total_samples:,}")
+        shared_console.print(f"[cyan]Total unique chromosomes:[/cyan] {total_chromosomes:,}")
+        shared_console.print(f"[cyan]Total fragments:[/cyan] {total_fragments:,}")
+        shared_console.print(f"[cyan]Min fragment length:[/cyan] {min_fragment_length:,} bp")
+        shared_console.print(f"[cyan]Max fragment length:[/cyan] {max_fragment_length:,} bp")
+        shared_console.print(f"[cyan]Average fragment length:[/cyan] {avg_fragment_length:,.2f} bp")
 
         table = Table(
             title=(f"{num_samples} Samples, {min_chroms_title}-{max_chroms_title} Chromosomes/Sample "
