@@ -20,7 +20,7 @@ Usage Examples
 Display statistics about the node depth
 .......................................
 
-This command analyzes how many samples share each segment (node) in the graph.
+This command analyzes how many samples share each segment (node) in the graph and presents a summary table.
 
 .. code-block:: bash
 
@@ -41,16 +41,14 @@ This command analyzes how many samples share each segment (node) in the graph.
     │   5   │ 660,741  │   28.06%   │      184,340      │   87.76%   │
     ╰───────┴──────────┴────────────┴───────────────────┴────────────╯
 
-.. admonition:: Columns explanation
+.. admonition:: Columns Explanation
 
-    1.  **Depth**: The number of unique samples that a segment is found in. For example, the first row describes segments found in only 1 sample.
+    1.  **Depth**: The number of unique samples that a segment is found in. For example, a depth of `1` means the segment is private to a single sample.
     2.  **Segments**: The total count of segments at that specific depth.
-    3.  **Percentage**: The proportion of segments at this depth relative to the total number of segments in the GFA.
-    4.  **Filtered_Segments**: The count of segments at this depth that are longer than the size specified by the `--filter-len` option.
-    5.  **Filtered_Percentage**: The proportion of filtered segments at this depth relative to the total number of *filtered* segments.
+    3.  **Percentage**: The proportion of segments at this depth relative to the **total number of segments** in the GFA.
+    4.  **Filtered Segments**: The count of segments at this depth that are longer than the size specified by the ``--filter-len`` option.
+    5.  **Filtered %**: The proportion of filtered segments at this depth relative to the **total number of filtered segments** (shown in the summary header).
 
-.. admonition:: Filter option
+.. admonition:: Filter Option
 
-    The ``--filter-len`` (``-fl``) option takes an integer value.
-    This value is used to populate the **Filtered_Segments** and **Filtered_Percentage** columns.
-    In the example above, a filter of `50` was used, meaning these columns only account for segments that are 50 base pairs or longer.
+    The ``--filter-len`` (or ``-fl``) option takes an integer value. This value is used to populate the **Filtered Segments** and **Filtered %** columns. In the example above, a filter of `50` was used, meaning these columns only account for segments that are 50 base pairs or longer.
