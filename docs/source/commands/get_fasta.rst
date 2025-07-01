@@ -7,6 +7,10 @@ gratools get_fasta
    :depth: 2
    :backlinks: entry
 
+The `get_fasta` command extracts sequences from a GFA graph for a specific genomic region and saves them in FASTA format. The region is defined using the coordinates of a single *query sample*, but the command can extract the corresponding sequences for that sample, a list of other samples, or all samples in the graph.
+
+This command is essentially a convenient wrapper around `extract_subgraph` that is optimized for generating FASTA output directly.
+
 Options
 -------
 
@@ -21,43 +25,51 @@ Usage Examples
 Extracting a sequence for a specific sample and region
 ......................................................
 
-    .. code-block:: bash
+This example extracts the sequence for the sample `CG14` in the region from 10,000 to 15,000 on its chromosome `CG14_Chr07`.
 
-        $ gratools get_fasta -g Og_cactus.gfa.gz \
-            --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000
-        GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1/1
-        CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-        Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+.. code-block:: bash
+
+    $ gratools get_fasta -g Og_cactus.gfa.gz \
+        --sample-query CG14 --chrom-query CG14_Chr07 --start-query 10000 --stop-query 15000
+    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1/1
+    CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
 Extracting sequences for all samples included in the graph
 ..........................................................
 
-    .. code-block:: bash
+This command uses the same region defined by `CG14`'s coordinates but extracts the corresponding sequences for **all** samples in the graph using the `--all-samples` flag.
 
-        $ gratools get_fasta -g Og_cactus.gfa.gz \
-            --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
-        GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
-        Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-        Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-        Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-        Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-        Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+.. code-block:: bash
 
-Extracting sequence for a list of samples provided in a file
+    $ gratools get_fasta -g Og_cactus.gfa.gz \
+        --sample-query CG14 --chrom-query CG14_Chr07 --start-query 10000 --stop-query 15000 \
+        --all-samples --threads 8
+    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
+    Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+
+Extracting sequences for a list of samples provided in a file
 ............................................................
 
-    .. code-block:: bash
+Here, we provide a file containing a list of sample names to extract using the `--samples-list` option.
 
-            $ cat list_samples2extract.txt
-            Og20
-            Og103
+.. code-block:: bash
 
-            $ gratools get_fasta -g Og_cactus.gfa.gz \
-                --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000  -l list_samples2extract.txt
-            GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 2/2
-            Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-            Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-            Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+        $ cat list_samples2extract.txt
+        Og20
+        Og103
+
+        $ gratools get_fasta -g Og_cactus.gfa.gz \
+            --sample-query CG14 --chrom-query CG14_Chr07 --start-query 10000 --stop-query 15000 \
+            --samples-list list_samples2extract.txt
+        GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 2/2
+        Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
+        Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
 
 Illustrated Example
@@ -65,7 +77,7 @@ Illustrated Example
 
 .. admonition::  Understanding the Process
 
-   1. **Linear Reference:**  The ``--sample`` and ``--chr`` options specify the linear reference genome and chromosome.  ``--start`` and ``--end`` define the region of interest.
+   1. **Linear Reference Coordinate:** The ``--sample-query`` and ``--chrom-query`` options specify the coordinate system. The ``--start-query`` and ``--stop-query`` options define the region of interest *within that coordinate*.
 
       .. graphviz:: ../dot_files/sequences.dot
 
