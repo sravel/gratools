@@ -1,0 +1,37 @@
+digraph shared_segments {
+    // --- Global settings ---
+    graph [
+        labelloc="t",
+        label="Shared Segments (Intersection)",
+        fontsize=14,
+        fontname="Helvetica"
+    ];
+    node [
+        shape=ellipse,
+        style=filled,
+        fontname="Helvetica"
+    ];
+
+    // --- Subgraph to group the input samples ---
+    subgraph cluster_group_a {
+        label = "Group A";
+        labelloc = "t";
+        style = "dotted";
+        bgcolor = "#e0f0ff"; // Light blue background
+
+        // Sample Nodes
+        A1 [label="Sample A1", fillcolor=lightblue];
+        A2 [label="Sample A2", fillcolor=lightblue];
+    }
+
+    // --- Result Node ---
+    Shared [
+        label="Shared Segments\n(Present in A1 AND A2)",
+        fillcolor=lightgreen,
+        shape=box
+    ];
+
+    // --- Connections showing the flow ---
+    A1 -> Shared [label=" "];
+    A2 -> Shared [label=" "];
+}
