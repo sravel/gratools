@@ -21,19 +21,18 @@ Usage Examples
 Displays the ratio of core and dispensable segments
 ......................................................
 
-The following example calculates the ratio for a GFA containing 5 samples.
-Segments are considered "core" if they are shared by at least 4 samples (`--shared-min 4`) and "dispensable" if they are present in 2 or fewer samples (`--specific-max 2`).
-A length filter is also applied to only consider segments of 50 bp or longer (`--filter-len 50`).
-
+The following example calculates the ratio for a GFA containing 5 samples. Segments are considered "core" if they are shared by at least 4 samples (`--shared-min 4`) and "dispensable" if they are present in 2 or fewer samples (`--specific-max 2`). A length filter is also applied to only consider segments of 50 bp or longer (`--filter-len 50`).
 
 .. code-block:: bash
 
-    $ gratools core_dispensable_ratio -g ./data-gratools/Rice/Og_cactus.gfa.gz --input-as-number \
-    --shared-min 4 --specific-max 2 --filter-len 50 --threads 4
+    $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input-as-number \
+        --shared-min 4 --specific-max 2 --filter-len 50 --threads 4
+
     ─────────────────────────────────────────── Summary ──────────────────────────────────────
     Total segments in GFA: 2,354,995
     Total segments analyzed: 2,354,995
     Total segments passing length filter (≥ 50bp): 210,046 (8.92%)
+
                              Core vs. Dispensable Segments — Og_cactus
     ╭────────────────────────────────────────────────────┬───────────┬───────────┬────────────╮
     │ Category                                           │     Count │     Total │ Percentage │
@@ -44,6 +43,14 @@ A length filter is also applied to only consider segments of 50 bp or longer (`-
     │ Specific (Dispensable) - Filtered (Length >= 50bp) │     8,602 │   210,046 │      4.10% │
     │ Segments Filtered Out by Length                    │ 2,144,949 │ 2,354,995 │     91.08% │
     ╰────────────────────────────────────────────────────┴───────────┴───────────┴────────────╯
+
+.. admonition:: Understanding the Output Table
+
+    -   **Shared (Core) - Raw:** The number of core segments as a percentage of **all segments** in the GFA.
+    -   **Specific (Dispensable) - Raw:** The number of dispensable segments as a percentage of **all segments** in the GFA.
+    -   **Shared (Core) - Filtered:** The number of core segments that also meet the length filter, as a percentage of **only the filtered segments**. This shows the composition of the longer segments.
+    -   **Specific (Dispensable) - Filtered:** The number of dispensable segments that meet the length filter, as a percentage of **only the filtered segments**.
+    -   **Segments Filtered Out by Length:** The total number and percentage of segments that were excluded from the "Filtered" analysis because they were shorter than the `--filter-len` value.
 
 Illustrated Example
 -------------------
