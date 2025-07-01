@@ -1,0 +1,63 @@
+digraph specific_segments {
+    // --- Global settings ---
+    graph [
+        rankdir=LR, // Left-to-right flow is better for a process
+        labelloc="t",
+        label="Specific Segments (Set Difference)",
+        fontsize=14,
+        fontname="Helvetica"
+    ];
+    node [
+        shape=box,
+        style=filled,
+        fontname="Helvetica"
+    ];
+
+    // --- Group A (Input) ---
+    subgraph cluster_group_a {
+        label = "Group A";
+        style = "rounded";
+        bgcolor = "#e0f0ff"; // Light blueish
+
+        A1 [label="Sample A1", fillcolor=lightblue];
+        A2 [label="Sample A2", fillcolor=lightblue];
+    }
+
+    // --- Intermediate step node ---
+    SharedA [
+        label="Shared Segments\nin Group A",
+        shape=ellipse,
+        fillcolor=white,
+        style="filled,dashed"
+    ];
+
+    // --- Group B (Exclusion Filter) ---
+    subgraph cluster_group_b {
+        label = "Group B (Exclusion Filter)";
+        style = "rounded";
+        bgcolor = "#ffe0e0"; // Light reddish
+
+        B1 [label="Sample B1", fillcolor=lightcoral];
+        B2 [label="Sample B2", fillcolor=lightcoral];
+    }
+
+    // --- Final Result Node ---
+    SpecificResult [
+        label="Segments Specific\nto Group A",
+        fillcolor=lightgreen
+    ];
+
+    // --- Define the logical flow with arrows ---
+    // CORRECTED: Removed comma between A1 and A2
+    {A1 A2} -> SharedA;
+
+    SharedA -> SpecificResult [label=" Keep"];
+
+    // CORRECTED: Removed comma between B1 and B2
+    {B1 B2} -> SpecificResult [
+        label=" Remove",
+        color=red,
+        style=dashed,
+        fontcolor=red
+    ];
+}
