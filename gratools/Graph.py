@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Optional, Tuple, Set, TextIO
 
 # Third-party imports
 import aiofiles
@@ -1148,11 +1148,11 @@ class AsyncBedWriter:
         The background asyncio task running the `_writer_loop`.
     """
 
-    def __init__(self, bed_dir: Path, batch_size: int = 10000,
+    def __init__(self, bed_dir: Path, batch_size: int = 1000,
                  progress: Optional[Progress] = None):
         self.bed_dir: Path = bed_dir
         self.batch_size: int = batch_size
-        self._queue: asyncio.Queue[Tuple[str, List[str]]] = asyncio.Queue(maxsize=1000)
+        self._queue: asyncio.Queue[Tuple[str, str]] = asyncio.Queue(maxsize=100)
         self._shutdown: bool = False
         self._task: Optional[asyncio.Task] = None
         self.progress: Optional[Progress] = progress  # Can be None
@@ -1195,6 +1195,23 @@ class AsyncBedWriter:
             )
             # OPTIONAL: Implement retry logic or a different strategy for full queue.
 
+    async def enqueue_single_line(self, sample: str, line: str):
+        """
+        Asynchronously adds a single line to the write queue.
+        This will wait if the queue is full, providing backpressure.
+        """
+        if not line:
+            return
+
+        try:
+            # Utilisez `await self._queue.put` pour attendre si la file est pleine.
+            # C'est la bonne façon de gérer la contre-pression (backpressure).
+            await self._queue.put((sample, line))
+        except asyncio.CancelledError:
+            # Si la tâche qui appelle cette méthode est annulée, on propage.
+            self.logger.warning(f"Enqueue operation for sample '{sample}' was cancelled.")
+            raise
+
     async def _writer_loop(self) -> None:
         """
         Consumes the queue and writes lines to sample-specific BED files in batches.
@@ -1202,9 +1219,7 @@ class AsyncBedWriter:
         """
         self.logger.debug("BED writer loop started.")
         buffers: Dict[str, List[str]] = defaultdict(list)
-        processed_items_count = 0
 
-        # Ensure the output directory exists
         try:
             self.bed_dir.mkdir(parents=True, exist_ok=True)
         except OSError as e:
@@ -1214,16 +1229,10 @@ class AsyncBedWriter:
         while not self._shutdown or not self._queue.empty():
             sample_name_for_log = ""
             try:
-                # Wait for an item, with a timeout to allow checking _shutdown flag
-                current_sample, new_lines = await asyncio.wait_for(self._queue.get(), timeout=0.5)  # Increased timeout
-                sample_name_for_log = current_sample  # For logging in except/finally
-                processed_items_count += 1
-                self.logger.debug(
-                    f"BED writer received item {processed_items_count} for sample '{current_sample}' "
-                    f"with {len(new_lines)} lines. Queue size: {self._queue.qsize()}"
-                )
+                # Obtenir une seule ligne (item)
+                current_sample, new_line = await asyncio.wait_for(self._queue.get(), timeout=0.1)
 
-                buffers[current_sample].extend(new_lines)
+                buffers[current_sample].append(new_line)
 
                 # Flush buffer for this sample if it's full
                 if len(buffers[current_sample]) >= self.batch_size:
@@ -1233,6 +1242,7 @@ class AsyncBedWriter:
                     await self._flush_sample(current_sample,
                                              buffers[current_sample])  # _flush_sample clears the buffer passed
                     # buffers[current_sample] is now empty
+                    buffers[current_sample] = list()
 
             except asyncio.TimeoutError:
                 # No item from queue within timeout, check shutdown status
@@ -1363,14 +1373,8 @@ class GFA:
         Reference sample name, potentially from GFA header (RS tag). Auto-initialized.
     bam_segments_file : Optional[Path]
         Path to the BAM file where segments (S lines) will be written. Auto-initialized.
-    dict_samples_chrom : defaultdict[str, OrderedDict[str, List[str]]]
-        Maps sample names to an OrderedDict of chromosome names,
-        which in turn maps to a list of "start\\tstop" fragment strings derived from Walk (W) lines. Auto-initialized.
     dict_segments_size : defaultdict[str, int]
         Maps segment IDs to their lengths (in base pairs). Auto-initialized.
-    dict_segments_samples : defaultdict[str, List[str]]
-        Maps segment IDs to a list of sample identifiers ("sample;chromosome;haplotype")
-        that contain the segment. Auto-initialized.
     dict_samples_bed : defaultdict[str, OrderedDict[str, Path]]
         (Note: This attribute is not directly populated by the current parsing logic.
         It was likely intended to track the paths of generated BED files.
@@ -1430,29 +1434,34 @@ class GFA:
         Compiled regular expression for parsing oriented segments using '>' and '<'. Auto-initialized.
     RE_ORIENTED_SEG_PLUS_MINUS : re.Pattern
         Compiled regular expression for parsing oriented segments using '+' and '-'. Auto-initialized.
+    disable_progress_flag: bool
+        If True, progress bars are disabled. Defaults to False.
     """
     gfa_path: Path
     threads: int = 1
     logger: logging.Logger = field(
         default_factory=lambda: logging.getLogger("GraTools")
     )
+    disable_progress_flag: Optional[bool] = False
     gfa_name: Optional[str] = None
     version: Optional[str] = None
     header_gfa: List[str] = field(default_factory=list, repr=True)
     sample_reference: Optional[str] = None
     bam_segments_file: Optional[Path] = None
 
+    # GFA samples
+    processed_sample_names: Set[str] = field(init=False, repr=False)
+    samples_chrom_file_writer: Optional[TextIO] = field(init=False, repr=False, default=None)
+    samples_chrom_file_path: Optional[Path] = field(init=False, repr=False, default=None)
+
     # Dictionaries populated during parsing
-    dict_samples_chrom: defaultdict = field(
-        default_factory=lambda: defaultdict(OrderedDict), repr=False
-        # Key: sample, Value: OrderedDict[chrom, list_of_fragments]
-    )
     dict_segments_size: defaultdict = field(
         default_factory=lambda: defaultdict(int), repr=False  # Key: seg_id, Value: length
     )
     dict_segments_samples: defaultdict = field(
-        default_factory=lambda: defaultdict(list), repr=False  # Key: seg_id, Value: list of "sample;chrom;haplo"
+        default_factory=lambda: defaultdict(list), repr=False  # Key: seg_id, Value: list of ID to map to "sample;chrom;haplo"
     )
+
     # dict_samples_bed is related to AsyncBedWriter output, not directly populated here in GFA parsing
     # It seems more like a tracker of where AsyncBedWriter IS writing files.
     # The GFA class _generates_ data for AsyncBedWriter.
@@ -1461,6 +1470,9 @@ class GFA:
         default_factory=lambda: defaultdict(OrderedDict), repr=False
         # Key: sample, Value: OrderedDict[chrom, path_to_bed_for_chrom_walk]
     )
+    path_str_to_id: Dict[str, int] = field(init=False, repr=False)
+    id_to_path_str: List[str] = field(init=False, repr=False)
+    next_path_id: int = field(init=False, repr=False, default=0)
 
     # Paths
     works_path: Optional[Path] = None
@@ -1533,10 +1545,15 @@ class GFA:
         self.header_gfa_file = self.works_path / f"header_{self.gfa_name}.txt"
         self.stats_file = self.works_path / f"stats_{self.gfa_name}.txt"
         self.db_file_path = self.works_path / f"links_{self.gfa_name}.db"
+        self.samples_chrom_file_path = self.works_path / "samples_chrom.txt"
 
         # Precompile regex for optimization
         self.RE_ORIENTED_SEG_GT_LT = re.compile(r"([<>])([^<>]+)")
         self.RE_ORIENTED_SEG_PLUS_MINUS = re.compile(r"(.+?)([+-])")
+
+        self.path_str_to_id = {}
+        self.id_to_path_str = []
+        self.next_path_id = 0
 
         # Initialize ThreadPoolExecutor.
         self.shared_executor = ThreadPoolExecutor(
@@ -1561,6 +1578,22 @@ class GFA:
             transient=True,  # Progress bar disappears after completion
             console=shared_console
         )
+        self.processed_sample_names = set()
+
+        # Créer et pré-configurer l'objet segment réutilisable
+        segment_template = AlignedSegment()
+
+        # Définir tous les champs constants UNE SEULE FOIS
+        segment_template.flag = 4  # Unmapped
+        segment_template.reference_id = -1
+        segment_template.reference_start = -1
+        segment_template.mapping_quality = 0
+        segment_template.template_length = 0
+        segment_template.next_reference_id = -1
+        segment_template.next_reference_start = -1
+
+        # Stocker ce template pré-configuré
+        self.reusable_segment = segment_template
 
         # Trigger GFA processing and subsequent steps
         self.run()  # This executes the main parsing and post-processing logic
@@ -1568,12 +1601,39 @@ class GFA:
         # These are called after self.run() finishes its async and threaded tasks.
         self.save_header()
         self.tag_bam()  # Assumes self.bam_segments_file is created by parse_gfa (via _parse_segment)
-        self.save_samples_chrom()  # Uses dict_samples_chrom populated by _parse_walk_line
+        # self.save_samples_chrom()  # Uses dict_samples_chrom populated by _parse_walk_line
         self.compute_statistics()  # Uses data populated during parsing
 
         start_time = datetime.now()
         elapsed_time = datetime.now() - start_time
         self.logger.info(f"GFA processing and indexing for '{self.gfa_name}' completed in: {elapsed_time}")
+
+    @staticmethod
+    def _count_lines_fast(gfa_path: Path) -> int:
+        """
+        Quickly counts the number of lines in a file (plain or gzipped)
+        by reading in large chunks and counting newline characters.
+        """
+        # Utiliser `gfa_path.name` est plus robuste que de tester la chaîne complète
+        is_gzipped = gfa_path.name.endswith('.gz')
+        opener = gzip.open if is_gzipped else open
+
+        count = 0
+        try:
+            # 'rb' est crucial pour lire des bytes
+            with opener(gfa_path, 'rb') as f:
+                # Lire par blocs de 4MB
+                chunk_size = 4 * 1024 * 1024
+                while True:
+                    chunk = f.read(chunk_size)
+                    if not chunk:
+                        break
+                    count += chunk.count(b'\n')
+        except Exception as e:
+            logging.getLogger("GraTools").warning(f"Fast line count failed for {gfa_path}: {e}")
+            return 0  # ou lever l'exception
+
+        return count
 
     def save_header(self) -> None:
         """Save the GFA header lines (H lines) to a text file."""
@@ -1588,26 +1648,26 @@ class GFA:
         except IOError as e:
             self.logger.error(f"Failed to save header file '{self.header_gfa_file}': {e}")
 
-    def save_samples_chrom(self) -> None:
-        """
-        Save sample-chromosome-fragment information to 'samples_chrom.txt'.
-        This data is derived from GFA Walk (W) lines.
-        """
-        output_path = self.works_path / "samples_chrom.txt"
-        self.logger.info(f"Saving sample-chromosome fragment data to '{output_path.name}'")
-        try:
-            with open(output_path, "w", encoding="utf-8") as f:
-                # Sort samples for consistent output
-                for sample in natsorted(self.dict_samples_chrom.keys()):
-                    dict_chroms = self.dict_samples_chrom[sample]
-                    # Sort chromosomes for consistent output
-                    for chrom in natsorted(dict_chroms.keys()):
-                        fragments_list = dict_chroms[chrom]  # list of "start\tstop" strings
-                        for fragment_info_str in fragments_list:
-                            # fragment_info_str is "start\tstop"
-                            f.write(f"{sample}\t{chrom}\t{fragment_info_str}\n")
-        except IOError as e:
-            self.logger.error(f"Failed to save samples_chrom.txt file '{output_path}': {e}")
+    # def save_samples_chrom(self) -> None:
+    #     """
+    #     Save sample-chromosome-fragment information to 'samples_chrom.txt'.
+    #     This data is derived from GFA Walk (W) lines.
+    #     """
+    #     output_path = self.works_path / "samples_chrom.txt"
+    #     self.logger.info(f"Saving sample-chromosome fragment data to '{output_path.name}'")
+    #     try:
+    #         with open(output_path, "w", encoding="utf-8") as f:
+    #             # Sort samples for consistent output
+    #             for sample in natsorted(self.dict_samples_chrom.keys()):
+    #                 dict_chroms = self.dict_samples_chrom[sample]
+    #                 # Sort chromosomes for consistent output
+    #                 for chrom in natsorted(dict_chroms.keys()):
+    #                     fragments_list = dict_chroms[chrom]  # list of "start\tstop" strings
+    #                     for fragment_info_str in fragments_list:
+    #                         # fragment_info_str is "start\tstop"
+    #                         f.write(f"{sample}\t{chrom}\t{fragment_info_str}\n")
+    #     except IOError as e:
+    #         self.logger.error(f"Failed to save samples_chrom.txt file '{output_path}': {e}")
 
     def _process_single_bed(self, bed_path: Path, task_id: TaskID) -> None:
         """
@@ -1669,7 +1729,7 @@ class GFA:
                 async for line in f:
                     yield line
                     # Add a small sleep periodically if line processing is CPU intensive AND inside the async for loop
-                    await asyncio.sleep(0) # uncomment if GFA processing per line becomes heavy
+                    #await asyncio.sleep(0) # uncomment if GFA processing per line becomes heavy
             else:  # Synchronous iterator (gzip.open via to_thread)
                 for line in f:  # This loop runs inside the thread for gzip
                     yield line
@@ -1698,20 +1758,20 @@ class GFA:
             # Placeholder for sequence dictionary. Ideally, populate from S lines if reference context is known.
         }
         # Pre-calculate total lines for progress bar (can be slow for very large files)
-        total_lines = 0
-        try:
-            open_fn = gzip.open if self.gfa_path.name.endswith(".gz") else open
-            with open_fn(self.gfa_path, "rt", encoding="utf-8") as f_count:
-                total_lines = sum(1 for _ in f_count)
-            self.logger.info(f"Starting GFA parsing for: '{self.gfa_name}' with {total_lines} lines")
-        except Exception as e:
-            self.logger.warning(f"Could not count lines in GFA file for progress bar: {e}. Progress may be inaccurate.")
-            total_lines = 1  # Avoid division by zero if progress bar uses it
+        total_lines = None
+        if not self.disable_progress_flag:
+            try:
+                total_lines = self._count_lines_fast(self.gfa_path)
+                self.logger.info(f"Starting GFA parsing for: '{self.gfa_name}' with {total_lines} lines")
+            except Exception as e:
+                self.logger.warning(f"Could not count lines in GFA file for progress bar: {e}. Progress may be inaccurate.")
+        else:
+            self.logger.info(f"Starting GFA parsing for: '{self.gfa_name}' with unknown lines")
 
         # Initialize AsyncBedWriter
         bed_writer = AsyncBedWriter(
             bed_dir=self.bed_path,
-            batch_size=100000,  # Tunable parameter
+            batch_size=10000,  # Tunable parameter
             progress=self.progress  # Pass Rich progress instance if needed by BedWriter
         )
         bed_writer.start()  # Start its writer loop
@@ -1725,8 +1785,10 @@ class GFA:
 
         # Add task to Rich Progress
         parse_task_id = self.progress.add_task(
-            "GFA parsing...", total=total_lines, visible=True
+            "GFA parsing...", total=total_lines, visible=not self.disable_progress_flag
         )
+
+        self.samples_chrom_file_writer = open(self.samples_chrom_file_path, "w", encoding="utf-8")
         # Open BAM file for writing segments
         # pysam.AlignmentFile is synchronous. Writes happen in the main async thread.
         # If BAM writing is slow, it can block the event loop.
@@ -1734,17 +1796,17 @@ class GFA:
         # consider batching AlignedSegment objects and writing them in a separate thread
         # using `await asyncio.to_thread(bam_file_out.write, batched_segment)`.
         try:
-            with AlignmentFile(
-                    self.bam_segments_file.as_posix(), "wb", header=bam_header, threads=1
+            with (AlignmentFile(
+                    self.bam_segments_file.as_posix(), "wb", header=bam_header, threads=self.threads
                     # Use self.threads for multi-threading if pysam supports for write
-            ) as bam_file_out, self.progress:  # `with self.progress` starts/stops the Rich Progress context
+            ) as bam_file_out,
+                self.progress):  # `with self.progress` starts/stops the Rich Progress context
 
                 current_line_type = None
                 lines_processed_count = 0
 
                 async for line_content in self._read_gfa_lines_async():
                     lines_processed_count += 1
-                    self.progress.advance(parse_task_id)  # Advance progress for each line
 
                     line_content = line_content.strip()  # Strip newline and surrounding whitespace
                     if not line_content or line_content.startswith("#"):  # Skip empty or comment lines
@@ -1753,6 +1815,12 @@ class GFA:
                     fields = line_content.split("\t")
                     line_type = fields[0]
 
+                    if lines_processed_count % 10000 == 0:  # Avancer toutes les 10 000 lignes
+                        # await asyncio.sleep(0)
+                        self.progress.advance(parse_task_id, 10000)
+                        if self.disable_progress_flag:
+                            self.logger.info(f"Processed {lines_processed_count} lines")
+                        # Mettre à jour la description moins souvent aussi
                     if line_type != current_line_type:
                         current_line_type = line_type
                         self.progress.update(
@@ -1790,21 +1858,14 @@ class GFA:
                         case "W":  # Walk line
                             # W    <sample_name>    <haplotype_index>    <chr_name>    <chr_start>    <chr_stop>    <segment_path>
                             # For GFA2 OrderedGroup (OG lines), parsing would be different. Assuming GFA1 W.
-                            parse_result = self._parse_walk_line(fields)  # Pass fields list
-                            if parse_result:
-                                sample_name, bed_lines_for_sample = parse_result
-                                if bed_lines_for_sample:  # Ensure there are lines to enqueue
-                                    bed_writer.enqueue(sample_name, bed_lines_for_sample)
-                                    # Yield control if many walks are processed rapidly
-                                    if self.walks_count % 10 == 0:  # Every 2 walks
-                                        await asyncio.sleep(0)
+                            parse_result = await self._parse_walk_line(fields, bed_writer)  # Pass fields list
+                            # if parse_result:
+                                # if self.walks_count % 10 == 0:  # Every 2 walks
+                                #     await asyncio.sleep(0)
 
                         # Other GFA line types (P - Path, C - Containment, E - Edge (GFA2), U - Gap (GFA2), etc.)
                         # Add parsing logic here if needed. For now, they are counted by line_type_counts.
 
-                    # Periodically yield control to event loop, especially if line processing is fast
-                    if lines_processed_count % 100 == 0:  # Every 100 lines
-                        await asyncio.sleep(0)
 
         except Exception as e:
             self.logger.error(f"Error during GFA parsing main loop: {e}", exc_info=True)
@@ -1838,6 +1899,10 @@ class GFA:
             # Shutdown AsyncBedWriter (waits for queue, flushes all buffers, closes files)
             self.logger.info("Shutting down BED writer...")
             await bed_writer.shutdown()
+
+            if self.samples_chrom_file_writer:
+                self.samples_chrom_file_writer.close()
+                self.logger.info(f"Sample-chromosome fragment data saved to '{self.samples_chrom_file_path.name}'.")
 
     def run(self):
         """
@@ -1873,7 +1938,7 @@ class GFA:
             # Assuming dict_samples_chrom keys are the samples for which BEDs might exist:
             beds_to_sort = []
             if self.bed_path and self.bed_path.exists():
-                for sample_name in self.dict_samples_chrom.keys():  # Samples derived from W lines
+                for sample_name in self.processed_sample_names:  # Samples derived from W lines
                     potential_bed_file = self.bed_path / f"{sample_name}.bed"
                     if potential_bed_file.exists() and potential_bed_file.stat().st_size > 0:
                         beds_to_sort.append(potential_bed_file)
@@ -1885,7 +1950,7 @@ class GFA:
                 sort_task_id = self.progress.add_task(
                     f"Sorting {len(beds_to_sort)} BED files",
                     total=len(beds_to_sort),
-                    visible=True,  # Make sure progress bar is visible
+                    visible=not self.disable_progress_flag,  # Make sure progress bar is visible
                 )
                 bed_sort_workers = min(self.threads, len(beds_to_sort))
                 with ThreadPoolExecutor(max_workers=bed_sort_workers) as bed_sort_specific_executor:
@@ -1917,7 +1982,8 @@ class GFA:
         finally:
             self.logger.debug("GFA.run() finished.")
 
-    def _parse_walk_line(self, fields: List[str]) -> Optional[Tuple[str, List[str]]]:
+    # Changez la signature de la fonction et rendez-la async
+    async def _parse_walk_line(self, fields: List[str], bed_writer: AsyncBedWriter) -> Optional[str]:
         """
         Parses a GFA Walk line (W line) to extract path information and generate BED-like entries.
         Updates internal dictionaries related to samples, chromosomes, and segment occurrences.
@@ -1932,10 +1998,8 @@ class GFA:
 
         Returns
         -------
-        Optional[Tuple[str, List[str]]]
-            A tuple (sample_name, list_of_bed_lines_for_this_walk) if successful.
-            Each bed_line string includes a newline.
-            Returns None if parsing fails or line is skipped (e.g., MINIGRAPH).
+        Optional[str]
+            The sample name if successful, otherwise None.
         """
         try:
             # GFA1 W line: W <Samp> <HapIdx> <SeqId> <Start> <End> <Path>
@@ -1958,13 +2022,28 @@ class GFA:
 
         # Update sample-chromosome structure
         # Using setdefault is Pythonic for initializing if key is missing
-        sample_chrom_list = self.dict_samples_chrom[sample_name].setdefault(chromosome_name, [])
-        sample_chrom_list.append(f"{chromosome_start_str}\t{chromosome_stop_str}")
+        # sample_chrom_list = self.dict_samples_chrom[sample_name].setdefault(chromosome_name, [])
+        # sample_chrom_list.append(f"{chromosome_start_str}\t{chromosome_stop_str}")
 
-        current_segment_start_on_chr = int(chromosome_start_str)  # Current genomic position for BED line
+        # 1. Ajouter le nom du sample au set
+        self.processed_sample_names.add(sample_name)
+        # 2. Écrire dans le fichier
+        if self.samples_chrom_file_writer:
+            self.samples_chrom_file_writer.write(
+                f"{sample_name}\t{chromosome_name}\t{chromosome_start_str}\t{chromosome_stop_str}\n")
 
         # Information for SW tag in BAM (segment_id -> list of "sample;chrom;haplo")
-        sample_chromosome_haplotype_id = f"{sample_name};{chromosome_name};{haplotype_index_str}"
+        sample_chromosome_haplotype_id_str = f"{sample_name};{chromosome_name};{haplotype_index_str}"
+        # OBTENIR OU CRÉER L'ID ENTIER POUR CE PATH
+        if sample_chromosome_haplotype_id_str not in self.path_str_to_id:
+            path_int_id = self.next_path_id
+            self.path_str_to_id[sample_chromosome_haplotype_id_str] = path_int_id
+            self.id_to_path_str.append(sample_chromosome_haplotype_id_str)
+            self.next_path_id += 1
+        else:
+            path_int_id = self.path_str_to_id[sample_chromosome_haplotype_id_str]
+
+        current_segment_start_on_chr = int(chromosome_start_str)  # Current genomic position for BED line
 
         oriented_segments_in_path: List[Tuple[str, str]] = []
         if ">" in gfa_path_specification or "<" in gfa_path_specification:
@@ -1984,32 +2063,25 @@ class GFA:
         self.walks_count += 1
         self.max_walk_rank = max(self.max_walk_rank, num_segments_in_walk)
 
-        current_walk_total_length_bp = 0
-        if oriented_segments_in_path:  # Check if list is not empty
-            first_seg_id = oriented_segments_in_path[0][1]
-            # Directly use self.dict_segments_size, local alias might not give much here
-            first_seg_len = self.dict_segments_size.get(first_seg_id, 0)
-            self.sum_rank0_length += first_seg_len
-
-        # Pre-allocate list for BED lines if num_segments_in_walk is large
-        # Threshold for pre-allocation can be tuned, e.g., if > 1000 segments
-        if num_segments_in_walk > 1000:  # Example threshold
-            bed_lines_for_this_walk: List[str] = [""] * num_segments_in_walk
-            use_preallocation = True
-        else:
-            bed_lines_for_this_walk: List[str] = []
-            use_preallocation = False
-
-        bed_field_5_fragment_id = f"{chromosome_start_str}:{chromosome_stop_str}"
-        # bed_field_6_haplotype_id = haplotype_index_str # Already have haplotype_index_str
-
         # Store direct references to dictionaries to potentially reduce lookup overhead within the tight loop.
         # This is a micro-optimization and might not yield significant gains unless N is extremely large.
         _dict_segments_samples = self.dict_segments_samples
         _dict_segments_size = self.dict_segments_size
 
-        for i, (segment_orientation_char, segment_id) in enumerate(oriented_segments_in_path):
-            _dict_segments_samples[segment_id].append(sample_chromosome_haplotype_id)
+        current_walk_total_length_bp = 0
+        if oriented_segments_in_path:  # Check if list is not empty
+            first_seg_id = oriented_segments_in_path[0][1]
+            # Directly use self.dict_segments_size, local alias might not give much here
+            first_seg_len = _dict_segments_size.get(first_seg_id, 0)
+            self.sum_rank0_length += first_seg_len
+
+        bed_field_5_fragment_id = f"{chromosome_start_str}:{chromosome_stop_str}"
+        # bed_field_6_haplotype_id = haplotype_index_str # Already have haplotype_index_str
+
+
+
+        for segment_orientation_char, segment_id in oriented_segments_in_path:
+            _dict_segments_samples[segment_id].append(path_int_id)
 
             segment_length = _dict_segments_size.get(segment_id, 0)
             # Warning for 0-length is already there, keep it.
@@ -2022,9 +2094,7 @@ class GFA:
 
             segment_end_on_chr = current_segment_start_on_chr + segment_length
 
-            # Construct BED line (f-strings are generally efficient)
-            # No significant optimization here typically, unless constructing millions of unique strings.
-            # Joining from parts `"\t".join([...])` can sometimes be faster if parts are reused, but not here.
+            # Créez la ligne BED et envoyez-la immédiatement
             bed_line = (
                 f"{chromosome_name}\t"
                 f"{current_segment_start_on_chr}\t{segment_end_on_chr}\t"
@@ -2033,12 +2103,9 @@ class GFA:
                 f"{haplotype_index_str}\n"  # Directly use haplotype_index_str
             )
 
-            if use_preallocation:
-                bed_lines_for_this_walk[i] = bed_line
-            else:
-                bed_lines_for_this_walk.append(bed_line)
+            # APPEL ASYNCHRONE à la nouvelle méthode
+            await bed_writer.enqueue_single_line(sample_name, bed_line)
 
-            # Update start position for the next segment in the walk
             current_segment_start_on_chr = segment_end_on_chr
 
         # Update total genome size covered by all walks
@@ -2051,7 +2118,7 @@ class GFA:
             "NumberOfSegments": num_segments_in_walk,
         })
 
-        return sample_name, bed_lines_for_this_walk
+        return sample_name
 
     def _parse_link_line(self, fields: List[str]) -> Optional[LinkInfo]:
         """
@@ -2141,33 +2208,34 @@ class GFA:
         self.total_segment_length += seg_length
         self.isolated_segments.add(seg_id)  # Add initially, links will remove it if connected
 
-        # Create AlignedSegment object for BAM
-        segment_for_bam = AlignedSegment()
-        segment_for_bam.query_name = seg_id
-        segment_for_bam.query_sequence = sequence
-        segment_for_bam.query_qualities = qualitystring_to_array("*" * seg_length)
-        segment_for_bam.flag = 4  # Unmapped
-        segment_for_bam.reference_id = -1  # No reference
-        segment_for_bam.reference_start = 0  # 0-based unmapped position
-        segment_for_bam.mapping_quality = 0  # Unmapped
+        segment_to_write = self.reusable_segment
 
-        # CIGAR: For unmapped segments, often not set or set to reflect sequence length if needed by tools.
-        # If sequence exists, a CIGAR like "XM" (X=length) might be used. Pysam might handle this.
-        # For simplicity, if sequence is present, a simple "M" CIGAR.
-        segment_for_bam.cigartuples = [
-            (0, seg_length)] if seg_length > 0 else None  # e.g., ( pysam.CMATCH, length_of_sequence )
+        # === MISE À JOUR DES CHAMPS VARIABLES UNIQUEMENT ===
 
+        # 1. Données du segment
+        segment_to_write.query_name = seg_id
+        segment_to_write.query_sequence = sequence
+        segment_to_write.query_qualities = "*" * seg_length
+
+        # 2. CIGAR (qui dépend de la longueur)
         # Store GFA optional tags in a custom BAM tag, e.g., ZG:Z:<concatenated_gfa_tags>
         # Original code uses "SU" tag. Let's stick to that.
         # The "SU" tag seems to store a comma-separated string of the GFA optional tags.
+        if seg_length > 0:
+            segment_to_write.cigartuples = [(0, seg_length)]
+        else:
+            segment_to_write.cigartuples = None
+
+        # 3. Tags (doivent être effacés et recréés)
+        segment_to_write.tags = []  # EFFACER les tags de l'itération précédente
         if optional_tags_list:
             gfa_tags_str = ",".join(optional_tags_list)
-            segment_for_bam.set_tag("SU", gfa_tags_str, value_type='Z')  # 'Z' for string
+            segment_to_write.set_tag("SU", gfa_tags_str, value_type='Z')
 
         # Write to BAM file
         # This is a synchronous call. If it's slow, it blocks the async event loop.
         try:
-            bam_file_out.write(segment_for_bam)
+            bam_file_out.write(segment_to_write)
         except Exception as e:  # Catch errors from pysam write (e.g., header issues, malformed segment)
             self.logger.error(f"Error writing segment '{seg_id}' to BAM: {e}", exc_info=True)
 
@@ -2190,7 +2258,8 @@ class GFA:
             bam_path=self.bam_segments_file,
             threads=self.threads,
             logger=self.logger,  # Pass parent logger
-            tagging=False  # Indicates that indexing might be needed after tagging
+            tagging=False,  # Indicates that indexing might be needed after tagging
+            disable_progress_flag=self.disable_progress_flag
         )
 
         # The tag() method is expected to create a new tagged BAM,
@@ -2198,7 +2267,8 @@ class GFA:
         # It should also handle re-indexing if `tagging=True` implies index creation/update.
         try:
             # The returned path from tag() should be the path to the (now tagged) bam_segments_file
-            updated_bam_path = bam_manager.tag(dict_segments_samples=self.dict_segments_samples)
+            updated_bam_path = bam_manager.tag(dict_segments_samples=self.dict_segments_samples,
+                                               id_to_path_map=self.id_to_path_str ) # Nouveau paramètre
             if updated_bam_path != self.bam_segments_file:
                 self.logger.warning(f"BAM tagging returned a new path '{updated_bam_path}', "
                                     f"but expected overwrite of '{self.bam_segments_file.name}'. Check GratoolsBam.tag logic.")
@@ -2268,7 +2338,7 @@ class GFA:
         # REFACTOR_SUGGESTION: Could make this more dynamic or a constant.
         total_steps_stats = 7
         stats_task_id = current_progress.add_task(
-            "[bold blue]Computing graph statistics...", total=total_steps_stats
+            "[bold blue]Computing graph statistics...", total=total_steps_stats, visible=not self.disable_progress_flag
         )
 
         stats_results: Dict[str, Any] = {}
@@ -2323,11 +2393,18 @@ class GFA:
                 current_progress.update(stats_task_id, description="[cyan]Stats: Segment Similarity/Depth")
                 similarities = []  # Number of unique samples per segment
                 depths = []  # Total occurrences of a segment across all walks/samples
-                for seg_id, sample_occurrences_list in self.dict_segments_samples.items():
-                    # sample_occurrences_list contains "sample;chrom;haplo" strings
-                    unique_samples_for_seg = set(occ.split(";")[0] for occ in sample_occurrences_list)
+                for seg_id, path_int_ids_list in self.dict_segments_samples.items():
+                    depths.append(len(path_int_ids_list))
+                    # Pour la similarité (échantillons uniques), il faut reconstruire
+                    unique_samples_for_seg = set()
+                    if path_int_ids_list:
+                        for path_id in path_int_ids_list:
+                            # Récupérer la chaîne originale via l'ID
+                            path_str = self.id_to_path_str[path_id]
+                            # Extraire le nom du sample
+                            sample_name_for_stat = path_str.split(";", 1)[0]
+                            unique_samples_for_seg.add(sample_name_for_stat)
                     similarities.append(len(unique_samples_for_seg))
-                    depths.append(len(sample_occurrences_list))
 
                 sim_mean = float(mean(similarities)) if similarities else 0.0
                 sim_median = float(median(similarities)) if similarities else 0.0
@@ -2425,7 +2502,7 @@ class GFA:
                         "Total Segments (S lines)": self.segment_count,
                         "Total Links (L lines)": self.link_count,
                         "Total Walks (W lines)": self.walks_count,
-                        "Unique Samples in Walks": len(self.dict_samples_chrom),
+                        "Unique Samples in Walks": len(self.processed_sample_names),
                     },
                     "Segment Statistics": {
                         "Total Segment Length (bp)": self.total_segment_length,  # This is graph_size_bp
@@ -2535,6 +2612,8 @@ class GratoolsBam:
         Used by `index_bam` to decide if indexing is needed. Defaults to False.
     progress : Optional[Progress]
         Rich Progress instance for displaying progress. Auto-initialized.
+    disable_progress_flag Optional[bool], optional
+        Flag to disable progress bar. Defaults to False.
     """
 
     bam_path: Path
@@ -2546,6 +2625,7 @@ class GratoolsBam:
     works_path: Optional[Path] = None  # Directory for outputs
     gfa_name: Optional[str] = None  # For naming consistency
     tagging: bool = False  # If operations involve modifying tags, affects indexing logic
+    disable_progress_flag: bool = False
 
     # Internal attribute for progress bar
     progress: Optional[Progress] = field(init=False, repr=False)
@@ -2749,18 +2829,23 @@ class GratoolsBam:
             if 'temp_bam_path' in locals() and temp_bam_path.exists():
                 temp_bam_path.unlink()
 
-    def tag(self, dict_segments_samples: Dict[str, List[str]]) -> Path:
+    def tag(self, dict_segments_samples: Dict[str, List[int]], id_to_path_map: List[str]) -> Path:
         """
         Adds or updates the 'SW' (Sample Walks) tag to segments in the BAM file.
+        This version uses an integer-to-string mapping for walk paths to improve performance.
+
         The SW tag stores a comma-separated list of "sample;chromosome;haplotype" strings
         indicating which walks/paths contain the segment.
         The original BAM file is overwritten with the tagged version.
 
         Parameters
         ----------
-        dict_segments_samples : Dict[str, List[str]]
+        dict_segments_samples : Dict[str, List[int]]
             Dictionary mapping segment IDs (query_name) to a list of
-            "sample;chromosome;haplotype" strings.
+            integer IDs representing the walk paths.
+        id_to_path_map : List[str]
+            A list acting as a map where the index is the integer ID and the value
+            is the "sample;chromosome;haplotype" string.
 
         Returns
         -------
@@ -2798,17 +2883,28 @@ class GratoolsBam:
                 # Progress bar for tagging
                 total_segments_in_bam = self._get_total_segments_in_bam()  # Efficient count
                 tag_task_id = self.progress.add_task(
-                    f"Tagging BAM '{self.bam_path.name}'", total=total_segments_in_bam
+                    f"Tagging BAM '{self.bam_path.name}'", total=total_segments_in_bam,
+                    visible=not self.disable_progress_flag
                 )
 
                 with self.progress:  # Context manager for Rich progress
                     for segment in bam_file_in.fetch(until_eof=True):
                         self.progress.advance(tag_task_id)
                         segment_id = segment.query_name
+
+                        # Vérifier si le segment doit être tagué
                         if segment_id in dict_segments_samples:
-                            # Construct SW tag string: "samp1;chr1;hap1,samp2;chr2;hap2,..."
-                            sw_tag_value = ",".join(dict_segments_samples[segment_id])
-                            # Set SW tag (string type 'Z'). Replace if it exists.
+                            # 1. Récupérer la liste des IDs entiers pour ce segment
+                            path_int_ids = dict_segments_samples[segment_id]
+
+                            # 2. Reconstruire la liste des chaînes de caractères en utilisant la table de correspondance
+                            #    Ceci est une "list comprehension", une manière très efficace de le faire en Python.
+                            path_strings = [id_to_path_map[path_id] for path_id in path_int_ids]
+
+                            # 3. Joindre les chaînes pour former la valeur du tag
+                            #    (Le format du tag est une chaîne de chaînes séparées par des virgules)
+                            sw_tag_value = ",".join(path_strings)
+
                             segment.set_tag("SW", sw_tag_value, value_type='Z', replace=True)
 
                         bam_file_out.write(segment)
