@@ -1,3 +1,6 @@
+.. _quick_start_guide:
+
+
 Welcome to the Quick Start Guide for Gratools! This comprehensive guide is designed to help you get up and running with Gratools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using Gratools for your projects.
 
 This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
@@ -6,64 +9,78 @@ This guide will help you quickly get started with Gratools. Follow the steps bel
 Install GraTools
 ================
 
-To install Gratools, follow these steps:
+To install GraTools, follow these steps:
+Ensure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>`_ installed and available in your system's PATH.
 
-1. Ensure you have Python 3.10 (or higher) and `Bedtools  <https://bedtools.readthedocs.io>`_ installed on your system.
-2. Install Gratools using pip:
+Install the lastest release from PyPI  - RECOMMENDED
+----------------------------------------------------
+
+Install the latest release of Gratools package using pip
 
    .. code-block:: bash
 
-    python3 -m pip install -U pip setuptools build
-    python3 -m pip install gratools # not yet on Pypi
+    # python3 -m pip install -U pip setuptools build # need if you have old version
+    python3 -m pip install gratools
 
-3. Verify the installation by running:
+Install the development version directly from the github repository
+-------------------------------------------------------------------
+
+You can test new futures not yet included in the latest release !
+
+.. warning::
+   Caution, still in development mode
+
+.. code-block:: bash
+
+   python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@main
+
+You can replace `main` with the name of the Git branch you are testing
+
+
+Verify the installation
+-----------------------
 
    .. code-block:: bash
 
     gratools --version
+    gratools --help
 
 
-Getting commands list and help
-==============================
+Getting Command List and Help
+=============================
 
-To get a list of available commands and their descriptions, simply type `gratools` in your terminal. This will display all the commands you can use with Gratools.
+To get a list of available commands and their descriptions, simply type `gratools --help` in your terminal. This will display all the commands you can use with GraTools.
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
-    invoke(gratools_cmd)
+    invoke(gratools_cmd, color='forced')
 
 Using GraTools
 ==============
 
-This section provides a quick overview of some of the key functionalities of Gratools.
+This section provides a quick overview of some of the key functionalities of GraTools.
 Each subsection includes a brief description and an example command to help you get started.
 
-list_chr
---------
+stats
+-----
 
-Lists the chromosomes per sample in a GFA file in a short or full format
+Calculates and displays dozens of statistics about the graph's structure and content.
 
 .. code-block:: bash
 
-    $ gratools list_chr -g Og_cactus.gfa.gz
-            5 Samples with 2 to 2 Chromosomes per sample in
-                           Og_cactus.gfa.gz
-    ┏━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
-    ┃ SAMPLES ┃ CHROMOSOMES LIST             ┃ CHROMOSOMES NUMBER ┃
-    ┡━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━┩
-    │ CG14    │ CG14_Chr08, CG14_Chr07       │ 2                  │
-    ├─────────┼──────────────────────────────┼────────────────────┤
-    │ Og103   │ Og103_Chr08, Og103_Chr07     │ 2                  │
-    ├─────────┼──────────────────────────────┼────────────────────┤
-    │ Og182   │ Og182_Chr08, Og182_Chr07     │ 2                  │
-    ├─────────┼──────────────────────────────┼────────────────────┤
-    │ Og20    │ Og20_Chr08, Og20_Chr07       │ 2                  │
-    ├─────────┼──────────────────────────────┼────────────────────┤
-    │ Tog5681 │ Tog5681_Chr08, Tog5681_Chr07 │ 2                  │
-    └─────────┴──────────────────────────────┴────────────────────┘
+    $ gratools stats --gfa Og_cactus.gfa.gz --by-category
 
-* For more details, see :ref:`list_chr_doc` in the documentation.
+    --- GFA Statistics for: Og_cactus ---
+           Graph Overview Statistics
+    ╭──────────────────────────┬───────────╮
+    │ Metric                   │ Value     │
+    ├──────────────────────────┼───────────┤
+    │ Total Segments (S lines) │ 2,354,995 │
+    │ Total Links (L lines)    │ 6,670,282 │
+    │ ...                      │ ...       │
+    ╰──────────────────────────┴───────────╯
 
+*For more details, see the complete documentation for :ref:`stats_doc`.*
 
 list_samples
 ------------
@@ -72,22 +89,69 @@ Lists samples available in a GFA file
 
 .. code-block:: bash
 
-    $ gratools list_samples -g Og_cactus.gfa.gz
-      List of
-    Samples in
-    Og_cactus.g
-       fa.gz
-    ┏━━━━━━━━━┓
-    ┃ SAMPLES ┃
-    ┡━━━━━━━━━┩
-    │ CG14    │
-    │ Og20    │
-    │ Og103   │
-    │ Og182   │
-    │ Tog5681 │
-    └─────────┘
+    $ gratools list_samples --gfa Og_cactus.gfa.gz
+    ─────────────────────────────── Summary ────────────────────────────────
+    Total samples in GFA: 5
+       Available
+    Samples in GFA:
+       Og_cactus
+    ╭─────────────╮
+    │ Sample Name │
+    ├─────────────┤
+    │ CG14        │
+    │ Og20        │
+    │ Og103       │
+    │ Og182       │
+    │ Tog5681     │
+    ╰─────────────╯
 
-* For more details, see :ref:`list_samples_doc` in the documentation.
+*For more details, see the complete documentation for `list_samples`.*
+
+list_chr
+--------
+
+Lists the chromosomes per sample in a GFA file in a short or full format
+
+.. code-block:: bash
+
+    $ gratools list_chr --gfa Og_cactus.gfa.gz
+
+    ────────────────────────────────── Summary ─────────────────────────────────────────
+    Total samples: 5
+    Min chromosomes per sample: 2
+    Max chromosomes per sample: 2
+                  5 Samples, 2-2 Unique Chromosomes/Sample (GFA: Og_cactus)
+    ╭─────────────┬──────────────────────────────────────┬──────────────────────────────╮
+    │ Sample Name │ Unique Chromosomes (Comma-separated) │ Number of Unique Chromosomes │
+    ├─────────────┼──────────────────────────────────────┼──────────────────────────────┤
+    │ CG14        │ CG14_Chr07, CG14_Chr08               │ 2                            │
+    ├─────────────┼──────────────────────────────────────┼──────────────────────────────┤
+    │ Og103       │ Og103_Chr07, Og103_Chr08             │ 2                            │
+    ├─────────────┼──────────────────────────────────────┼──────────────────────────────┤
+    │ Og182       │ Og182_Chr07, Og182_Chr08             │ 2                            │
+    ├─────────────┼──────────────────────────────────────┼──────────────────────────────┤
+    │ Og20        │ Og20_Chr07, Og20_Chr08               │ 2                            │
+    ├─────────────┼──────────────────────────────────────┼──────────────────────────────┤
+    │ Tog5681     │ Tog5681_Chr07, Tog5681_Chr08         │ 2                            │
+    ╰─────────────┴──────────────────────────────────────┴──────────────────────────────╯
+
+*For more details, see the complete documentation for `list_chr`.*
+
+extract_subgraph
+-----------------
+
+Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
+
+.. code-block:: bash
+
+    $ gratools extract_subgraph --gfa Og_cactus.gfa.gz \
+        --sample-query CG14 --chrom-query CG14_Chr07 \
+        --start-query 100000 --stop-query 150000 \
+        --all-samples --num-threads 4
+
+    01-13 14:25 |  INFO     | Generated GFA file Og_cactus_subgraph_CG14-CG14_Chr07-100000-150000.gfa.gz
+
+*For more details, see :ref:`extract_subgraph_doc`.*
 
 get_fasta
 ---------
@@ -96,105 +160,119 @@ Extracts a specific sequence region across all individuals in a graph based on c
 
 .. code-block:: bash
 
-    $ gratools get_fasta -g Og_cactus.gfa.gz --sample CG14 --chr CG14_Chr07 --start 10000 --end 15000 --all -t 8
-    GLOBAL: Samples progression: ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 4/4
-    Og20: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Og182: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
-    Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
+    $ gratools get_fasta --gfa Og_cactus.gfa.gz \
+        --sample-query CG14 --chrom-query CG14_Chr07 \
+        --start-query 10000 --stop-query 15000 \
+        --all-samples --num-threads 8
 
-* For more details, see :ref:`get_fasta_doc` in the documentation.
-
-extract_sub_graph
------------------
-
-Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
-
-.. code-block:: bash
-
-    $ gratools extract_sub_graph -g Og_cactus.gfa.gz \
-                --sample CG14 --chr CG14_Chr07 --start 100000 --end 150000 -t 4
-    ╭──────────────────────────────────────── Global Tracker ──────────────────────────────────────╮
-    │ Overall Progress ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 4/4 samples 0:00:04 0:00:00 │
-    ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
-    ╭──────────────────────────────────────── Samples Tracker ─────────────────────────────────────────────╮
-    │ 'Og103': End processing   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 7/7 steps 0:00:04 0:00:00  │
-    │ 'Og182': End processing   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 7/7 steps 0:00:04 0:00:00  │
-    │ 'Og20': End processing    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 7/7 steps 0:00:04 0:00:00  │
-    │ 'Tog5681': End processing ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 7/7 steps 0:00:04 0:00:00  │
-    ╰──────────────────────────────────────────────────────────────────────────────────────────────────────╯
-
-    01-13 14:25 |  INFO     | Generated GFA file Og_cactus_subgraph_CG14-CG14_Chr07-100000-150000.gfa.gz
-
-* For more details, see :ref:`extract_sub_graph_doc` in the documentation.
+*For more details, see the complete documentation for:ref:`get_fasta_doc`.*
 
 core_dispensable_ratio
 ----------------------
 
-Displays the ratio of core and dispensable segments
+Calculates the ratio of core (shared) and dispensable (specific/rare) segments.
 
 .. code-block:: bash
 
-    $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input_as_number --shared_samples_min 4 --specific_samples_max 2 -f 50 -t 4
-    |  INFO     | Number of samples in GFA: 5, shared_min=4, specific_max=2, filter_len=50
-    |  INFO     | Saving segments info to Og_cactus.gfa_shared_by_4_specific_to_2_filtered_50_ratio.csv
-                    Category  Count Segments  Total Segments  Percentage
-               Shared (core)         1162062         2354995       49.34
-             Specific (disp)          891345         2354995       37.85
-                    Filtered          210046         2354995        8.92
-      Shared (core) Filtered          195840          210046       93.24
-    Specific (disp) Filtered            8602          210046        4.10
+    $ gratools core_dispensable_ratio -g Og_cactus.gfa.gz --input-as-number \
+        --shared-min 4 --specific-max 2 --filter-len 50
+    
+    ───────────────── Summary ──────────────────
+    Total segments in GFA: 2,354,995
+    ...
+    ╭───────────────────────────────────┬───────────┬───────────┬────────────╮
+    │ Category                          │     Count │     Total │ Percentage │
+    ├───────────────────────────────────┼───────────┼───────────┼────────────┤
+    │ Shared (Core) - Raw               │ 1,162,062 │ 2,354,995 │     49.34% │
+    │ ...                               │       ... │       ... │        ... │
+    ╰───────────────────────────────────┴───────────┴───────────┴────────────╯
 
+*For more details, see the complete documentation for:ref:`core_dispensable_ratio_doc`.*
 
-* For more details, see :ref:`core_dispensable_ratio_doc` in the documentation.
+get_segments_by_depth
+---------------------
 
-get_segment_by_depth
---------------------
-
-List nodes shared between percentages or numbers of individuals
+Lists segments that are shared by a number of samples within a specified range.
 
 .. code-block:: bash
 
-        $ gratools get_segment_by_depth -g Og_cactus.gfa.gz --input_as_number -low 0 -up 2
-        |  INFO     | Parameters: lower=0; upper=2;filter_len=0
-        |  INFO     | Generate CSV file Og_cactus_segment_by_depth_between_0-2_individuals.csv
-        |  INFO     | Number of segments found: 891345 between 0 and 2 individuals
+    $ gratools get_segments_by_depth --gfa Og_cactus.gfa.gz \
+        --input-as-number --lower-bound 0 --upper-bound 2
+    
+    |  INFO     | Parameters: lower=0; upper=2; filter_len=0
+    |  INFO     | Generate CSV file Og_cactus_segment_by_depth_between_0-2_individuals.csv
+    |  INFO     | Number of segments found: 891345 between 0 and 2 individuals
 
-* For more details, see :ref:`get_segment_by_depth_doc` in the documentation.
+*For more details, see the complete documentation for:ref:`get_segments_by_depth_doc`.*
 
 depth_nodes_stat
 ----------------
 
-Display statistics about the node detph
+Displays a table summarizing how many samples share segments (segment depth).
 
 .. code-block:: bash
 
-        $ gratools depth_nodes_stat -g Og_cactus.gfa.gz -f 50 -t 4
+    $ gratools depth_nodes_stat --gfa Og_cactus.gfa.gz --filter-len 50 --threads 4
 
-                               Depth node statistics
-		┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
-		┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
-		┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
-		│ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
-		│ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
-		│ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
-		│ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
-		│ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
-		└───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
+    ────────────────  Summary ────────────────────────────────────────
+    Total segments analyzed: 2,354,995
+    Total segments passing length filter: 210,046 (8.92%)
 
-* For more details, see :ref:`depth_nodes_stat_doc` in the documentation.
+              Node Depth Statistics — Og_cactus (Len ≥ 50bp)
+    ╭───────┬──────────┬────────────┬───────────────────┬────────────╮
+    │ Depth │ Segments │ Percentage │ Filtered Segments │ Filtered % │
+    ├───────┼──────────┼────────────┼───────────────────┼────────────┤
+    │   1   │ 575,292  │   24.43%   │       1,257       │   0.60%    │
+    │   2   │ 316,053  │   13.42%   │       7,345       │   3.50%    │
+    │   3   │ 301,588  │   12.81%   │       5,604       │   2.67%    │
+    │   4   │ 501,321  │   21.29%   │      11,500       │   5.47%    │
+    │   5   │ 660,741  │   28.06%   │      184,340      │   87.76%   │
+    ╰───────┴──────────┴────────────┴───────────────────┴────────────╯
+
+*For more details, see the complete documentation for :ref:`depth_nodes_stat_doc`.*
+
+Typical Workflow
+================
+
+For the best performance, a typical GraTools session follows these steps:
+
+1.  **Index the GFA File:** This is the most important first step. The `index` command parses your GFA file once and creates a set of index files. All subsequent commands will use this index to run much faster.
+
+    .. code-block:: bash
+
+        gratools index --gfa my_graph.gfa.gz
+
+2.  **Explore the Graph Content:** Before diving into analysis, use the "GFA Content Information" commands to understand your data.
+
+    .. code-block:: bash
+
+        # See what samples are in the graph
+        gratools list_samples --gfa my_graph.gfa.gz
+
+        # Get an overview of the graph's properties
+        gratools stats --gfa my_graph.gfa.gz
+
+3.  **Analyze or Extract Data:** Once you have explored the graph, you can run specific analyses or extract subgraphs and sequences.
+
+    .. code-block:: bash
+
+        # Extract a specific region for all samples into a FASTA file
+        gratools get_fasta --gfa my_graph.gfa.gz --sample-query Ref --chrom-query chr1 --all-samples
+
+        # Analyze the core vs. dispensable genome
+        gratools core_dispensable_ratio --gfa my_graph.gfa.gz --input-as-percentage --shared-min 95% --specific-max 5%
 
 Testing GraTools
 ================
 
-To test GraTools, a test dataset is available for download.
+A test dataset is available for download to help you explore GraTools' functionalities.
 
 .. code-block:: bash
 
     # Go to the directory where you want to download data
     # and download the dataset
     wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+    
     # Extract the dataset
     tar -zxvf data-gratools.tar.gz
 
@@ -243,15 +321,15 @@ Once extracted, the following graphs can be used to explore GraTools functionali
 Troubleshooting
 ===============
 
-Solutions to common issues users might encounter.
-If you encounter issues while using GraTools, here are some tips:
-
-- **Installation problems**: Make sure all dependencies are installed by running:
-
-- **Runtime errors**: Check the error log file (`error.log`) in your working directory for detailed information.
+-   **Installation Problems**: Ensure all dependencies, especially `bedtools`, are correctly installed and available in your system's PATH.
+-   **Runtime Errors**: GraTools creates detailed log files in its output directory. Check these logs for specific error messages.
+-   **Index Issues**: If you modify or replace your GFA file, remember to delete the old index directory (e.g., `my_graph.gfa.gz_GraTools_INDEX/`) and run `gratools index` again.
 
 Further Assistance
 ==================
 
-* For more help, refer to the [official documentation](https://..;) or contact support at `...`.
+For more help, please refer to the complete official documentation or open an issue on the project's Git repository.
 
+.. |PythonVersions| image:: https://img.shields.io/pypi/pyversions/gratools
+   :target: https://www.python.org/downloads
+   :alt: Python 3.11+

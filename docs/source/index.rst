@@ -57,7 +57,7 @@ For example, to list the chromosomes per sample in a GFA file
    commands/stats
    commands/list_samples
    commands/list_chr
-   commands/extract_sub_graph
+   commands/extract_subgraph
    commands/get_fasta
    commands/core_dispensable_ratio
    commands/get_segment_by_depth
@@ -71,8 +71,7 @@ For example, to list the chromosomes per sample in a GFA file
    :name: Gratools for developers
    :maxdepth: 4
 
-   module.rst
-
+   module
 
 Indices and tables
 ==================

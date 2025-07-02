@@ -7,6 +7,11 @@ gratools shell_completion
    :depth: 2
    :backlinks: entry
 
+Introduction
+------------
+
+Shell completion is a powerful feature that makes using command-line tools faster and easier. It allows you to auto-complete command names, options, and file paths by pressing the `Tab` key. The `shell_completion` command generates the necessary script to enable this for GraTools in your preferred shell (like Bash or Zsh).
+
 Options
 -------
 
@@ -14,56 +19,88 @@ Options
     from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd, args=["shell_completion"], color='forced')
 
-Usage Examples
---------------
+Setup Instructions
+------------------
 
-**1. Generate the completion script**
+Follow these three steps to enable shell completion.
 
-.. code-block:: bash
+**Step 1: Generate the Completion Script**
 
-        $ gratools shell_completion --shell bash --output ~/
-        Completion script for bash generated: gratools-completion.bash
-        To enable completion, add the following line to your bash configuration file:
-
-        # Add completion for gratools
-        if [ -f "/home/pingouin/gratools-completion.bash" ]; then
-            . "/home/pingouin/gratools-completion.bash"
-        fi
-
-        Then re-source your .bashrc or .zshrc
-
-**2. Add the displayed lines at the end of your shell configuration file.**
-The printed lines must be copied exactly as show and added to the appropriate configuration file for your shell :
-
-- ~/.bashrc for Bash
-
-- ~/.zshrc for Zsh 
-
-
-**Note: You must adapt with your own username and/or adjust the path as necessary.**
-
-**3. Reload your shell configuration file to apply the changes**
-(e.g. bash)
+Run the command, specifying your shell and a location to save the script. Saving it in your home directory is a simple option.
 
 .. code-block:: bash
 
-        source ~/.bashrc
+    $ gratools shell_completion --shell bash --output ~
 
+    Completion script for bash generated: /home/your_user/gratools-completion.bash
+    To enable completion, add the following line to your shell configuration file:
 
-**4. Test the autocompletion with `tab`**
+    # Add completion for gratools
+    if [ -f "/home/your_user/gratools-completion.bash" ]; then
+        . "/home/your_user/gratools-completion.bash"
+    fi
 
-- **to list/complete command names**: Start typing the command and then press tab to complete it
+**Step 2: Configure Your Shell**
+
+Copy the lines provided in the output and paste them at the end of the appropriate configuration file for your shell. Common files are:
+
+*   **Bash:** `~/.bashrc`
+*   **Zsh:** `~/.zshrc`
+*   **macOS (Bash):** You might need to use `~/.bash_profile`
+
+.. admonition:: Important
+    :class: warning
+
+    You must adapt the path `/home/your_user/` to match your own username and the location where you saved the file.
+
+**Step 3: Reload Your Shell Configuration**
+
+For the changes to take effect, either close and reopen your terminal, or "source" your configuration file directly:
 
 .. code-block:: bash
 
-        $ gratools list_
-        list_chr      list_samples
+    # For Bash
+    source ~/.bashrc
 
-- **to list/complete available options**
+    # For Zsh
+    source ~/.zshrc
+
+How to Use Shell Completion
+---------------------------
+
+Once enabled, you can use the `Tab` key to complete different parts of a GraTools command.
+
+**1. Complete Command Names**
+
+Start typing a command and press `Tab` to see possible completions.
 
 .. code-block:: bash
 
-        $ gratools get_fasta --
-        --sample        --start         --samples_list  --gfa           --threads       --log-path
-        --chr           --end           --all           --prefix        --verbosity     --help
+    $ gratools list_
+    list_chr      list_samples
 
+**2. Complete Option Names**
+
+Type a command followed by `--` and press `Tab` to see all available options for that command.
+
+.. code-block:: bash
+
+    $ gratools get_fasta --
+
+    --all-samples             --merge-dist              --output-file-suffix
+    --chrom-query             --num-threads             --sample-query
+    --gfa-file-path           --output-directory        --samples-list
+    --log-path                --start-query             --stop-query
+    --help                    ...
+
+**3. Complete Option Values (e.g., File Paths)**
+
+Completion also works for values, like file paths. This is extremely useful for avoiding typos.
+
+.. code-block:: bash
+
+    # Type this and press Tab
+    $ gratools stats --gfa-file-path ./data-g
+
+    # It will complete to:
+    $ gratools stats --gfa-file-path ./data-gratools/

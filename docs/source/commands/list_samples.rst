@@ -20,17 +20,19 @@ Usage Examples
 
 .. code-block:: bash
 
-    $ gratools list_samples -g Og_cactus.gfa.gz
-      List of
-    Samples in
-    Og_cactus.g
-       fa.gz
-    ┏━━━━━━━━━┓
-    ┃ SAMPLES ┃
-    ┡━━━━━━━━━┩
-    │ CG14    │
-    │ Og20    │
-    │ Og103   │
-    │ Og182   │
-    │ Tog5681 │
-    └─────────┘
+    $ gratools list_samples --gfa Og_cactus.gfa.gz
+    ─────────────────────────────── Summary ────────────────────────────────
+    Total samples in GFA: 5
+       Available
+    Samples in GFA:
+       Og_cactus
+    ╭─────────────╮
+    │ Sample Name │
+    ├─────────────┤
+    │ CG14        │
+    │ Og20        │
+    │ Og103       │
+    │ Og182       │
+    │ Tog5681     │
+    ╰─────────────╯
+

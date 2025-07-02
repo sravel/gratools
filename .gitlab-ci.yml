@@ -3,13 +3,19 @@ image: registry.forge.ird.fr/diade/gratools/podman/gitlab-runner:0.0.2
 
 stages:
   - install
+  - build_index   # Étape dédiée à la création de l'index
   - test
 
 # Global regex variables to easily change trigger messages in one place.
 variables:
   DATA_TEST: "/usr/local/gratools/data-gratools"
-  GFA: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
+  GFA_FILE_PATH: "${DATA_TEST}/Rice/Og_cactus.gfa.gz"
   DIR_OUTPUT: "TEST_CI_GRATOOLS/OUTPUT"
+  INDEX_DIR_SOURCE: "${DATA_TEST}/Rice/Og_cactus_GraTools_INDEX"
+  ARTIFACT_INDEX_PATH: "index_artifact"
+  NUM_THREADS: 6
+  FORCE_ALL_TESTS: 1
+  CAPTURE_SUBPROCESS_OUTPUT: 1
 
 # Prevent the whole pipeline from being launched for a normal push (e.g. README update)
 workflow:
@@ -30,13 +36,13 @@ before_script:
   - "echo 'Branch:' ${CI_COMMIT_REF_NAME}"
   - "echo 'Pipeline source:' ${CI_PIPELINE_SOURCE}"
   - "python3 -m pip install pytest"
-  - "gratools --version 2>/dev/null || python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
+  - "gratools --version 2>/dev/null || python3 -m pip install GraTools[dev]@git+https://forge.ird.fr/diade/gratools.git@$CI_COMMIT_REF_NAME"
   - "echo 'Installation de GraTools :'"
   - "python3 -c \"import gratools; print('GraTools is installed in:', gratools.__file__)\""
   - "export GRATOOLS_PATH=$(python3 -c \"import gratools, os; print(os.path.dirname(gratools.__file__))\")"
-  - "export MD5_DIR=${GRATOOLS_PATH}/tests/md5sum_tests/"
+  - "export MD5_REFERENCE_DIR=${GRATOOLS_PATH}/tests/md5sum_tests/"
   - "echo 'GraTools installation directory:' $GRATOOLS_PATH"
-  - "echo 'MD5 directory:' $MD5_DIR"
+  - "echo 'MD5 directory:' $MD5_REFERENCE_DIR"
 
 ####################################
 # Common rule anchors for all jobs
@@ -98,8 +104,13 @@ quick_tests:
   stage: test
   variables:
     FORCE_TEST: 0
+  needs:
+    # NOUVEAU: Dépend du job 'index' et récupère ses artifacts
+    - job: index
+      artifacts: true
   script:
-    - echo "Running all tests..."
+    - echo "Running all tests using the pre-built index..."
+    - ls -lR ${INDEX_DIR} # Vérification que les artifacts sont bien là
     - pytest ${GRATOOLS_PATH}/tests/all_test.py
   rules:
     - *quick_tests_rules
@@ -111,21 +122,57 @@ quick_tests:
 .template_gratools_test:
   stage: test
   needs:
-    - install
+    - job: index
+      artifacts: true
   artifacts:
+    # Cet artifact n'est généré qu'en cas d'échec, pour le débogage.
+    # Le nom est dynamique grâce à la variable $COMMAND_BASE.
+    # Le script python `all_test.py` gère lui-même la création de ce dossier d'artefacts d'échec.
     paths:
-      - ${CI_PROJECT_DIR}/artifacts
-    expire_in: 20 days
+      # MODIFIÉ: Le chemin est corrigé pour correspondre à ce que le script python fait
+      - ${CI_PROJECT_DIR}/test_artifacts/${COMMAND_BASE}/
+    expire_in: 10 days
     when: on_failure
   script:
+    - echo "Artifacts from 'index' job restored."
+    - echo "Listing restored artifacts:"
+    - ls -lR ${ARTIFACT_INDEX_PATH}
+    - echo "Creating a symbolic link to trick the test script."
+    # Crée les dossiers parents du chemin attendu par le script, au cas où ils n'existeraient pas
+    - mkdir -p $(dirname ${INDEX_DIR_SOURCE})
+    # Crée un lien symbolique de l'emplacement attendu vers l'emplacement réel de l'artifact
+    - ln -s ${CI_PROJECT_DIR}/${ARTIFACT_INDEX_PATH}/$(basename ${INDEX_DIR_SOURCE}) ${INDEX_DIR_SOURCE}
+    - echo "Symbolic link created. Now running test for $COMMAND_BASE..."
     - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k $COMMAND_BASE"
 
 index:
-  extends: .template_gratools_test
-  variables:
-    COMMAND_BASE: "index"
+  stage: build_index
+  needs:
+    - install
+  script:
+    - echo "Generating GraTools index..."
+    # Ce script doit générer les fichiers d'index dans le répertoire ${DIR_OUTPUT}
+    - "pytest ${GRATOOLS_PATH}/tests/all_test.py -k 'index'"
+    - echo "Index generation complete. Moving it into the project directory for artifact creation."
+    # Crée le répertoire qui contiendra l'artifact
+    - mkdir -p ${ARTIFACT_INDEX_PATH}
+    # Déplace le répertoire de l'index généré vers notre répertoire d'artifact
+    - mv ${INDEX_DIR_SOURCE} ${ARTIFACT_INDEX_PATH}/
+    - echo "Index moved to ${CI_PROJECT_DIR}/${ARTIFACT_INDEX_PATH}/"
+    - ls -lR ${ARTIFACT_INDEX_PATH}
+  artifacts:
+    # On sauvegarde le contenu du répertoire de sortie
+    paths:
+      - ${ARTIFACT_INDEX_PATH}/
+    # On ne veut garder l'artifact que si le job réussit
+    when: on_success
+    expire_in: 1 day # L'artifact sera supprimé après 1 jour
   rules:
-    - *individual_test_rules
+    # MODIFIÉ: Les règles sont simplifiées car il ne doit pas être désactivé par 'quick_tests'
+    - *mr_rule
+    - *test_rule
+    - *web_rule
+    - when: never
 
 list_samples:
   extends: .template_gratools_test
@@ -141,10 +188,10 @@ list_chr_and_full:
   rules:
     - *individual_test_rules
 
-extract_sub_graph:
+extract_subgraph:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "extract_sub_graph"
+    COMMAND_BASE: "extract_subgraph"
   rules:
     - *individual_test_rules
 
@@ -169,9 +216,16 @@ depth_nodes_stat:
   rules:
     - *individual_test_rules
 
-get_segment_by_depth:
+get_segments_by_depth:
   extends: .template_gratools_test
   variables:
-    COMMAND_BASE: "get_segment_by_depth"
+    COMMAND_BASE: "get_segments_by_depth"
+  rules:
+    - *individual_test_rules
+
+specific_groups_sample:
+  extends: .template_gratools_test
+  variables:
+    COMMAND_BASE: "specific_groups_sample"
   rules:
     - *individual_test_rules

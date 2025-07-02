@@ -20,29 +20,35 @@ Usage Examples
 Display statistics about the node depth
 .......................................
 
+This command analyzes how many samples share each segment (node) in the graph and presents a summary table.
+
 .. code-block:: bash
 
-        $ gratools depth_nodes_stat -g Og_cactus.gfa.gz -f 50 -t 4
+    $ gratools depth_nodes_stat --gfa Og_cactus.gfa.gz --filter-len 50 --threads 4
 
-                               Depth node statistics
-		┏━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
-		┃ Segment_depth ┃ Segments ┃ Percentage ┃ Filtered_segments ┃ Filtered_Percentage ┃
-		┡━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
-		│ 1             │ 575292   │ 24.43      │       1257        │        0.60         │
-		│ 2             │ 316053   │ 13.42      │       7345        │        3.50         │
-		│ 3             │ 301588   │ 12.81      │       5604        │        2.67         │
-		│ 4             │ 501321   │ 21.29      │       11500       │        5.47         │
-		│ 5             │ 660741   │ 28.06      │      184340       │        87.76        │
-		└───────────────┴──────────┴────────────┴───────────────────┴─────────────────────┘
+    ────────────────  Summary ────────────────────────────────────────
+    Total segments analyzed: 2,354,995
+    Total segments passing length filter: 210,046 (8.92%)
 
-.. admonition:: Columns explanation
+              Node Depth Statistics — Og_cactus (Len ≥ 50bp)
+    ╭───────┬──────────┬────────────┬───────────────────┬────────────╮
+    │ Depth │ Segments │ Percentage │ Filtered Segments │ Filtered % │
+    ├───────┼──────────┼────────────┼───────────────────┼────────────┤
+    │   1   │ 575,292  │   24.43%   │       1,257       │   0.60%    │
+    │   2   │ 316,053  │   13.42%   │       7,345       │   3.50%    │
+    │   3   │ 301,588  │   12.81%   │       5,604       │   2.67%    │
+    │   4   │ 501,321  │   21.29%   │      11,500       │   5.47%    │
+    │   5   │ 660,741  │   28.06%   │      184,340      │   87.76%   │
+    ╰───────┴──────────┴────────────┴───────────────────┴────────────╯
 
-    1. **Segment_depth** is the depth of the nodes described in the corresponding columns. For example, line 1 describes nodes that only 1 individual passes through.
-    2. **Segments** is a number of segments
-    3. **Percentage** is a percentage of segments based on the total number of segments.
-    4. **Filtered_Segments** is a number of segments longer than the filter specified by the user.
-    5. **Filtered_Percentage** is a percentage of segment longer than the filter specified by the user based on the total number of segments.
+.. admonition:: Columns Explanation
 
-.. admonition:: Filter option
+    1.  **Depth**: The number of unique samples that a segment is found in. For example, a depth of `1` means the segment is private to a single sample.
+    2.  **Segments**: The total count of segments at that specific depth.
+    3.  **Percentage**: The proportion of segments at this depth relative to the **total number of segments** in the GFA.
+    4.  **Filtered Segments**: The count of segments at this depth that are longer than the size specified by the ``--filter-len`` option.
+    5.  **Filtered %**: The proportion of filtered segments at this depth relative to the **total number of filtered segments** (shown in the summary header).
 
-    The ``--filter_len`` (``-f``) is an integer used for the last two columns of the results table. The example above present a filter of 50 wich mean that the Filtered_Segments and Filtered_Percentage are about segments of 50 base or more.
+.. admonition:: Filter Option
+
+    The ``--filter-len`` (or ``-fl``) option takes an integer value. This value is used to populate the **Filtered Segments** and **Filtered %** columns. In the example above, a filter of `50` was used, meaning these columns only account for segments that are 50 base pairs or longer.
