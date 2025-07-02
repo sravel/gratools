@@ -134,6 +134,8 @@ class Gratools:
         SubGraph object for the primary query sample. Initialized in `extract_sub_graph`.
     _cached_chromosome_data : Optional[pd.DataFrame] # Attribute for caching chromosome data
         Internal cache for data read from `samples_chrom_path` to avoid redundant parsing.
+    disable_progress_flag: Optional[bool]
+        Flag to control progress bar visibility. Defaults to False.
     """
     gfa_path: Path
     threads: int = 1
@@ -158,6 +160,7 @@ class Gratools:
     meta: Dict[str, Any] = field(default_factory=dict, repr=False)
     index_links: bool = False  # Passed to GFA class
     debug: bool = False
+    disable_progress_flag: bool = False
 
     # Attributes initialized in post_init or later methods
     index_path: Optional[Path] = field(init=False, default=None)
@@ -175,6 +178,8 @@ class Gratools:
         self._setup_paths()
         self._configure_logging()  # Configure logger early
         self._log_initial_info()
+        self.disable_progress_flag = self.meta.get("disable_progress_flag", False)
+        self.logger.info("Progress bar is " + ("disabled" if self.disable_progress_flag else "enabled") + f".")
 
         self._check_dependencies_and_index()  # This might call GFA() which uses logger
         self._read_samples_chrom_data()
@@ -191,6 +196,10 @@ class Gratools:
                 self.logger.info(f"Output file suffix set to: '{self.suffix}'")
             else:  # Should not happen if _configure_logging was successful
                 print("CRITICAL: Logger not initialized before suffix finalization.", file=sys.stderr)
+
+
+
+
 
     def _derive_gfa_name_and_type(self) -> None:
         """Derives GFA name and detects if it's gzipped from gfa_path."""
@@ -528,10 +537,11 @@ class Gratools:
                 missing_or_empty_files.append(f"{name} ('{path}') - not a directory or missing")
 
         if missing_or_empty_files:
+            files_txt = '\n- '.join(missing_or_empty_files)
             self.logger.warning(
-                f"GraTools index directory '{self.index_path.name}' is incomplete. Missing/empty files/dirs: "
-                f"{'; '.join(missing_or_empty_files)}. "
-                "Attempting to regenerate by re-parsing GFA."
+                f"GraTools index directory '{self.index_path.name}' is incomplete. Missing/empty files/dirs:\n- "
+                f"{files_txt}. "
+                "\nAttempting to regenerate by re-parsing GFA."
             )
             try:
                 self.logger.info(f"Cleaning up potentially corrupted index directory: '{self.index_path}'")
@@ -554,7 +564,8 @@ class Gratools:
                 gfa_path=self.gfa_path,
                 threads=self.threads,  # Pass effective threads
                 index_links=self.index_links,  # Control link indexing
-                logger=self.logger  # Pass down the configured logger
+                logger=self.logger,  # Pass down the configured logger
+                disable_progress_flag=self.disable_progress_flag  # Pass down progress bar control
             )
             # At this point, GFA.__post_init__ -> GFA.run() has completed.
             self.logger.info(f"GFA parsing and indexing completed successfully. Index at: '{self.index_path}'")
