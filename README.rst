@@ -17,26 +17,28 @@ With multi-threading support and flexible logging capabilities, Gratools is an e
 GraTools has been developed by IRD and CIRAD, as part of a collaboration between the PANEEC/DIADE and PHIM research teams.
 
 .. image:: ./docs/source/_static/paneec_small.png
+   :target: https://paneec.fr/
 
 .. image:: ./docs/source/_static/ird_small.png
+   :target: https://www.ird.fr/
 
-.. image:: ./docs/source/_static/cirad_small.png
-
+.. image:: ./docs/source/_static/cirad_small.jpg
+   :target: https://www.cirad.fr/
 
 Documentation
-============
+=============
 
 https://gratools.readthedocs.io/en/latest/
 
 
 Install GraTools
-============
+================
 
 GraTools can be installed like any standard Python package.
 For a quick start, please refer to the `quick start guide <https://gratools.readthedocs.io/en/latest/quick_start.html#>`_ in the official documentation.
 
 Using GraTools
-=================
+==============
 
 
 Gratools is composed of multiple commands that can be used with the following syntax:
@@ -64,7 +66,7 @@ For more details, refer to the `quick start guide <https://gratools.readthedocs.
 
 
 Test GraTools with a GFA file
--------------
+-----------------------------
 
 .. code-block:: bash
 
@@ -73,12 +75,12 @@ Test GraTools with a GFA file
 
 
 Discovering GraSuite
-========
+====================
 
-.. image:: https://forge.ird.fr/diade/GraSuite/-/raw/main/img/grasuite.png
-   :width: 200px
-   :align: center
-
+.. image:: ./docs/source/_static/grasuite.png
+   :target: https://forge.ird.fr/diade/GraSuite
+   :align: left
+   :alt: GraTools Logo
 
 GraTools is one of the tools in `GraSuite <https://forge.ird.fr/diade/GraSuite>`_, a comprehensive ecosystem of tools for working with GFA pangenome graphs — from creation to analysis and visualization.
 
@@ -106,7 +108,7 @@ Authors
 Thanks
 ======
 
-* Cécile Triay for the logo. 
+* Cécile Triay for the logo.
 * the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
 
 License
@@ -117,14 +119,8 @@ Licensed under GLPLv3.
 Intellectual property belongs to `IRD <https://www.ird.fr>`_ , `CIRAD <https://www.cirad.fr/>`_ and previously cited authors.
 
 
-
 .. |PyPI pyversions| image:: https://img.shields.io/pypi/pyversions/gratools.svg
    :target: https://pypi.python.org/pypi/gratools/
-
-
-.. |readthedocs| image:: https://pbs.twimg.com/media/E5oBxcRXoAEBSp1.png
-   :target: https://gratools.readthedocs.io/en/latest
-   :width: 400px
 
 .. |Downloads| image:: https://img.shields.io/pypi/dm/gratools?color=orange&logo=gratools-pypi
    :target: https://pypi.org/project/gratools
