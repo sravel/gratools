@@ -1,9 +1,9 @@
 .. _quick_start_guide:
 
 
-Welcome to the Quick Start Guide for Gratools! This comprehensive guide is designed to help you get up and running with Gratools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using Gratools for your projects.
+Welcome to the Quick Start Guide for GraTools! This comprehensive guide is designed to help you get up and running with GraTools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using GraTools for your projects.
 
-This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
+This guide will help you quickly get started with GraTools. Follow the steps below to install, configure, and begin using GraTools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
 
 
 Install GraTools
@@ -15,7 +15,7 @@ Ensure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>
 Install the lastest release from PyPI  - RECOMMENDED
 ----------------------------------------------------
 
-Install the latest release of Gratools package using pip
+Install the latest release of GraTools package using pip
 
    .. code-block:: bash
 
@@ -52,7 +52,7 @@ Getting Command List and Help
 To get a list of available commands and their descriptions, simply type `gratools --help` in your terminal. This will display all the commands you can use with GraTools.
 
 .. click:run::
-    from gratools.main import main_command as gratools_cmd
+    from GraTools.main import main_command as gratools_cmd
     invoke(gratools_cmd, color='forced')
 
 Using GraTools
@@ -80,7 +80,7 @@ Calculates and displays dozens of statistics about the graph's structure and con
     │ ...                      │ ...       │
     ╰──────────────────────────┴───────────╯
 
-*For more details, see the complete documentation for :ref:`stats_doc`.*
+*For more details, see the complete documentation for :ref:`stats`.*
 
 list_samples
 ------------

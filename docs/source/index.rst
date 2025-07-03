@@ -12,14 +12,14 @@ GraTools: a powerful tool for analyzing pangenome graphs
 What's GraTools ?
 -----------------
 
-GraTools offered  **a set of commands for analyzing and handling pangenome graphs quickly, whatever the model' and therefore the size
+GraTools offered  **a set of commands for analyzing and handling pangenome graphs quickly, whatever the model and therefore the size
 and the complexity of the GFA file.**
 
 For example, GraTools allows to extract sequences or subgraphs, convert graphs into FASTA sequences, and identify shared and specific nodes across samples.
-It also provides essential statistics for chromosomes and samples data.
-With multi-threading support and flexible logging capabilities, Gratools is an efficient solution for pangenome graph analysis.
+Additionally, it provides essential statistics for chromosomes and samples data.
+With multi-threading support and flexible logging capabilities, GraTools is an efficient solution for pangenome graph analysis.
 
-Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
+Gratools has been developed by IRD and CIRAD, , as part of a collaboration between the PANEEC/DIADE and PHIM research teams.
 
 .. toctree::
    :caption: Quick Start Guide
@@ -28,23 +28,23 @@ Gratools is developed at IRD and CIRAD within the PANEEC/DIADE and PHIM teams.
 
    quick_start.rst
 
-This quick start guide for Gratools will help you get up and running with Gratools in no time.
+This quick start guide for GraTools will help you get up and running with GraTools in no time.
 
 
 How to use GraTools commands ?
 ------------------------------
 
-Gratools is composed of multiple commands that can be invoked according the following syntax:
+GraTools is composed of multiple commands that can be invoked according the following syntax:
 
 .. code-block:: bash
 
-   gratools [command] [options]
+   GraTools [command] [options]
 
 For example, to list the chromosomes per sample in a GFA file
 
 .. code-block:: bash
 
-   gratools show_chr --gfa graph.gfa --full
+   GraTools show_chr --gfa graph.gfa --full
 
 
 .. toctree::
@@ -67,8 +67,8 @@ For example, to list the chromosomes per sample in a GFA file
 
 
 .. toctree::
-   :caption: Gratools for developers
-   :name: Gratools for developers
+   :caption: GraTools for developers
+   :name: GraTools for developers
    :maxdepth: 4
 
    module
@@ -85,7 +85,7 @@ Indices and tables
 License
 =======
 
-GraTools is freely avalaible under a GLPL license (Version 3).
+GraTools is freely available under the [GNU General Public License, version 3 (GPLv3)](https://www.gnu.org/licenses/gpl-3.0.en.html).
 
 Intellectual property belongs to `IRD <https://www.ird.fr>`_ , `CIRAD <https://www.cirad.fr/>`_ and previously cited authors.
 
@@ -105,7 +105,7 @@ Acknowledgments
 Thanks to Cécile Triay for the logo. Thanks to the  `i-trop plateform <https://bioinfo.ird.fr>`_, especially Ndomassi Tando, for the support.
 
 
-Mailing list
+Contact
 ============
 
-If you have questions, requests, or bugs to report, please email to the gratools mailing list
+If you have questions, requests, or bug reports, please contact to the GraTools mailing list : [gratools@ird.fr](mailto:gratools@ird.fr)
