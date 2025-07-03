@@ -17,14 +17,14 @@ from .useful_function import CustomCommand, validate_percentage_or_int
 @command(
     "core_dispensable_ratio",
     cls=CustomCommand,
-    short_help="Calculates and displays the ratio of core and dispensable segments.",
+    short_help="Computes and displays the ratio of core and dispensable segments.",
     help="""
     This command analyzes segments in the GFA to determine the ratio of core segments
-    (shared by a significant proportion of samples) versus dispensable segments
+    (shared by almost all samples) versus the dispensable ones
     (present in a smaller subset of samples). The thresholds for defining 'core'
-    and 'dispensable' can be specified as absolute numbers of samples or as percentages
-    of the total number of samples in the GFA. A length filter can also be applied.
-    Results are displayed in the console and saved to a CSV file.
+    and 'dispensable' can be specified as an absolute number of samples or as a percentage
+    of the total number of samples embedded in the GFA. A filter on segment length can also be applied.
+    Results are displayed in the terminal and saved to a CSV file.
     This command relies on a pre-existing GraTools index of the input GFA.
 
     For more details, see the full documentation:
@@ -47,14 +47,14 @@ from .useful_function import CustomCommand, validate_percentage_or_int
         "-sm",  # Short option
         callback=validate_percentage_or_int,  # Your custom validator
         required=True,  # This threshold is essential for the analysis
-        help="Minimum number/percentage of samples for a segment to be 'core'.",
+        help="Minimal number/percentage of samples embedded in for a segment to be 'core'.",
     ),
     option(
         "--specific-max",
         "-spm",  # Short option (changed from -sp to avoid conflict if other commands use it)
         callback=validate_percentage_or_int,
         required=True,  # This threshold is essential for the analysis
-        help="Maximum number/percentage of samples for a segment to be 'dispensable'.",
+        help="Maximal number/percentage of samples embedded in for a segment to be 'dispensable'.",
     ),
     option(
         "--filter-len",
@@ -62,14 +62,14 @@ from .useful_function import CustomCommand, validate_percentage_or_int
         type=int,
         default=0,  # Default to 0 (no length filtering)
         show_default=True,
-        help="Minimum segment length (bp) to include in filtered analysis. 0 means no length filter.",
+        help="Minimal segment length (bp) to be included in the analysis. A value of 0 means no length filter.",
     ),
 )
 @common_options_decorator  # Global options like verbosity, log_path
 @click.pass_context
 def core_dispensable_ratio_command(ctx: click.Context, **kwargs: Any) -> None:
     """
-    CLI command to calculate and display the ratio of core and dispensable segments.
+    CLI command to compute and display the ratio of core and dispensable segments.
 
     Args:
         ctx (click.Context): The Click context object.
@@ -96,14 +96,14 @@ def core_dispensable_ratio_command(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "depth_nodes_stat",
     cls=CustomCommand,
-    short_help="Displays statistics about segment depth (sharing across samples).",
+    short_help="Displays various statistics about segment depth (number of embedded samples).",
     help="""
-    This command analyzes how segments are shared across different samples by
+    This command computes how segments are shared across different samples by
     calculating the 'depth' of each segment (i.e., the number of unique samples
-    it is found in). It outputs a table showing the count of segments for each
+    encompassing it). It outputs a table showing the count of segments for each
     depth level. An optional length filter can be applied to consider only segments
     above a certain size for a 'filtered' count.
-    Results are displayed in the console and saved to a CSV file.
+    Results are displayed in the terminal and saved to a CSV file.
     This command relies on a pre-existing GraTools index.
 
     For more details, see the full documentation:
@@ -120,7 +120,7 @@ def core_dispensable_ratio_command(ctx: click.Context, **kwargs: Any) -> None:
         type=int,
         default=0,
         show_default=True,
-        help="Minimum segment length (bp) for 'filtered' depth counts. 0 means no length filter.",
+        help="Minimal segment length (bp) to be considered in the depth count. A value of 0 means no length filter.",
     ),
 )
 @common_options_decorator
@@ -154,10 +154,11 @@ def depth_nodes_stat_command(ctx: click.Context, **kwargs: Any) -> None:
     short_help="Identifies segments shared by or specific to defined sample groups.",
     help="""
     This command compares segments between two (optional) groups of samples (A and B),
-    both defined by providing files listing sample names. It identifies:
+    both defined by providing files listing sample. It identifies:
     1. Segments shared by ALL samples in group A.
     2. Segments specific to group A (i.e., present in ALL of A and ABSENT from ALL of B).
-    An optional length filter can be applied. Results are logged to the console.
+    An optional length filter can be applied to consider only segment for a minimal length. 
+    Results are logged to the terminal and saved in a CSV file.
     This command relies on a pre-existing GraTools index.
 
     For more details, see the full documentation:
@@ -235,16 +236,18 @@ def specific_groups_sample_command(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "get_segments_by_depth",
     cls=CustomCommand,
-    short_help="Lists segments within a specified depth range (sample sharing).",
+    short_help="Lists segments within a specified depth range (number of encompassing samples).",
     help="""
-    This command generates a list of segments (nodes) that are shared by a number
-    of samples falling within a specified range. The range can be defined by
-    absolute numbers of individuals or by percentages of the total GFA samples.
-    For example, using percentages: --input-as-percentage --lower-bound 90 --upper-bound 100
-    would list core segments. Using numbers: --input-as-number --lower-bound 0 --upper-bound 2
-    would list segments found in 0, 1, or 2 individuals.
-    An optional length filter can be applied. Output can be to console or a CSV file.
-    Relies on a pre-existing GraTools index.
+    This command generates a list of segments (also called nodes) that are shared by a given range of 
+    samples (number). This range can be defined as an
+    absolute number of individuals or through a percentage of the total embedded GFA samples.
+    For instance, when providing as a percentage: --input-as-percentage --lower-bound 90 --upper-bound 100
+    will list core segments. 
+    When providing absolute numbers e.g.: --input-as-number --lower-bound 0 --upper-bound 2
+    will list segments found in none, 1, or 2 individuals.
+    An optional length filter can be applied to remove segment of a size lower than the filter. 
+    Output will be sent to the terminal or a CSV file if specified.
+    This function relies on a pre-existing GraTools index.
 
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/get_segments_by_depth.html
@@ -281,7 +284,7 @@ def specific_groups_sample_command(ctx: click.Context, **kwargs: Any) -> None:
         type=int,
         default=0,
         show_default=True,
-        help="Minimum segment length (bp) to consider. 0 means no length filter.",
+        help="Minimum segment length (bp) to be considered. A value of 0 means no length filter.",
     ),
     option(
         "--save-to-file/--display-to-terminal",

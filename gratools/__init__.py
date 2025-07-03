@@ -35,7 +35,8 @@ Welcome to GraTools version: '{__version__}'
   ...[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green]|       |..[bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_yellow]G[/bright_yellow]...[bright_green]C[/bright_green]...[bright_green]C[/bright_green][bright_yellow]G[/bright_yellow]...[bright_blue]T[/bright_blue]....[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_yellow]G[/bright_yellow]..'..[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green].|            |...
         \..[bright_green]C[/bright_green]../      \.............../            \...[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_red]A[/bright_red].../[/bright_cyan]
  
-Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]
+Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]\
+Gratools is a part of the GraSuite: https://forge.ird.fr/diade/GraSuite[/bright_red]\
 """
 
 __all__ = [
