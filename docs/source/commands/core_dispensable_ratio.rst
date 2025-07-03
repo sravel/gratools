@@ -60,10 +60,13 @@ Illustrated Example
     1. **The `shared-min` and `specific-max` options:** The ``--shared-min`` (``-sm``) and ``--specific-max`` (``-spm``) options specify the number of samples a segment must be found in to be considered part of the "core" or "dispensable" genome, respectively.
 
     2. **Input mode:** The user must specify whether the thresholds are absolute numbers or percentages.
+
       - With ``--input-as-percentage``, the user can specify ``--shared-min 90%`` and ``--specific-max 10%``. Segments present in 90% or more of the samples will be considered "core," and those in 10% or less will be considered "dispensable."
+
       - With ``--input-as-number``, the user specifies the exact number of samples.
 
     3. **Example:** For the command ``gratools core_dispensable_ratio --input-as-number --specific-max 2 --shared-min 4``, the minimum number of samples for a segment to be "core" is 4, and the maximum number of samples for it to be "dispensable" is 2.
+
       .. image:: ../png_files/core_dispensable_ratio_diagram.png
         :width: 500
         :alt: Core_dispensable_ratio command example

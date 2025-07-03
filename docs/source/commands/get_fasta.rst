@@ -53,7 +53,7 @@ This command uses the same region defined by `CG14`'s coordinates but extracts t
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
 Extracting sequences for a list of samples provided in a file
-............................................................
+.............................................................
 
 Here, we provide a file containing a list of sample names to extract using the `--samples-list` option.
 
