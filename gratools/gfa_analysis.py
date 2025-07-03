@@ -17,7 +17,7 @@ from .useful_function import CustomCommand, validate_percentage_or_int
 @command(
     "core_dispensable_ratio",
     cls=CustomCommand,
-    short_help="Computes and displays the ratio of core and dispensable segments.",
+    short_help="Compute and display the ratio of core and dispensable segments.",
     help="""
     This command analyzes segments in the GFA to determine the ratio of core segments
     (shared by almost all samples) versus the dispensable ones
@@ -96,7 +96,7 @@ def core_dispensable_ratio_command(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "depth_nodes_stat",
     cls=CustomCommand,
-    short_help="Displays various statistics about segment depth (number of embedded samples).",
+    short_help="Display various statistics about segment depth (number of embedded samples).",
     help="""
     This command computes how segments are shared across different samples by
     calculating the 'depth' of each segment (i.e., the number of unique samples
@@ -151,7 +151,7 @@ def depth_nodes_stat_command(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "specific_groups_sample",
     cls=CustomCommand,
-    short_help="Identifies segments shared by or specific to defined sample groups.",
+    short_help="Identify segments shared by or specific to defined sample groups.",
     help="""
     This command compares segments between two (optional) groups of samples (A and B),
     both defined by providing files listing sample. It identifies:
@@ -236,7 +236,7 @@ def specific_groups_sample_command(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "get_segments_by_depth",
     cls=CustomCommand,
-    short_help="Lists segments within a specified depth range (number of encompassing samples).",
+    short_help="List segments within a specified depth range (number of encompassing samples).",
     help="""
     This command generates a list of segments (also called nodes) that are shared by a given range of 
     samples (number). This range can be defined as an
