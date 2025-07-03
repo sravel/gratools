@@ -1,40 +1,37 @@
 .. _quick_start_guide:
 
 
-Welcome to the Quick Start Guide for GraTools! This comprehensive guide is designed to help you get up and running with GraTools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using GraTools for your projects.
+Welcome to the Quick Start Guide for GraTools!
 
-This guide will help you quickly get started with GraTools. Follow the steps below to install, configure, and begin using GraTools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
+This guide will help you quickly install, configure and start using GraTools.
 
 
 Install GraTools
 ================
 
-To install GraTools, follow these steps:
-Ensure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>`_ installed and available in your system's PATH.
+Make sure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>`_ , installed and accessible from the command line.
 
-Install the lastest release from PyPI  - RECOMMENDED
-----------------------------------------------------
+Install the lastest GraTools release (Recommended)
+--------------------------------------------------
 
-Install the latest release of GraTools package using pip
+Install the latest release from PyPi using `pip`
 
    .. code-block:: bash
 
-    # python3 -m pip install -U pip setuptools build # need if you have old version
+    # Update pip and build tools if needed
+    python3 -m pip install -U pip setuptools build
     python3 -m pip install gratools
 
-Install the development version directly from the github repository
--------------------------------------------------------------------
+Install the development version from github
+--------------------------------------------
 
-You can test new futures not yet included in the latest release !
-
-.. warning::
-   Caution, still in development mode
+You can test new futures not yet available in the latest release :
 
 .. code-block:: bash
 
    python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@main
 
-You can replace `main` with the name of the Git branch you are testing
+Replace `main` with the name of the branch you want to test, if needed.
 
 
 Verify the installation
@@ -46,10 +43,10 @@ Verify the installation
     gratools --help
 
 
-Getting Command List and Help
-=============================
+Command List and Help
+=====================
 
-To get a list of available commands and their descriptions, simply type `gratools --help` in your terminal. This will display all the commands you can use with GraTools.
+To see all available commands and their descriptions, simply type `gratools --help`.
 
 .. click:run::
     from GraTools.main import main_command as gratools_cmd

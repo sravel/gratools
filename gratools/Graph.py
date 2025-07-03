@@ -909,8 +909,8 @@ class AsyncGfaDatabase:
 
         Args:
             links : List of tuples, each representing a link:
-                    (seg_id_1, orient_seg_1, orient_key_seg_1,
-                     seg_id_2, orient_seg_2, orient_key_seg_2).
+                (seg_id_1, orient_seg_1, orient_key_seg_1,
+                seg_id_2, orient_seg_2, orient_key_seg_2).
         """
         if not self._conn or (self._sql_task and self._sql_task.done()):
             await self.connect()  # Will also restart task if needed and done
@@ -3332,8 +3332,7 @@ class GratoolsBam:
 
         This function performs two main steps:
         1. Scans the BAM file to identify segments that meet the specified depth and length criteria.
-        2. For those segments, it efficiently queries the relevant BED files to find their
-           exact genomic coordinates (chromosome, start, end).
+        2. For those segments, it efficiently queries the relevant BED files to find their exact genomic coordinates (chromosome, start, end).
 
         Parameters
         ----------

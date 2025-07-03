@@ -1,3 +1,11 @@
+"""
+Main package module for gratools.
+
+:no-index:
+
+Contains core classes and functions for GraTools.
+"""
+
 from importlib.metadata import version
 from gratools.Graph import AsyncGfaDatabase, SubGraph, GFA, GratoolsBam
 from gratools.logger_config import ThreadedRichHandler, configure_logger, update_logger_file_suffix

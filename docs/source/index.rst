@@ -62,7 +62,7 @@ For example, to list the chromosomes per sample in a GFA file
    commands/core_dispensable_ratio
    commands/get_segment_by_depth
    commands/depth_nodes_stat
-   commands/specific_and_shared_segments
+   commands/specific_groups_sample
    commands/shell_completion
 
 
