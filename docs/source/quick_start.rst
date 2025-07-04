@@ -49,7 +49,7 @@ Command List and Help
 To see all available commands and their descriptions, simply type `gratools --help`.
 
 .. click:run::
-    from GraTools.main import main_command as gratools_cmd
+    from gratools.main import main_command as gratools_cmd
     invoke(gratools_cmd, color='forced')
 
 Using GraTools
