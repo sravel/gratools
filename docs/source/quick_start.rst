@@ -69,23 +69,23 @@ Compute a range of statistics on the graph structure, such as segment counts, li
 
     --- GFA Statistics for: Og_cactus ---
            Graph Overview Statistics
-╭─────────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────╮
-│ Category                │ Metric                                                      │ Value                 │
-├─────────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────┤
-│ Graph Overview          │ GFA File Name                                               │ NewRiceGraph_MGC      │
-│ Graph Overview          │ GFA Version                                                 │ 1.1                   │
-│ Graph Overview          │ Total Segments (S lines)                                    │ 26,461,214            │
-│ Graph Overview          │ Total Links (L lines)                                       │ 36,276,920            │
-│ Graph Overview          │ Total Walks (W lines)                                       │ 743                   │
-│ Graph Overview          │ Unique Samples in Walks                                     │ 13                    │
-│ Segment Statistics      │ Total Segment Length (bp)                                   │ 858,417,045           │
-│ Segment Statistics      │ Average Segment Length (bp)                                 │ 32.44                 │
-│ Segment Statistics      │ Median Segment Length (bp)                                  │ 1.00                  │
-│ Segment Statistics      │ Avg Length of Top 5% Longest Segments (bp)                  │ 508.68                │
-│ Segment Statistics      │ Median Length of Top 5% Longest Segments (bp)               │ 155.00                │
-│ Segment Statistics      │ Segment Length Distribution                                 │ 0-499bp: 26325942,    │
-│ ...                     │ ...                                                         │ ...                   │
-╰─────────────────────────┴─────────────────────────────────────────────────────────────┴───────────────────────╯
+    ╭─────────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────╮
+    │ Category                │ Metric                                                      │ Value                 │
+    ├─────────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────┤
+    │ Graph Overview          │ GFA File Name                                               │ NewRiceGraph_MGC      │
+    │ Graph Overview          │ GFA Version                                                 │ 1.1                   │
+    │ Graph Overview          │ Total Segments (S lines)                                    │ 26,461,214            │
+    │ Graph Overview          │ Total Links (L lines)                                       │ 36,276,920            │
+    │ Graph Overview          │ Total Walks (W lines)                                       │ 743                   │
+    │ Graph Overview          │ Unique Samples in Walks                                     │ 13                    │
+    │ Segment Statistics      │ Total Segment Length (bp)                                   │ 858,417,045           │
+    │ Segment Statistics      │ Average Segment Length (bp)                                 │ 32.44                 │
+    │ Segment Statistics      │ Median Segment Length (bp)                                  │ 1.00                  │
+    │ Segment Statistics      │ Avg Length of Top 5% Longest Segments (bp)                  │ 508.68                │
+    │ Segment Statistics      │ Median Length of Top 5% Longest Segments (bp)               │ 155.00                │
+    │ Segment Statistics      │ Segment Length Distribution                                 │ 0-499bp: 26325942,    │
+    │ ...                     │ ...                                                         │ ...                   │
+    ╰─────────────────────────┴─────────────────────────────────────────────────────────────┴───────────────────────╯
 
 *For more details, see the complete documentation for :ref:`stats`.*
 
