@@ -61,28 +61,38 @@ Each subsection includes a brief description and an example command to help you 
 stats
 -----
 
-Calculates and displays dozens of statistics about the graph's structure and content.
-
+Compute a range of statistics on the graph structure, such as segment counts, link properties, walk characteristics, and connectivity.
 .. code-block:: bash
 
-    $ gratools stats --gfa Og_cactus.gfa.gz --by-category
+    $ gratools stats --gfa Og_cactus.gfa.gz
 
     --- GFA Statistics for: Og_cactus ---
            Graph Overview Statistics
-    ╭──────────────────────────┬───────────╮
-    │ Metric                   │ Value     │
-    ├──────────────────────────┼───────────┤
-    │ Total Segments (S lines) │ 2,354,995 │
-    │ Total Links (L lines)    │ 6,670,282 │
-    │ ...                      │ ...       │
-    ╰──────────────────────────┴───────────╯
+                                         Comprehensive GFA Statistics
+╭─────────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────╮
+│ Category                │ Metric                                                      │ Value                 │
+├─────────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────┤
+│ Graph Overview          │ GFA File Name                                               │ NewRiceGraph_MGC      │
+│ Graph Overview          │ GFA Version                                                 │ 1.1                   │
+│ Graph Overview          │ Total Segments (S lines)                                    │ 26,461,214            │
+│ Graph Overview          │ Total Links (L lines)                                       │ 36,276,920            │
+│ Graph Overview          │ Total Walks (W lines)                                       │ 743                   │
+│ Graph Overview          │ Unique Samples in Walks                                     │ 13                    │
+│ Segment Statistics      │ Total Segment Length (bp)                                   │ 858,417,045           │
+│ Segment Statistics      │ Average Segment Length (bp)                                 │ 32.44                 │
+│ Segment Statistics      │ Median Segment Length (bp)                                  │ 1.00                  │
+│ Segment Statistics      │ Avg Length of Top 5% Longest Segments (bp)                  │ 508.68                │
+│ Segment Statistics      │ Median Length of Top 5% Longest Segments (bp)               │ 155.00                │
+│ Segment Statistics      │ Segment Length Distribution                                 │ 0-499bp: 26325942,    │
+│ ...                     │ ...                                                         │ ...                   │
+╰─────────────────────────┴─────────────────────────────────────────────────────────────┴───────────────────────╯
 
 *For more details, see the complete documentation for :ref:`stats`.*
 
 list_samples
 ------------
 
-Lists samples available in a GFA file
+Lists all unique sample names found in a GFA file
 
 .. code-block:: bash
 
@@ -137,7 +147,7 @@ Lists the chromosomes per sample in a GFA file in a short or full format
 extract_subgraph
 -----------------
 
-Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
+Extracts a subgraph of a specific region from the GFA, defined by a query sample, chromosome, and start/end.
 
 .. code-block:: bash
 
@@ -153,7 +163,7 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 get_fasta
 ---------
 
-Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph
+Extracts sequences from a specific region degined by sample, chromosome and start/stop positions for the query sample and any other specified samples
 
 .. code-block:: bash
 
@@ -167,7 +177,7 @@ Extracts a specific sequence region across all individuals in a graph based on c
 core_dispensable_ratio
 ----------------------
 
-Calculates the ratio of core (shared) and dispensable (specific/rare) segments.
+Calculates the ratio of core segments (shared by almost all samples) versus the dispensable ones (present in a smaller subset of samples)
 
 .. code-block:: bash
 
@@ -189,7 +199,7 @@ Calculates the ratio of core (shared) and dispensable (specific/rare) segments.
 get_segments_by_depth
 ---------------------
 
-Lists segments that are shared by a number of samples within a specified range.
+Lists segments that are present in a number of samples falling with a specified range.
 
 .. code-block:: bash
 
@@ -205,7 +215,8 @@ Lists segments that are shared by a number of samples within a specified range.
 depth_nodes_stat
 ----------------
 
-Displays a table summarizing how many samples share segments (segment depth).
+Displays a table summarizing how segments are shared across different samples by calculating the 'depth' of each
+  segment (i.e., the number of unique samples encompassing it).
 
 .. code-block:: bash
 
@@ -239,7 +250,7 @@ For the best performance, a typical GraTools session follows these steps:
 
         gratools index --gfa my_graph.gfa.gz
 
-2.  **Explore the Graph Content:** Before diving into analysis, use the "GFA Content Information" commands to understand your data.
+2.  **Explore the Graph Content:** Use the "GFA Content Information" commands to describe your data before running further analysis.
 
     .. code-block:: bash
 
@@ -249,7 +260,7 @@ For the best performance, a typical GraTools session follows these steps:
         # Get an overview of the graph's properties
         gratools stats --gfa my_graph.gfa.gz
 
-3.  **Analyze or Extract Data:** Once you have explored the graph, you can run specific analyses or extract subgraphs and sequences.
+3.  **Analyze or Extract Data:** After exploring the graph, you can analyse it further or extract specific subgraphs and sequences.
 
     .. code-block:: bash
 
@@ -262,7 +273,7 @@ For the best performance, a typical GraTools session follows these steps:
 Testing GraTools
 ================
 
-A test dataset is available for download to help you explore GraTools' functionalities.
+Download a test dataset to explore GraTools' functionalities.
 
 .. code-block:: bash
 
@@ -272,8 +283,6 @@ A test dataset is available for download to help you explore GraTools' functiona
     
     # Extract the dataset
     tar -zxvf data-gratools.tar.gz
-
-Once extracted, the following graphs can be used to explore GraTools functionalities.
 
 .. code-block:: bash
 
@@ -308,10 +317,6 @@ Once extracted, the following graphs can be used to explore GraTools functionali
 | NewRiceGraph_MGC.gfa.gz          | Asian Rice         | 13                   | min 12/sample        | ?                    |
 +----------------------------------+--------------------+----------------------+----------------------+----------------------+
 | MGC_RiceGraph_Chr8.gfa.gz        | Asian Rice         | 13                   |  1/sample            | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| Og_cactus.gfa.gz                 | African Rice       | 5                    | min 12/sample        | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| SimulatedGraphWSV.gfa            | Data Simulation    | 3                    | 1/sample             | ?                    |
 +----------------------------------+--------------------+----------------------+----------------------+----------------------+
 
 
