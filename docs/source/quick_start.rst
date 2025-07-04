@@ -62,6 +62,7 @@ stats
 -----
 
 Compute a range of statistics on the graph structure, such as segment counts, link properties, walk characteristics, and connectivity.
+
 .. code-block:: bash
 
     $ gratools stats --gfa Og_cactus.gfa.gz
