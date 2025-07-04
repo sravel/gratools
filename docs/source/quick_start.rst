@@ -291,33 +291,14 @@ Download a test dataset to explore GraTools' functionalities.
     │   └── ecoli_MGC_graph.full.gfa
     ├── Bathyprasinos
     │   └── Bathyprasinos_graph.full.gfa.gz
-    ├── Human
-    │   └── chr1_renamePaths.gfa.gz
     ├── README
     ├── Rice
-    │   ├── inversion_duplications_nipponbare.bed
-    │   ├── MGC_RiceGraph_Chr8.gfa.gz
-    │   ├── NewRiceGraph_MGC.gfa.gz
-    │   └── Og_cactus.gfa.gz
-    └── SimulatedGraph
-        └── SimulatedGraphWSV.gfa
+      ├── inversion_duplications_nipponbare.bed
+      ├── MGC_RiceGraph_Chr8.gfa.gz
+      ├── NewRiceGraph_MGC.gfa.gz
+      └── Og_cactus.gfa.gz
 
-    5 directories, 9 files
-
-
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| GFA filename                     | Model              | #samples             | #chromosomes         | #ref                 |
-+==================================+====================+======================+======================+======================+
-| ecoli_MGC_graph.full.gfa         | Bacteria           | 13                   | 1/sample             | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| Bathyprasinos_graph.full.gfa.gz  | Bathyprasinos      | ?                    | ?                    | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| chr1_renamePaths.gfa.gz          | Human              | ?                    | ?                    | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| NewRiceGraph_MGC.gfa.gz          | Asian Rice         | 13                   | min 12/sample        | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| MGC_RiceGraph_Chr8.gfa.gz        | Asian Rice         | 13                   |  1/sample            | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
+    3 directories, 7 files
 
 
 Troubleshooting
