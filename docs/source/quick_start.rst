@@ -215,8 +215,7 @@ Lists segments that are present in a number of samples falling with a specified 
 depth_nodes_stat
 ----------------
 
-Displays a table summarizing how segments are shared across different samples by calculating the 'depth' of each
-  segment (i.e., the number of unique samples encompassing it).
+Displays a table summarizing how segments are shared across different samples by calculating the 'depth' of each segment (i.e., the number of unique samples encompassing it).
 
 .. code-block:: bash
 
@@ -238,6 +237,35 @@ Displays a table summarizing how segments are shared across different samples by
     ╰───────┴──────────┴────────────┴───────────────────┴────────────╯
 
 *For more details, see the complete documentation for :ref:`depth_nodes_stat_doc`.*
+
+specific_groups_sample
+----------------------
+
+Identify segments shared by or specific to defined sample groups
+
+.. code-block:: bash
+
+    $ gratools specific_groups_sample --gfa Og_cactus.gfa.gz \
+        --samples-list-A list_A.txt \
+        --samples-list-B list_B.txt \
+        --output-csv --suffix test
+
+
+    ╭────────────────────────────────── 📊 Shared & Specific Segment Analysis ───────────────────────────────────╮
+    │  Segments shared by 2 in list ['CG14', 'Og20']                                                             │
+    │    ├─ Count                                       980,985 / 2,354,995                                      │
+    │    ├─ Percentage                                  41.66%                                                   │
+    │    └─ Total Length                                48,986,534 bp                                            │
+    │                                                                                                            │
+    │  Segments specific to 2 in list ['CG14', 'Og20'] and absent in 1 in list ['Tog5681']                       │
+    │    ├─ Count                                       214,326 / 2,354,995                                      │
+    │    ├─ Percentage                                  9.10%                                                    │
+    │    └─ Total Length                                1,020,689 bp                                             │
+    ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+*For more details, see the complete documentation for :ref:`specific_groups_sample_doc`.*
+
 
 Typical Workflow
 ================
