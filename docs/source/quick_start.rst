@@ -272,7 +272,7 @@ Typical Workflow
 
 For the best performance, a typical GraTools session follows these steps:
 
-1.  **Index the GFA File:** This is the most important first step. The `index` command parses your GFA file once and creates a set of index files. All subsequent commands will use this index to run much faster.
+1.  **Index the GFA File:** The `index` command is the cruciel first step. It parses your GFA file once to create index files, which will greatly speed up all subsequent commands.
 
     .. code-block:: bash
 
