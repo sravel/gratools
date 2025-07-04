@@ -68,7 +68,6 @@ Compute a range of statistics on the graph structure, such as segment counts, li
 
     --- GFA Statistics for: Og_cactus ---
            Graph Overview Statistics
-                                         Comprehensive GFA Statistics
 ╭─────────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────╮
 │ Category                │ Metric                                                      │ Value                 │
 ├─────────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────┤
