@@ -19,12 +19,21 @@ For example, GraTools allows to extract sequences or subgraphs, convert graphs i
 Additionally, it provides essential statistics for chromosomes and samples data.
 With multi-threading support and flexible logging capabilities, GraTools is an efficient solution for pangenome graph analysis.
 
-Gratools has been developed by IRD and CIRAD, , as part of a collaboration between the PANEEC/DIADE and PHIM research teams.
+GraTools has been developed by IRD and CIRAD, as part of a collaboration between the `PANEEC<https://paneec.fr/>`_/DIADE and PHIM research teams.
+
+.. image:: ./docs/source/_static/paneec_small.png
+   :target: https://paneec.fr/
+
+.. image:: ./docs/source/_static/ird_small.png
+   :target: https://www.ird.fr/
+
+.. image:: ./docs/source/_static/cirad_small.jpg
+   :target: https://www.cirad.fr/
 
 .. toctree::
    :caption: Quick Start Guide
    :name: Quick Start Guide
-   :maxdepth: 3
+   :maxdepth: 2
 
    quick_start.rst
 
