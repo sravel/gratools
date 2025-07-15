@@ -14,10 +14,10 @@ from .useful_function import CustomCommand  # Your custom command class
 @command(
     "list_samples",
     cls=CustomCommand,
-    short_help="Lists samples available in the indexed GFA file.",
+    short_help="List the samples embedded in the indexed GFA file.",
     help="""
     Lists all unique sample names found in the walks (W lines) of the
-    GFA file after it has been indexed by GraTools. This command relies on
+    GFA file after its indexation by GraTools. This command thus relies on
     the pre-existing GraTools index for the specified GFA file.
 
     For more details, see the full documentation:
@@ -35,7 +35,7 @@ from .useful_function import CustomCommand  # Your custom command class
         is_flag=True,
         default=False,
         show_default=True,
-        help="Save the list of sample names to a text file in the GraTools output directory.",
+        help="Save the list of the embedded sample names to a text file in the GraTools output directory.",
     ),
 )
 @common_options_decorator  # Your common options like verbosity, log_path
@@ -69,11 +69,13 @@ def list_samples(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "list_chr",
     cls=CustomCommand,
-    short_help="Lists chromosomes and their fragments from the indexed GFA file.",
+    short_help="List the embedded chromosomes and their fragments if relevant from the indexed GFA file.",
     help="""
-    Lists chromosome information derived from the walks (W lines) of the
-    indexed GFA file. By default, it shows a summary of unique chromosomes per sample.
-    The --full option displays detailed start/end positions for each chromosome fragment.
+    Lists the chromosome information derived from the walks (W lines) of the
+    indexed GFA file. By default, it shows a summary of unique chromosomes per sample 
+    (meaning multiple fragments in the same chromosome are combined as a single one).
+    The --full option displays the detailed start/end positions for each chromosome fragment.
+    The results is displayed in the command line or in a CSV file.
     This command relies on the pre-existing GraTools index.
 
     For more details, see the full documentation:
@@ -90,7 +92,7 @@ def list_samples(ctx: click.Context, **kwargs: Any) -> None:
         is_flag=True,
         default=False,
         show_default=True,
-        help="Display detailed chromosome fragment information (original start/end positions from walks).",
+        help="Display the detailed chromosome fragment information (original start/end positions from walks).",
     ),
     option(
         "--save/--no-save",
@@ -136,12 +138,12 @@ def list_chr(ctx: click.Context, **kwargs: Any) -> None:
 @command(
     "stats",
     cls=CustomCommand,
-    short_help="Calculates and displays statistics for a GFA file.",
+    short_help="Compute and display various statistics for a GFA file.",
     help="""
-    Parses a GFA file (or uses an existing GraTools index) to calculate
+    Parses a GFA file (or uses an existing GraTools index) to compute
     various statistics about its structure, including segment counts, link properties,
-    walk characteristics, and connectivity. Results are displayed and saved to a file
-    within the GraTools index directory.
+    walk characteristics, and connectivity. Results are displayed in the terminal
+    and saved to a file within the GraTools index directory.
 
     For more details, see the full documentation:
     https://gratools.readthedocs.io/en/latest/commands/stats.html

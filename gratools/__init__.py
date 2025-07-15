@@ -1,3 +1,11 @@
+"""
+Main package module for gratools.
+
+:no-index:
+
+Contains core classes and functions for GraTools.
+"""
+
 from importlib.metadata import version
 from gratools.Graph import AsyncGfaDatabase, SubGraph, GFA, GratoolsBam
 from gratools.logger_config import ThreadedRichHandler, configure_logger, update_logger_file_suffix
@@ -35,7 +43,7 @@ Welcome to GraTools version: '{__version__}'
   ...[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green]|       |..[bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_yellow]G[/bright_yellow]...[bright_green]C[/bright_green]...[bright_green]C[/bright_green][bright_yellow]G[/bright_yellow]...[bright_blue]T[/bright_blue]....[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_yellow]G[/bright_yellow]..'..[bright_yellow]G[/bright_yellow][bright_green]C[/bright_green].|            |...
         \..[bright_green]C[/bright_green]../      \.............../            \...[bright_blue]T[/bright_blue][bright_red]A[/bright_red][bright_blue]T[/bright_blue][bright_red]A[/bright_red].../[/bright_cyan]
  
-Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]
+Please cite our gitlab: https://forge.ird.fr/diade/gratools.git[/bright_blue]\
 """
 
 __all__ = [

@@ -8,14 +8,14 @@ import click # For click.Path and click.Choice
 from cloup import option, option_group # For defining CLI options and groups
 
 # Define available logging levels for user choice
-# This constant can be used by the --verbosity option.
+# This constant can be set up through the --verbosity option.
 LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] # Added WARNING and CRITICAL
 
 # ===============================================
 # COMMON OPTIONS FOR GFA FILE AND OUTPUT HANDLING
 # ===============================================
-# This list defines options that are frequently used across different GraTools commands
-# related to GFA file input and general output parameters.
+# This list defines the frequently used options across the different GraTools commands
+# related to the GFA file input and the general output parameters.
 # These can be spread onto commands using `*option_GFA`.
 
 LOG_LEVELS = ['DEBUG', 'INFO', 'ERROR']
@@ -32,7 +32,7 @@ options_for_gfa_handling = [ # Renamed from option_GFA for clarity
             path_type=Path    # Convert value to a Path object
         ),
         required=True, # This option is mandatory for commands using it
-        help="Path to the input GFA file (e.g., assembly.gfa or assembly.gfa.gz).",
+        help="Path to the input GFA file (e.g., myGraph.gfa or myGraph.gfa.gz).",
     ),
     option(
         "--outdir",
@@ -44,7 +44,7 @@ options_for_gfa_handling = [ # Renamed from option_GFA for clarity
             resolve_path=True,
             path_type=Path
         ),
-        default=None, # If None, Gratools class might default to GFA file's parent directory
+        default=None, # If set at None, Gratools class might default to GFA file's parent directory
         required=False,
         help="Output directory for GraTools results. If not specified, results are typically "
              "placed in a subdirectory within the GFA file's parent directory "
@@ -59,7 +59,7 @@ options_for_gfa_handling = [ # Renamed from option_GFA for clarity
         type=str,
         required=False,
         help="Custom suffix to append to output filenames. If not provided, a default "
-             "suffix may be generated based on command parameters.",
+             "suffix will be generated based on the command line parameters.",
     )
 ]
 
@@ -95,7 +95,7 @@ def common_options_decorator(func: Callable) -> Callable:
             default=1,
             show_default=True, # Show the default value in help
             required=False,
-            help="Number of threads to use for parallelizable operations.",
+            help="Number of threads to be used for parallelizable operations.",
         )
         # Add other performance-related options here if needed
     )(func)
@@ -125,8 +125,8 @@ def common_options_decorator(func: Callable) -> Callable:
                 path_type=Path
             ),
             required=False,
-            help="Directory where log files should be saved. If not specified, logs may be "
-                 "placed in the main output directory or a default GraTools log location.",
+            help="Directory where the log files will be saved. If not specified, logs will be "
+                 "placed in the main output directory (or in a default GraTools log location).",
         )
     )(func)
 

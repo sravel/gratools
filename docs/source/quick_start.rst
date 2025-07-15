@@ -1,40 +1,37 @@
 .. _quick_start_guide:
 
 
-Welcome to the Quick Start Guide for Gratools! This comprehensive guide is designed to help you get up and running with Gratools quickly and efficiently. Whether you are a seasoned developer or new to the tool, this guide will walk you through the essential steps to install, configure, and start using Gratools for your projects.
+Welcome to the Quick Start Guide for GraTools!
 
-This guide will help you quickly get started with Gratools. Follow the steps below to install, configure, and begin using Gratools efficiently. This quick start guide for Gratools will help you get up and running with Gratools in no time.
+This guide will help you quickly install, configure and start using GraTools.
 
 
 Install GraTools
 ================
 
-To install GraTools, follow these steps:
-Ensure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>`_ installed and available in your system's PATH.
+Make sure you have |PythonVersions| and `Bedtools <https://bedtools.readthedocs.io>`_ , installed and accessible from the command line.
 
-Install the lastest release from PyPI  - RECOMMENDED
-----------------------------------------------------
+Install the lastest GraTools release (Recommended)
+--------------------------------------------------
 
-Install the latest release of Gratools package using pip
+Install the latest release from PyPi using `pip`
 
    .. code-block:: bash
 
-    # python3 -m pip install -U pip setuptools build # need if you have old version
+    # Update pip and build tools if needed
+    python3 -m pip install -U pip setuptools build
     python3 -m pip install gratools
 
-Install the development version directly from the github repository
--------------------------------------------------------------------
+Install the development version from github
+--------------------------------------------
 
-You can test new futures not yet included in the latest release !
-
-.. warning::
-   Caution, still in development mode
+You can test new futures not yet available in the latest release :
 
 .. code-block:: bash
 
    python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@main
 
-You can replace `main` with the name of the Git branch you are testing
+Replace `main` with the name of the branch you want to test, if needed.
 
 
 Verify the installation
@@ -46,10 +43,10 @@ Verify the installation
     gratools --help
 
 
-Getting Command List and Help
-=============================
+Command List and Help
+=====================
 
-To get a list of available commands and their descriptions, simply type `gratools --help` in your terminal. This will display all the commands you can use with GraTools.
+To see all available commands and their descriptions, simply type `gratools --help`.
 
 .. click:run::
     from gratools.main import main_command as gratools_cmd
@@ -64,28 +61,38 @@ Each subsection includes a brief description and an example command to help you 
 stats
 -----
 
-Calculates and displays dozens of statistics about the graph's structure and content.
+Compute a range of statistics on the graph structure, such as segment counts, link properties, walk characteristics, and connectivity.
 
 .. code-block:: bash
 
-    $ gratools stats --gfa Og_cactus.gfa.gz --by-category
+    $ gratools stats --gfa Og_cactus.gfa.gz
 
     --- GFA Statistics for: Og_cactus ---
            Graph Overview Statistics
-    ╭──────────────────────────┬───────────╮
-    │ Metric                   │ Value     │
-    ├──────────────────────────┼───────────┤
-    │ Total Segments (S lines) │ 2,354,995 │
-    │ Total Links (L lines)    │ 6,670,282 │
-    │ ...                      │ ...       │
-    ╰──────────────────────────┴───────────╯
+    ╭─────────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────╮
+    │ Category                │ Metric                                                      │ Value                 │
+    ├─────────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────┤
+    │ Graph Overview          │ GFA File Name                                               │ NewRiceGraph_MGC      │
+    │ Graph Overview          │ GFA Version                                                 │ 1.1                   │
+    │ Graph Overview          │ Total Segments (S lines)                                    │ 26,461,214            │
+    │ Graph Overview          │ Total Links (L lines)                                       │ 36,276,920            │
+    │ Graph Overview          │ Total Walks (W lines)                                       │ 743                   │
+    │ Graph Overview          │ Unique Samples in Walks                                     │ 13                    │
+    │ Segment Statistics      │ Total Segment Length (bp)                                   │ 858,417,045           │
+    │ Segment Statistics      │ Average Segment Length (bp)                                 │ 32.44                 │
+    │ Segment Statistics      │ Median Segment Length (bp)                                  │ 1.00                  │
+    │ Segment Statistics      │ Avg Length of Top 5% Longest Segments (bp)                  │ 508.68                │
+    │ Segment Statistics      │ Median Length of Top 5% Longest Segments (bp)               │ 155.00                │
+    │ Segment Statistics      │ Segment Length Distribution                                 │ 0-499bp: 26325942,    │
+    │ ...                     │ ...                                                         │ ...                   │
+    ╰─────────────────────────┴─────────────────────────────────────────────────────────────┴───────────────────────╯
 
-*For more details, see the complete documentation for :ref:`stats_doc`.*
+*For more details, see the complete documentation for :ref:`stats`.*
 
 list_samples
 ------------
 
-Lists samples available in a GFA file
+Lists all unique sample names found in a GFA file
 
 .. code-block:: bash
 
@@ -140,7 +147,7 @@ Lists the chromosomes per sample in a GFA file in a short or full format
 extract_subgraph
 -----------------
 
-Extracts a sub graph from all individuals in a graph based on coordinates specified on a linear genome within the graph
+Extracts a subgraph of a specific region from the GFA, defined by a query sample, chromosome, and start/end.
 
 .. code-block:: bash
 
@@ -156,7 +163,7 @@ Extracts a sub graph from all individuals in a graph based on coordinates specif
 get_fasta
 ---------
 
-Extracts a specific sequence region across all individuals in a graph based on coordinates specified on a linear genome within the graph
+Extracts sequences from a specific region degined by sample, chromosome and start/stop positions for the query sample and any other specified samples
 
 .. code-block:: bash
 
@@ -170,7 +177,7 @@ Extracts a specific sequence region across all individuals in a graph based on c
 core_dispensable_ratio
 ----------------------
 
-Calculates the ratio of core (shared) and dispensable (specific/rare) segments.
+Calculates the ratio of core segments (shared by almost all samples) versus the dispensable ones (present in a smaller subset of samples)
 
 .. code-block:: bash
 
@@ -192,7 +199,7 @@ Calculates the ratio of core (shared) and dispensable (specific/rare) segments.
 get_segments_by_depth
 ---------------------
 
-Lists segments that are shared by a number of samples within a specified range.
+Lists segments that are present in a number of samples falling with a specified range.
 
 .. code-block:: bash
 
@@ -208,7 +215,7 @@ Lists segments that are shared by a number of samples within a specified range.
 depth_nodes_stat
 ----------------
 
-Displays a table summarizing how many samples share segments (segment depth).
+Displays a table summarizing how segments are shared across different samples by calculating the 'depth' of each segment (i.e., the number of unique samples encompassing it).
 
 .. code-block:: bash
 
@@ -231,18 +238,47 @@ Displays a table summarizing how many samples share segments (segment depth).
 
 *For more details, see the complete documentation for :ref:`depth_nodes_stat_doc`.*
 
+specific_groups_sample
+----------------------
+
+Identify segments shared by or specific to defined sample groups
+
+.. code-block:: bash
+
+    $ gratools specific_groups_sample --gfa Og_cactus.gfa.gz \
+        --samples-list-A list_A.txt \
+        --samples-list-B list_B.txt \
+        --output-csv --suffix test
+
+
+    ╭────────────────────────────────── 📊 Shared & Specific Segment Analysis ───────────────────────────────────╮
+    │  Segments shared by 2 in list ['CG14', 'Og20']                                                             │
+    │    ├─ Count                                       980,985 / 2,354,995                                      │
+    │    ├─ Percentage                                  41.66%                                                   │
+    │    └─ Total Length                                48,986,534 bp                                            │
+    │                                                                                                            │
+    │  Segments specific to 2 in list ['CG14', 'Og20'] and absent in 1 in list ['Tog5681']                       │
+    │    ├─ Count                                       214,326 / 2,354,995                                      │
+    │    ├─ Percentage                                  9.10%                                                    │
+    │    └─ Total Length                                1,020,689 bp                                             │
+    ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+*For more details, see the complete documentation for :ref:`specific_groups_sample_doc`.*
+
+
 Typical Workflow
 ================
 
 For the best performance, a typical GraTools session follows these steps:
 
-1.  **Index the GFA File:** This is the most important first step. The `index` command parses your GFA file once and creates a set of index files. All subsequent commands will use this index to run much faster.
+1.  **Index the GFA File:** The `index` command is the cruciel first step. It parses your GFA file once to create index files, which will greatly speed up all subsequent commands.
 
     .. code-block:: bash
 
         gratools index --gfa my_graph.gfa.gz
 
-2.  **Explore the Graph Content:** Before diving into analysis, use the "GFA Content Information" commands to understand your data.
+2.  **Explore the Graph Content:** Use the "GFA Content Information" commands to describe your data before running further analysis.
 
     .. code-block:: bash
 
@@ -252,7 +288,7 @@ For the best performance, a typical GraTools session follows these steps:
         # Get an overview of the graph's properties
         gratools stats --gfa my_graph.gfa.gz
 
-3.  **Analyze or Extract Data:** Once you have explored the graph, you can run specific analyses or extract subgraphs and sequences.
+3.  **Analyze or Extract Data:** After exploring the graph, you can analyse it further or extract specific subgraphs and sequences.
 
     .. code-block:: bash
 
@@ -265,7 +301,7 @@ For the best performance, a typical GraTools session follows these steps:
 Testing GraTools
 ================
 
-A test dataset is available for download to help you explore GraTools' functionalities.
+Download a test dataset to explore GraTools' functionalities.
 
 .. code-block:: bash
 
@@ -276,8 +312,6 @@ A test dataset is available for download to help you explore GraTools' functiona
     # Extract the dataset
     tar -zxvf data-gratools.tar.gz
 
-Once extracted, the following graphs can be used to explore GraTools functionalities.
-
 .. code-block:: bash
 
     data-gratools/
@@ -285,37 +319,14 @@ Once extracted, the following graphs can be used to explore GraTools functionali
     │   └── ecoli_MGC_graph.full.gfa
     ├── Bathyprasinos
     │   └── Bathyprasinos_graph.full.gfa.gz
-    ├── Human
-    │   └── chr1_renamePaths.gfa.gz
     ├── README
     ├── Rice
-    │   ├── inversion_duplications_nipponbare.bed
-    │   ├── MGC_RiceGraph_Chr8.gfa.gz
-    │   ├── NewRiceGraph_MGC.gfa.gz
-    │   └── Og_cactus.gfa.gz
-    └── SimulatedGraph
-        └── SimulatedGraphWSV.gfa
+      ├── inversion_duplications_nipponbare.bed
+      ├── MGC_RiceGraph_Chr8.gfa.gz
+      ├── NewRiceGraph_MGC.gfa.gz
+      └── Og_cactus.gfa.gz
 
-    5 directories, 9 files
-
-
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| GFA filename                     | Model              | #samples             | #chromosomes         | #ref                 |
-+==================================+====================+======================+======================+======================+
-| ecoli_MGC_graph.full.gfa         | Bacteria           | 13                   | 1/sample             | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| Bathyprasinos_graph.full.gfa.gz  | Bathyprasinos      | ?                    | ?                    | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| chr1_renamePaths.gfa.gz          | Human              | ?                    | ?                    | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| NewRiceGraph_MGC.gfa.gz          | Asian Rice         | 13                   | min 12/sample        | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| MGC_RiceGraph_Chr8.gfa.gz        | Asian Rice         | 13                   |  1/sample            | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| Og_cactus.gfa.gz                 | African Rice       | 5                    | min 12/sample        | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
-| SimulatedGraphWSV.gfa            | Data Simulation    | 3                    | 1/sample             | ?                    |
-+----------------------------------+--------------------+----------------------+----------------------+----------------------+
+    3 directories, 7 files
 
 
 Troubleshooting

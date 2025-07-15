@@ -68,13 +68,13 @@ seg_id_1 : str
 orient_seg_1 : int
     Orientation of the first segment (+1 or -1).
 orient_key_seg_1 : int
-    Orientation key for the first segment (often same as orient_seg_1).
+    Orientation key for the first segment (often the same as orient_seg_1).
 seg_id_2 : str
     Identifier of the second segment.
 orient_seg_2 : int
     Orientation of the second segment (+1 or -1).
 orient_key_seg_2 : int
-    Orientation key for the second segment (often same as orient_seg_2).
+    Orientation key for the second segment (often the same as orient_seg_2).
 """
 
 
@@ -94,63 +94,63 @@ class SubGraph:
     logger : logging.Logger
         The logger instance for logging messages. Defaults to a logger named "GraTools".
     sample_name : Optional[str]
-        The name of the sample, derived from `bed_path`. Defaults to None.
+        The name of the sample, derived from `bed_path`. Default to None.
     sample_name_query : Optional[str]
-        The name of the sample being queried. Defaults to None.
+        The name of the sample being queried. Default to None.
     chromosome_query : Optional[str]
-        The chromosome name for the query. Defaults to None.
+        The chromosome name for the query. Default to None.
     start_query : Optional[int]
-        The start position on the chromosome for the query. Defaults to None.
+        The start position on the chromosome for the query. Default to None.
     stop_query : Optional[int]
-        The stop position on the chromosome for the query. Defaults to None.
+        The stop position on the chromosome for the query. Default to None.
     offset_first : int
-        The offset for the first segment in the query region. Defaults to 0.
+        The offset for the first segment in the query region. Default to 0.
     offset_last : int
-        The offset for the last segment in the query region. Defaults to 0.
+        The offset for the last segment in the query region. Default to 0.
     add_start_bases_first_segment : int
-        Additional start bases for the first segment (usage seems specific, consider clarifying). Defaults to 0.
+        Additional start bases for the first segment (usage seems specific, consider clarifying). Default to 0.
     intersect_bed : Optional[BedTool]
-        The BedTool object for intersected BED regions. Defaults to None.
+        The BedTool object for intersected BED regions. Default to None.
     segment_id_set : Set[str]
         A set storing unique segment IDs encountered during walk building.
     segment_id_first_query : Optional[str]
-        The ID of the first segment in the query region. Defaults to None.
+        The ID of the first segment in the query region. Default to None.
     segment_id_first_strand : Optional[str]
-        The strand ('+' or '-') of the first segment ID in the query. Defaults to None.
+        The strand ('+' or '-') of the first segment ID in the query. Default to None.
     segment_id_last_query : Optional[str]
-        The ID of the last segment ID in the query region. Defaults to None.
+        The ID of the last segment ID in the query region. Default to None.
     segment_id_last_strand : Optional[str]
-        The strand ('+' or '-') of the last segment ID in the query. Defaults to None.
+        The strand ('+' or '-') of the last segment ID in the query. Default to None.
     segment_id_first : Optional[str]
-        The first segment ID encountered for the current sample (might be same as query). Defaults to None.
+        The first segment ID encountered for the current sample (might be same as query). Default to None.
     segment_id_last : Optional[str]
-        The last segment ID encountered for the current sample (might be same as query). Defaults to None.
+        The last segment ID encountered for the current sample (might be same as query). Default to None.
     works_path : Optional[Path]
         The working directory path. Defaults to None.
     merge : Optional[int]
-        Merge distance parameter for BED operations (e.g., `bedtools merge -d`). Defaults to None.
+        Merge distance parameter for BED operations (e.g., `bedtools merge -d`). Default to None.
     build_fasta_flag : Optional[bool]
-        Flag indicating whether FASTA sequences should be built. Defaults to False.
+        Flag indicating whether FASTA sequences should be built. Default to False.
     gfa_walk_list : List[str]
-        A list of GFA walk strings (W lines). Defaults to an empty list.
+        A list of GFA walk strings (W lines). Default to an empty list.
     gfa_link_list : List[str]
-        A list of GFA link strings (L lines). Defaults to an empty list.
+        A list of GFA link strings (L lines). Default to an empty list.
     gfa_segment_list : List[str]
-        A list of GFA segment strings (S lines). Defaults to an empty list.
+        A list of GFA segment strings (S lines). Default to an empty list.
     dict_segments_samples : defaultdict[str, List[str]]
-        A dictionary mapping segment IDs to a list of sample identifiers. Defaults to an empty defaultdict.
+        A dictionary mapping segment IDs to a list of sample identifiers. Default to an empty defaultdict.
     dict_segments_sequence : defaultdict[str, str]
-        A dictionary mapping segment IDs to their sequences. Defaults to an empty defaultdict.
+        A dictionary mapping segment IDs to their sequences. Default to an empty defaultdict.
     sequences_list : List[SeqRecord]
-        A list of Biopython SeqRecord objects for generated FASTA sequences. Defaults to an empty list.
+        A list of Biopython SeqRecord objects for generated FASTA sequences. Default to an empty list.
     progress_dict : Optional[Dict]
-        A dictionary to track progress, typically for multi-processing. Defaults to None.
+        A dictionary to track progress, typically for multi-processing. Default to None.
     task_id : Optional[TaskID]
-        The task ID for progress tracking with `rich.progress`. Defaults to None.
+        The task ID for progress tracking with `rich.progress`. Default to None.
     regions : Optional[List[Dict[str, Any]]]
-        A list of regions (dictionaries with 'chromosome', 'start', 'stop'). Defaults to None.
+        A list of regions (dictionaries with 'chromosome', 'start', 'stop'). Default to None.
     intersected_results_by_regions : Optional[BedTool]
-        A BedTool object containing combined intersected results for all regions. Defaults to None.
+        A BedTool object containing combined intersected results for all regions. Default to None.
     """
 
     bam_path: Path
@@ -207,7 +207,7 @@ class SubGraph:
     def compute_intersection(self) -> None:
         """
         Compute the intersection of BED regions for each region in self.regions.
-        Stores results in `self.intersected_results_by_regions`.
+        Store the results in `self.intersected_results_by_regions`.
         """
         all_bed = None
 
@@ -381,12 +381,12 @@ class SubGraph:
             seg2_id = seg2_oriented[1:]
 
             # Create L line: L <source_seg> <source_orient> <dest_seg> <dest_orient> <overlap_CIGAR>
-            # Assuming 0M overlap for simplicity, as is common in many GFA outputs.
+            # Assuming 0M overlap for simplicity, as is common in many GFA1.1 outputs.
             txt_link = f"L\t{seg1_id}\t{orient1_char}\t{seg2_id}\t{orient2_char}\t0M"
             self.gfa_link_list.append(txt_link)
 
     def build_segments(self) -> None:
-        """Build the GFA segments (S lines) from the BAM file for segments in `self.segment_id_set`."""
+        """Build GFA segments (S lines) from the BAM file for segments in `self.segment_id_set`."""
         if self.progress_dict and self.task_id is not None:
             self.progress_dict[self.task_id] = {
                 "progress": 6,
@@ -396,7 +396,7 @@ class SubGraph:
         self.logger.info(f"'{self.sample_name}': Building subgraph GFA segments")
 
         if not self.segment_id_set:
-            self.logger.warning(f"'{self.sample_name}': No segment IDs to build segments from. Skipping.")
+            self.logger.warning(f"'{self.sample_name}': No segment IDs for segment lines building. Skipping.")
             self.gfa_segment_list = []
             self.dict_segments_samples = defaultdict(list)
             self.dict_segments_sequence = defaultdict(str)
@@ -412,7 +412,7 @@ class SubGraph:
 
     def filter_bed_with_awk(self) -> BedTool:
         """
-        Filters a BED file using awk command line to extract only
+        Filter a BED file using an awk command line to extract only
         lines containing an ID of interest.
         """
         self.logger.info(f"'{self.sample_name}': Starting awk filtering for {len(self.segment_id_set)} IDs.")
@@ -437,7 +437,7 @@ class SubGraph:
     def get_chr_pos(self, progress_dict: Optional[Dict], task_id: Optional[TaskID]) -> None:
         """
         Identify chromosomal regions corresponding to segments in `self.segment_id_set`,
-        then computes intersections, builds walks, and segments for these regions.
+        then compute intersections, and finally build walks and segments for these regions.
 
         Parameters
         ----------
@@ -459,11 +459,11 @@ class SubGraph:
             if self.progress_dict and self.task_id is not None:
                 self.progress_dict[self.task_id] = {
                     "progress": 7, "total": 7,  # Mark as complete
-                    "description": f"[red]'{self.sample_name}': segment_id_set empty, aborted.",
+                    "description": f"[red]'{self.sample_name}': the segment_id_set is empty, aborted.",
                 }
                 self.logger.error(
                     f"'{self.sample_name}': segment_id_set is empty. "
-                    "Cannot determine chromosome positions. Ensure build_walks (or equivalent setting segment_id_set) was called."
+                    "Cannot determine chromosome positions. Ensure that build_walks (or equivalent setting segment_id_set) was called."
                 )
             return
         filtered_bed_all, filtered_bed_path, segment_id_file = self.filter_bed_with_awk()
@@ -472,10 +472,10 @@ class SubGraph:
             if self.progress_dict and self.task_id is not None:
                 self.progress_dict[self.task_id] = {
                     "progress": 7, "total": 7,
-                    "description": f"[red]'{self.sample_name}': No segments in BED.",
+                    "description": f"[red]'{self.sample_name}': No segment in BED.",
                 }
             self.logger.error(
-                f"'{self.sample_name}': No matching segments found in BED file '{self.bed_path}' "
+                f"'{self.sample_name}': No matching segment found in BED file '{self.bed_path}' "
                 f"for segment IDs: {list(self.segment_id_set)[:5]}..."  # Log a few example IDs
             )
 
@@ -485,7 +485,7 @@ class SubGraph:
         }
         if self.works_path:
             file_output_all = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_all.csv"
-            file_output_collapse = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_collapse_d{self.merge}.csv"
+            file_output_collapse = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_collapsed_{self.merge}.csv"
 
         # Convert to DataFrame after merging (without -d, i.e., only abutting features)
         merged_all_bed = filtered_bed_all.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]) # bedtools merge columns: name, score, strand
@@ -496,7 +496,7 @@ class SubGraph:
 
 
         # Define regions for subsequent intersection based on the collapsed dataframe
-        self.logger.info(f"'{self.sample_name}': calculate regions base on merge dataframe")
+        self.logger.info(f"'{self.sample_name}': compute regions base on merge dataframe")
         self.regions = [
             {"chromosome": feature.chrom, "start": feature.start, "stop": feature.stop}
             for feature in merged_collapse_bed
@@ -532,8 +532,8 @@ class SubGraph:
         """
         Build FASTA sequences from the GFA walks (`self.gfa_walk_list`).
 
-        This method constructs FASTA sequences by processing each walk,
-        extracting the constituent segments, and applying specific offsets
+        This method recovers FASTA sequences by processing each walk,
+        extracting the constitutive segments, and applying specific offsets
         if the current sample is the query sample (`self.sample_name == self.sample_name_query`).
         The offsets trim segment sequences at the beginning or end of the walk
         to match the precise query region boundaries (`self.start_query`, `self.stop_query`).
@@ -586,7 +586,7 @@ class SubGraph:
                     self.offset_last = walk_genomic_stop - self.stop_query
                 else:
                     self.logger.warning(
-                        f"'{self.sample_name}': Query sample, but start/stop_query not fully set. Offsets may be incorrect.")
+                        f"'{self.sample_name}': Query sample set, but start/stop_query not fully set. Offsets may be incorrect.")
 
             # Parse GFA path string (e.g., ">s1<s2" or "s1+s2-") into oriented segments
             # GFA1 W line path: >s1>s2<s3... or s1+s2-s3+...
@@ -604,7 +604,7 @@ class SubGraph:
 
             if not oriented_segments_in_path:
                 self.logger.warning(
-                    f"'{self.sample_name}': Could not parse path specification '{gfa_path_specification}' in walk line: '{walk_line}'. Skipping this walk for FASTA.")
+                    f"'{self.sample_name}': Could not parse path specification '{gfa_path_specification}' in walk line: '{walk_line}'. Skipping this walk for FASTA building.")
                 continue
 
             num_segments_in_walk = len(oriented_segments_in_path)
@@ -698,7 +698,7 @@ class SubGraph:
             # After processing all segments for this walk
             if not current_walk_seq_fragments:
                 self.logger.debug(
-                    f"'{self.sample_name}': No sequence fragments generated for walk on {chromosome_name} "
+                    f"'{self.sample_name}': No sequence fragment generated for walk on {chromosome_name} "
                     f"(ID: {current_walk_sample_name}-{haplotype_index}). Skipping FASTA record for this walk.")
                 continue
 
@@ -745,12 +745,12 @@ class SubGraph:
         # After processing all walks
         self.sequences_list.extend(newly_created_records)  # Add all new records to the main list
         self.logger.info(
-            f"'{self.sample_name}': Finished FASTA generation. Added {len(newly_created_records)} new records. "
+            f"'{self.sample_name}': Finished FASTA building. Added {len(newly_created_records)} new records. "
             f"Total records in sequences_list: {len(self.sequences_list)}.")
 
 class AsyncGfaDatabase:
     """
-    Manages an asynchronous SQLite database for storing and querying GFA link data.
+    Manage an asynchronous SQLite database for storing and querying GFA link data.
     It uses `aiosqlite` for non-blocking operations within an asyncio event loop
     and serializes writes via an internal FIFO queue to prevent SQLite lock contention.
 
@@ -774,8 +774,8 @@ class AsyncGfaDatabase:
 
     def __init__(self, db_file: Path, timeout: float = 30.0):
         """
-        Initializes the instance without opening the connection.
-        Schema is created upon the first call to `connect()`.
+        Initialize the instance without opening the connection.
+        Scheme is created upon the first call to `connect()`.
 
         Args:
             db_file (Path): Path to the SQLite file to be used as backend.
@@ -792,13 +792,13 @@ class AsyncGfaDatabase:
 
     async def connect(self) -> None:
         """
-        Establishes the SQLite connection if not already connected, configures PRAGMA settings,
-        creates the 'links' table schema if it doesn't exist, and starts the SQL writer task.
+        Connect to the SQLite db (if not already connected), configure PRAGMA settings,
+        create the 'links' table schema (if it doesn't exist), and start the SQL writer task.
         This method is idempotent: if already connected, it does nothing.
         """
         if self._conn:
             return
-        self.logger.debug(f"Connecting to SQLite database: {self.db_file.name}")
+        self.logger.debug(f"Connecting to the SQLite database: {self.db_file.name}")
 
         # Open the single connection
         self._conn = await aiosqlite.connect(
@@ -906,13 +906,13 @@ class AsyncGfaDatabase:
             self, links: List[Tuple[str, int, int, str, int, int]]
     ) -> None:
         """
-        Enqueues a batch of links for non-blocking insertion.
+        Enqueue a batch of links for non-blocking insertion.
         Must be called after `await connect()`.
 
         Args:
             links : List of tuples, each representing a link:
-                    (seg_id_1, orient_seg_1, orient_key_seg_1,
-                     seg_id_2, orient_seg_2, orient_key_seg_2).
+                (seg_id_1, orient_seg_1, orient_key_seg_1,
+                seg_id_2, orient_seg_2, orient_key_seg_2).
         """
         if not self._conn or (self._sql_task and self._sql_task.done()):
             await self.connect()  # Will also restart task if needed and done
@@ -927,7 +927,7 @@ class AsyncGfaDatabase:
 
     async def create_indexes(self) -> None:
         """
-        Creates indexes on seg_id_1 and seg_id_2 to accelerate queries.
+        Create indexes on seg_id_1 and seg_id_2 to accelerate queries.
         Should ideally be called after all data insertions are complete.
         """
         if not self._conn:
@@ -975,14 +975,14 @@ class AsyncGfaDatabase:
             self, segment_id: str
     ) -> List[Tuple[str, str, int, int]]:
         """
-        Retrieves and categorizes links related to a given segment.
+        Retrieve and categorize links related to a given segment.
         - "before": links where `segment_id` is seg_id_2.
         - "after":  links where `segment_id` is seg_id_1.
 
         Args:
             segment_id : The segment to analyze.
 
-        Returns:
+        Return:
             List of tuples: (connected_segment_id, position_type, orient_seg_1, orient_seg_2).
         """
         if not self._conn:
@@ -1030,7 +1030,7 @@ class AsyncGfaDatabase:
             self, node_id: str
     ) -> Dict[str, List[str]]:
         """
-        Finds direct successors (children) and second-degree successors (grandchildren) of a segment.
+        Find direct successors (children) and second-degree successors (grandchildren) of a segment.
         A child is `seg_id_2` where `node_id` is `seg_id_1`.
         A grandchild is a child of a child.
 
@@ -1075,12 +1075,12 @@ class AsyncGfaDatabase:
 
     async def close(self) -> None:
         """
-        Properly shuts down the database:
-        - Signals the SQL writer task to stop.
-        - Waits for the writer task to finish processing its queue (with timeout).
-        - Cancels the task if it doesn't finish in time.
-        - Creates indexes (important to do this after all writes).
-        - Closes the SQLite connection.
+        Properly shut down the database:
+        - Signal the SQL writer task to stop.
+        - Wait for the writer task to finish processing its queue (with timeout).
+        - Cancel the task if it doesn't finish in time.
+        - Create indexes (important to do this after all writes).
+        - Close the SQLite connection.
         """
         self.logger.debug("Initiating AsyncGfaDatabase shutdown...")
         self._shutdown = True  # Signal writer to stop after draining queue
@@ -1161,7 +1161,7 @@ class AsyncBedWriter:
         self.logger = logging.getLogger("GraTools")
 
     def start(self) -> None:
-        """Starts the writer loop as a background task if not already running."""
+        """Start the writer loop as a background task if not already running."""
         if self._task is None or self._task.done():
             self._shutdown = False  # Reset shutdown flag if restarting
             self.logger.debug("Starting AsyncBedWriter loop task.")
@@ -1172,8 +1172,8 @@ class AsyncBedWriter:
 
     async def enqueue(self, sample: str, lines: List[str]) -> None:
         """
-        Adds a sample and its corresponding lines to the write queue.
-        Uses `put_nowait` assuming the queue rarely fills; consider `await self._queue.put()`
+        Add a sample and its corresponding lines to the write queue.
+        Use `put_nowait` assuming the queue rarely fills; consider `await self._queue.put()`
         if backpressure to the producer is acceptable when the queue is full.
 
         Args:
@@ -1216,8 +1216,8 @@ class AsyncBedWriter:
 
     async def _writer_loop(self) -> None:
         """
-        Consumes the queue and writes lines to sample-specific BED files in batches.
-        Manages buffers for each sample.
+        Consume the queue and writes lines to sample-specific BED files in batches.
+        Manage buffers for each sample.
         """
         self.logger.debug("BED writer loop started.")
         buffers: Dict[str, List[str]] = defaultdict(list)
@@ -1278,7 +1278,7 @@ class AsyncBedWriter:
         self.logger.debug("BED writer loop has stopped.")
 
     async def _flush_sample(self, sample: str, buffer_lines: List[str]) -> None:
-        """Writes the content of `buffer_lines` to the BED file for `sample` and clears `buffer_lines`."""
+        """Write the content of `buffer_lines` to the BED file for `sample` and clear `buffer_lines`."""
         if not buffer_lines:
             self.logger.debug(f"No lines to flush for sample '{sample}'.")
             return
@@ -1302,7 +1302,7 @@ class AsyncBedWriter:
             )
 
     async def _flush_all(self, buffers: Dict[str, List[str]]) -> None:
-        """Writes all non-empty buffers to their respective files."""
+        """Write all non-empty buffers to their respective files."""
         self.logger.debug(f"Performing flush of all remaining buffers ({len(buffers)} total).")
         # Iterate over a copy of items if modifying dict, but here we pass buffer to _flush_sample which clears it.
         for sample_name, buf_list in list(buffers.items()):  # list() for safe iteration if _flush_sample modified dict
@@ -1314,8 +1314,8 @@ class AsyncBedWriter:
 
     async def shutdown(self) -> None:
         """
-        Signals the writer loop to shut down and waits for it to complete.
-        Ensures all pending data is flushed.
+        Signal the writer loop to shut down and wait for it to complete.
+        Ensure all pending data is flushed.
         """
         self._shutdown = True
 
@@ -1353,18 +1353,18 @@ class AsyncBedWriter:
 @dataclass
 class GFA:
     """
-    Manages parsing of a GFA (Graphical Fragment Assembly) file, statistics computation,
-    and generation of related files like BAM segments and BED files per sample path.
-    Integrates with asynchronous database for links and asynchronous BED writer.
+    Manage parsing of a GFA (Graphical Fragment Assembly) file, compute statistics,
+    and generate related files such as BAM-containing segments files and BED files for path per sample.
+    Fill an asynchronous database for links and asynchronous BED writer.
 
     Attributes
     ----------
     gfa_path : Path
         Path to the input GFA file (can be .gfa or .gfa.gz).
     threads : int, optional
-        Number of threads for operations like BAM file processing. Defaults to 1.
+        Number of threads for operations like BAM file processing. Default is 1.
     logger : logging.Logger
-        Logger object. Defaults to a logger named "GraTools".
+        Logger object. Default is a logger named "GraTools".
     gfa_name : Optional[str]
         Name of the GFA file derived from `gfa_path` (without extensions). Auto-initialized.
     version : Optional[str]
@@ -1375,8 +1375,14 @@ class GFA:
         Reference sample name, potentially from GFA header (RS tag). Auto-initialized.
     bam_segments_file : Optional[Path]
         Path to the BAM file where segments (S lines) will be written. Auto-initialized.
+    dict_samples_chrom : defaultdict[str, OrderedDict[str, List[str]]]
+        Map sample names to an OrderedDict of chromosome names,
+        which in turn map to a list of "start\\tstop" fragment strings derived from Walk (W) lines. Auto-initialized.
     dict_segments_size : defaultdict[str, int]
-        Maps segment IDs to their lengths (in base pairs). Auto-initialized.
+        Map segment IDs and their length (in base pairs). Auto-initialized.
+    dict_segments_samples : defaultdict[str, List[str]]
+        Map segment IDs to a list of sample identifiers ("sample;chromosome;haplotype")
+        that contain the segment. Auto-initialized.
     dict_samples_bed : defaultdict[str, OrderedDict[str, Path]]
         (Note: This attribute is not directly populated by the current parsing logic.
         It was likely intended to track the paths of generated BED files.
@@ -1457,6 +1463,10 @@ class GFA:
     samples_chrom_file_path: Optional[Path] = field(init=False, repr=False, default=None)
 
     # Dictionaries populated during parsing
+    dict_samples_chrom: defaultdict = field(
+        default_factory=lambda: defaultdict(OrderedDict), repr=False
+        # Key: sample, Value: OrderedDict[chrom, list_of_fragments]
+    )
     dict_segments_size: defaultdict = field(
         default_factory=lambda: defaultdict(int), repr=False  # Key: seg_id, Value: length
     )
@@ -1472,9 +1482,6 @@ class GFA:
         default_factory=lambda: defaultdict(OrderedDict), repr=False
         # Key: sample, Value: OrderedDict[chrom, path_to_bed_for_chrom_walk]
     )
-    path_str_to_id: Dict[str, int] = field(init=False, repr=False)
-    id_to_path_str: List[str] = field(init=False, repr=False)
-    next_path_id: int = field(init=False, repr=False, default=0)
 
     # Paths
     works_path: Optional[Path] = None
@@ -1552,10 +1559,6 @@ class GFA:
         # Precompile regex for optimization
         self.RE_ORIENTED_SEG_GT_LT = re.compile(r"([<>])([^<>]+)")
         self.RE_ORIENTED_SEG_PLUS_MINUS = re.compile(r"(.+?)([+-])")
-
-        self.path_str_to_id = {}
-        self.id_to_path_str = []
-        self.next_path_id = 0
 
         # Initialize ThreadPoolExecutor.
         self.shared_executor = ThreadPoolExecutor(
@@ -2041,15 +2044,9 @@ class GFA:
                 f"{sample_name}\t{chromosome_name}\t{chromosome_start_str}\t{chromosome_stop_str}\n")
 
         # Information for SW tag in BAM (segment_id -> list of "sample;chrom;haplo")
-        sample_chromosome_haplotype_id_str = f"{sample_name};{chromosome_name};{haplotype_index_str}"
-        # OBTENIR OU CRÉER L'ID ENTIER POUR CE PATH
-        if sample_chromosome_haplotype_id_str not in self.path_str_to_id:
-            path_int_id = self.next_path_id
-            self.path_str_to_id[sample_chromosome_haplotype_id_str] = path_int_id
-            self.id_to_path_str.append(sample_chromosome_haplotype_id_str)
-            self.next_path_id += 1
-        else:
-            path_int_id = self.path_str_to_id[sample_chromosome_haplotype_id_str]
+        sample_chromosome_haplotype_id = f"{sample_name};{chromosome_name};{haplotype_index_str}"
+
+        oriented_segments_in_path: List[Tuple[str, str]] = []
 
         # 1. Create the C-speed, memory-efficient iterator instead of a list.
         matches_iterator = self.RE_ORIENTED_SEG_GT_LT.finditer(gfa_path_specification)
@@ -2097,7 +2094,7 @@ class GFA:
 
             segment_orientation = "+" if orientation_char == ">" else "-"
 
-            _dict_segments_samples[segment_id].append(path_int_id)
+            _dict_segments_samples[segment_id].append(sample_chromosome_haplotype_id)
 
             segment_length = _dict_segments_size.get(segment_id, 0)
             # Warning for 0-length is already there, keep it.
@@ -2293,7 +2290,6 @@ class GFA:
         try:
             # The returned path from tag() should be the path to the (now tagged) bam_segments_file
             updated_bam_path = bam_manager.tag(dict_segments_samples=self.dict_segments_samples,
-                                               id_to_path_map=self.id_to_path_str,
                                                nb_segments=self.segment_count)
             if updated_bam_path != self.bam_segments_file:
                 self.logger.warning(f"BAM tagging returned a new path '{updated_bam_path}', "
@@ -2663,10 +2659,10 @@ class GFA:
         similarities = []  # Number of unique samples per segment
         depths = []  # Total occurrences of a segment across all walks
 
-        for path_int_ids_list in self.dict_segments_samples.values():
-            depths.append(len(path_int_ids_list))
-            # Reconstruct unique sample names for the similarity metric
-            unique_samples = {self.id_to_path_str[path_id].split(";", 1)[0] for path_id in path_int_ids_list}
+        for sample_occurrences_list in self.dict_segments_samples.values():
+            depths.append(len(sample_occurrences_list))
+            # Reconstruire les noms d'échantillons uniques directement depuis les chaînes
+            unique_samples = {occ.split(";", 1)[0] for occ in sample_occurrences_list}
             similarities.append(len(unique_samples))
 
         if similarities:
@@ -3113,7 +3109,7 @@ class GratoolsBam:
             if 'temp_bam_path' in locals() and temp_bam_path.exists():
                 temp_bam_path.unlink()
 
-    def tag(self, dict_segments_samples: Dict[str, List[int]], id_to_path_map: List[str], nb_segments: int) -> Path:
+    def tag(self, dict_segments_samples: Dict[str, List[int]], nb_segments: int) -> Path:
         """
         Adds or updates the 'SW' (Sample Walks) tag to segments in the BAM file.
         This version uses an integer-to-string mapping for walk paths to improve performance.
@@ -3127,9 +3123,6 @@ class GratoolsBam:
         dict_segments_samples : Dict[str, List[int]]
             Dictionary mapping segment IDs (query_name) to a list of
             integer IDs representing the walk paths.
-        id_to_path_map : List[str]
-            A list acting as a map where the index is the integer ID and the value
-            is the "sample;chromosome;haplotype" string.
         nb_segments : int
             The total number of segments in the BAM file.
 
@@ -3177,22 +3170,10 @@ class GratoolsBam:
                     for segment in bam_file_in.fetch(until_eof=True):
                         self.progress.advance(tag_task_id)
                         segment_id = segment.query_name
-
-                        # Vérifier si le segment doit être tagué
-                        if segment_id in dict_segments_samples:
-                            # 1. Récupérer la liste des IDs entiers pour ce segment
-                            path_int_ids = dict_segments_samples[segment_id]
-
-                            # 2. Reconstruire la liste des chaînes de caractères en utilisant la table de correspondance
-                            #    Ceci est une "list comprehension", une manière très efficace de le faire en Python.
-                            path_strings = [id_to_path_map[path_id] for path_id in path_int_ids]
-
-                            # 3. Joindre les chaînes pour former la valeur du tag
-                            #    (Le format du tag est une chaîne de chaînes séparées par des virgules)
-                            sw_tag_value = ",".join(path_strings)
-
-                            segment.set_tag("SW", sw_tag_value, value_type='Z', replace=True)
-
+                        # Construct SW tag string: "samp1;chr1;hap1,samp2;chr2;hap2,..."
+                        sw_tag_value = ",".join(dict_segments_samples[segment_id])
+                        # Set SW tag (string type 'Z'). Replace if it exists.
+                        segment.set_tag("SW", sw_tag_value, value_type='Z', replace=True)
                         bam_file_out.write(segment)
 
             # Replace original BAM with the tagged BAM
