@@ -1131,18 +1131,22 @@ class Gratools:
         # Process other samples in parallel if any
         if other_samples_to_process:
             self._parallelize_subgraph_processing_for_samples(other_samples_to_process)
+            self.logger.debug(f"Finished processing {len(other_samples_to_process)} additional sample(s).")
         else:
             self.logger.info("No additional unique samples to process.")
-        self.logger.debug(f"{self._is_subgraph_extraction_main_call()=}")
+
         # Consolidate results after all samples are processed
         # `_is_subgraph_extraction_main_call()` checks if 'extract_subgraph' was the primary CLI command.
         # This is a bit fragile; consider a more direct flag if this distinction is important.
         if self._is_subgraph_extraction_main_call():
+            self.logger.debug("Consolidating results after all samples are processed.")
             self.concatenate_and_generate_subgfa_file()  # Writes combined GFA
 
+        self.logger.debug("_merge_and_save_region_dataframes")
         self._merge_and_save_region_dataframes()  # Merges per-sample region CSVs
 
         if self.build_fasta_flag:
+            self.logger.debug("Consolidating FASTA sequences after all samples are processed.")
             self.generate_combined_fasta_file()  # Writes combined FASTA
 
     def _is_subgraph_extraction_main_call(self) -> bool:
@@ -1165,7 +1169,7 @@ class Gratools:
         # Define output paths for consolidated CSVs
         # Suffix should be correctly set by _finalize_suffix before this point.
         final_regions_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions{self.suffix}.csv"
-        final_regions_collapse_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions_collapse_d{self.merge or 0}{self.suffix}.csv"
+        final_regions_collapse_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions_collapsed_d{self.merge or 0}{self.suffix}.csv"
 
         temp_regions_pattern = self.works_path.glob(
             f"*_regions_all.csv")  # From SubGraph.get_chr_pos save
@@ -1444,10 +1448,10 @@ class Gratools:
                         task_specific_progress.update(rich_task_id_res,
                                                       description=f"[bold red]'{sample_name_res}': ERROR - {e!s:.30}",
                                                       completed=7, total=7, visible=True)
-
+        self.logger.info("End so close progress")
         # Clear Rich progress bars after completion if transient was not enough or for manual cleanup
-        overall_progress.stop()
-        task_specific_progress.stop()
+        # overall_progress.stop()
+        # task_specific_progress.stop()
         # use pybedtools cleanup to remove temporary files
         cleanup()
         self.logger.info("Parallel subgraph processing for all samples finished.")
