@@ -1133,7 +1133,7 @@ class Gratools:
             self._parallelize_subgraph_processing_for_samples(other_samples_to_process)
         else:
             self.logger.info("No additional unique samples to process.")
-
+        self.logger.debug(f"{self._is_subgraph_extraction_main_call()=}")
         # Consolidate results after all samples are processed
         # `_is_subgraph_extraction_main_call()` checks if 'extract_subgraph' was the primary CLI command.
         # This is a bit fragile; consider a more direct flag if this distinction is important.
