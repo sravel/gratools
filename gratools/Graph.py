@@ -455,29 +455,21 @@ class SubGraph:
                 "description": f"[cyan]'{self.sample_name}': Searching corresponding chr pos",
             }
 
-        if not self.segment_id_set:
-            if self.progress_dict and self.task_id is not None:
-                self.progress_dict[self.task_id] = {
-                    "progress": 7, "total": 7,  # Mark as complete
-                    "description": f"[red]'{self.sample_name}': the segment_id_set is empty, aborted.",
-                }
-                self.logger.error(
-                    f"'{self.sample_name}': segment_id_set is empty. "
-                    "Cannot determine chromosome positions. Ensure that build_walks (or equivalent setting segment_id_set) was called."
-                )
-            return
         filtered_bed_all, filtered_bed_path, segment_id_file = self.filter_bed_with_awk()
 
-        if filtered_bed_all.file_type == 'empty':
+        if not filtered_bed_all:
             if self.progress_dict and self.task_id is not None:
                 self.progress_dict[self.task_id] = {
                     "progress": 7, "total": 7,
                     "description": f"[red]'{self.sample_name}': No segment in BED.",
                 }
-            self.logger.error(
+            self.logger.warning(
                 f"'{self.sample_name}': No matching segment found in BED file '{self.bed_path}' "
                 f"for segment IDs: {list(self.segment_id_set)[:5]}..."  # Log a few example IDs
             )
+            segment_id_file.unlink(missing_ok=True)
+            filtered_bed_path.unlink(missing_ok=True)
+            return
 
         self.progress_dict[self.task_id] = {
             "progress": 3, "total": 7,  # Mark as complete
@@ -485,7 +477,7 @@ class SubGraph:
         }
         if self.works_path:
             file_output_all = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_all.csv"
-            file_output_collapse = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_collapsed_{self.merge}.csv"
+            file_output_collapse = self.works_path / f"{self.bam_path.stem}_{self.sample_name}_regions_collapsed_d{self.merge}.csv"
 
         # Convert to DataFrame after merging (without -d, i.e., only abutting features)
         merged_all_bed = filtered_bed_all.merge(c=[4, 5, 6], o=["collapse", "distinct", "distinct"]) # bedtools merge columns: name, score, strand
@@ -2804,8 +2796,8 @@ class GratoolsBam:
                         sequence = segment.query_sequence
 
                         # Reconstruct GFA S-line. SU tag contains GFA optional tags.
-                        su_tag_val = segment.get_tag('SU') if segment.has_tag('SU') else ""
-                        gfa_s_line = f"S\t{seg_id}\t{sequence}\t{su_tag_val}"
+                        su_tag_val = f"\t{segment.get_tag('SU')}" if segment.has_tag('SU') else ""
+                        gfa_s_line = f"S\t{seg_id}\t{sequence}{su_tag_val}"
                         gfa_s_lines_list.append(gfa_s_line)
 
                         # Populate segment samples dictionary from SW tag
