@@ -493,14 +493,21 @@ class SubGraph:
         merged_collapse_bed = merged_all_bed.merge(d=self.merge, c=[4, 5, 6], o=["collapse", "distinct", "distinct"])
         merged_collapse_bed.saveas(file_output_collapse)
 
-
-
         # Define regions for subsequent intersection based on the collapsed dataframe
         self.logger.info(f"'{self.sample_name}': compute regions base on merge dataframe")
         self.regions = [
             {"chromosome": feature.chrom, "start": feature.start, "stop": feature.stop}
             for feature in merged_collapse_bed
         ]
+
+        if not self.regions:
+            self.logger.warning(f"'{self.sample_name}': No regions found for processing.")
+            self.progress_dict[self.task_id] = {
+                "progress": 7,
+                "total": 7,
+                "description": f"[red]'{self.sample_name}':No regions found for processing",
+            }
+
         self.logger.debug(
             f"'{self.sample_name}': Found {len(self.regions)} regions for processing. Example: {self.regions[0] if self.regions else 'None'}."
         )
@@ -1695,67 +1702,50 @@ class GFA:
 
     async def _read_gfa_lines_async(self):
         """
-        Asynchronously reads lines from a GFA file, handling both plain text and gzipped files.
-        Yields lines one by one.
-        """
-        # REFACTOR_SUGGESTION: Consider making file opening mode ('rt' vs 'rb') more explicit.
-        # For gzip, 'rt' implies text mode decoding. For aiofiles, 'r' implies text mode with default encoding.
-        # Specifying encoding='utf-8' is often a good practice.
+        Asynchronously reads lines from a GFA file (plain or gzipped) by running
+        the synchronous file I/O in a separate thread.
 
-        # Check if GFA path ends with .gz (more robust than checking suffix list)
+        It yields chunks of lines to minimize the overhead of context switching
+        between the reader and the parser, which significantly improves performance.
+        """
         is_gzipped = self.gfa_path.name.endswith(".gz")
 
-        if is_gzipped:
-            self.logger.debug(f"Reading gzipped GFA file: {self.gfa_path.name} using gzip in thread.")
-            # gzip.open is synchronous, so run it in a thread to not block asyncio loop
-            try:
-                # asyncio.to_thread requires Python 3.9+
-                # For older Python, use loop.run_in_executor(None, gzip.open, self.gfa_path, "rt", encoding="utf-8")
-                f = await asyncio.to_thread(gzip.open, self.gfa_path, "rt", encoding="utf-8")
-            except Exception as e:
-                self.logger.error(f"Failed to open gzipped file {self.gfa_path.name} with gzip: {e}")
-                return  # Stop generation
-        else:
-            self.logger.debug(f"Reading plain text GFA file: {self.gfa_path.name} using aiofiles.")
-            try:
-                f = await aiofiles.open(self.gfa_path, mode="r", encoding="utf-8")
-            except Exception as e:
-                self.logger.error(f"Failed to open plain text file {self.gfa_path.name} with aiofiles: {e}")
-                return  # Stop generation
+        # Determine the correct synchronous open function
+        open_func = gzip.open if is_gzipped else open
+        mode = "rt" if is_gzipped else "r"
+
+        log_msg = f"Reading {'gzipped' if is_gzipped else 'plain text'} GFA file: {self.gfa_path.name}"
+        self.logger.debug(f"{log_msg} using a dedicated I/O thread and line buffering.")
 
         try:
+            # Run the synchronous open function in a separate thread to get the file iterator
+            file_iterator = await asyncio.to_thread(open_func, self.gfa_path, mode, encoding="utf-8")
+        except Exception as e:
+            self.logger.error(f"Failed to open file {self.gfa_path.name} in a thread: {e}")
+            return
+
+        try:
+            # --- Buffer logic re-introduced here ---
             lines_buffer = []
-            buffer_size = 1000
-            # Iterate over lines from the opened file object (f)
-            # For gzipped files opened via asyncio.to_thread, this iteration happens within the thread.
-            # For aiofiles, `async for line in f` is the standard async iteration.
-            if hasattr(f, "__aiter__"):  # Check if it's an async iterator (aiofiles)
-                async for line in f:
-                    lines_buffer.append(line)
-                    if len(lines_buffer) >= buffer_size:
-                        yield lines_buffer
-                        lines_buffer = []
-                if lines_buffer:
-                    yield lines_buffer
-                    # Add a small sleep periodically if line processing is CPU intensive AND inside the async for loop
-                    #await asyncio.sleep(0) # uncomment if GFA processing per line becomes heavy
-            else:  # Synchronous iterator (gzip.open via to_thread)
-                for line in f:  # This loop runs inside the thread for gzip
-                    lines_buffer.append(line)
-                    if len(lines_buffer) >= buffer_size:
-                        yield lines_buffer
-                        lines_buffer = []
-                if lines_buffer:
-                    yield lines_buffer
-                    # No asyncio.sleep(0) here as it would sleep in the worker thread, not yield to event loop.
-                    # The `await asyncio.to_thread` call itself yields.
+            # This size can be tuned. 1000-10000 is often a good range.
+            buffer_size = 10000
+
+            for line in file_iterator:
+                lines_buffer.append(line)
+                if len(lines_buffer) >= buffer_size:
+                    yield lines_buffer  # Yield a full chunk of lines
+                    lines_buffer = []  # Reset the buffer
+
+            # Yield any remaining lines in the last, partially-filled buffer
+            if lines_buffer:
+                yield lines_buffer
+
+        except Exception as e:
+            self.logger.error(f"Error while reading from {self.gfa_path.name} in thread: {e}")
         finally:
+            # Ensure the file is closed, also in a thread
             self.logger.debug(f"Closing GFA file: {self.gfa_path.name}")
-            if hasattr(f, "close") and callable(f.close):
-                if is_gzipped:  # If from gzip.open
-                    await asyncio.to_thread(f.close)
-                else:  # If from aiofiles.open (which returns an async file object)
-                    await f.close()
+            await asyncio.to_thread(file_iterator.close)
 
     async def parse_gfa(self) -> None:
         """
@@ -1830,10 +1820,6 @@ class GFA:
                         fields = line_content.split("\t")
                         line_type = fields[0]
 
-                        if lines_processed_count % 10000 == 0:  # Avancer toutes les 10 000 lignes
-                            self.progress.advance(parse_task_id, 10000)
-                            if self.disable_progress_flag:
-                                self.logger.info(f"Processed {lines_processed_count} lines")
                             # Mettre à jour la description moins souvent aussi
                         if line_type != current_line_type:
                             current_line_type = line_type
@@ -1878,7 +1864,10 @@ class GFA:
 
                             # Other GFA line types (P - Path, C - Containment, E - Edge (GFA2), U - Gap (GFA2), etc.)
                             # Add parsing logic here if needed. For now, they are counted by line_type_counts.
-
+                    # update progress with number of line read on _read_gfe_lines_async
+                    self.progress.advance(parse_task_id, 10000)
+                    if self.disable_progress_flag:
+                        self.logger.info(f"Processed {lines_processed_count} lines")
 
         except Exception as e:
             self.logger.error(f"Error during GFA parsing main loop: {e}", exc_info=True)
@@ -2341,273 +2330,6 @@ class GFA:
         except sqlite3.Error as e:
             self.logger.error(f"SQLite error getting connected component for '{start_seg}': {e}", exc_info=True)
             return {start_seg}  # Return at least the start segment on error
-
-    # def compute_statistics(self) -> Dict[str, Any]:  # Return type more specific if possible
-    #     """
-    #     Computes various statistics about the parsed GFA graph, including segment counts,
-    #     lengths, link properties, and connectivity (if link indexing is enabled).
-    #     Saves these statistics to a file.
-    #
-    #     Returns
-    #     -------
-    #     Dict[str, Any]
-    #         A dictionary containing all computed statistics, categorized.
-    #     """
-    #     self.logger.info("Computing GFA graph statistics...")
-    #     current_progress = self.progress
-    #
-    #     # Define number of steps for progress bar
-    #     # REFACTOR_SUGGESTION: Could make this more dynamic or a constant.
-    #     total_steps_stats = 7
-    #     stats_task_id = current_progress.add_task(
-    #         "[bold blue]Computing graph statistics...", total=total_steps_stats, visible=not self.disable_progress_flag
-    #     )
-    #
-    #     stats_results: Dict[str, Any] = {}
-    #
-    #     with current_progress:  # Manage progress bar display
-    #         try:
-    #             # Step 1: Basic Graph Stats
-    #             current_progress.update(
-    #                 stats_task_id,
-    #                 description="[cyan]Stats: Basic Graph Metrics", advance=0  # No advance yet
-    #             )
-    #             avg_segment_length = (
-    #                 self.total_segment_length / self.segment_count
-    #                 if self.segment_count else 0.0
-    #             )
-    #             # Avg degree = (2 * num_edges) / num_nodes for undirected graph
-    #             avg_degree = (
-    #                 (2 * self.link_count) / self.segment_count if self.segment_count else 0.0
-    #             )
-    #             max_degree = max(self.degrees.values()) if self.degrees else 0
-    #             # Node-Edge Ratio (or segment-link ratio)
-    #             ne_ratio = self.segment_count / self.link_count if self.link_count else 0.0
-    #             graph_size_bp = self.total_segment_length  # Total length of all unique segments
-    #             # input_genome_size is sum of segment lengths along all paths (can be > graph_size_bp)
-    #             compress_ratio = self.input_genome_size / graph_size_bp if graph_size_bp else 0.0
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Step 2: Segment Length Stats
-    #             current_progress.update(stats_task_id, description="[cyan]Stats: Segment Lengths")
-    #             node_lengths = list(self.dict_segments_size.values())
-    #             median_node_length = float(median(node_lengths)) if node_lengths else 0.0
-    #
-    #             avg_top5_percent_length = 0.0
-    #             median_top5_percent_length = 0.0
-    #             if node_lengths:
-    #                 # Calculate top 5% longest nodes
-    #                 num_top_5_percent = max(1, int(0.05 * len(node_lengths)))
-    #                 top_5_percent_nodes_lengths = sorted(node_lengths, reverse=True)[:num_top_5_percent]
-    #                 if top_5_percent_nodes_lengths:
-    #                     avg_top5_percent_length = float(mean(top_5_percent_nodes_lengths))
-    #                     median_top5_percent_length = float(median(top_5_percent_nodes_lengths))
-    #
-    #             # Histogram of node lengths
-    #             # Bins: [0-500), [500-1000), [1000-2000), [2000-inf)
-    #             length_bins = [0, 500, 1000, 2000, float("inf")]
-    #             bin_labels = ["0-499bp", "500-999bp", "1000-1999bp", "2000+bp"]
-    #             hist_counts, _ = histogram(node_lengths, bins=length_bins)
-    #             segment_length_bin_counts = dict(zip(bin_labels, map(int, hist_counts)))  # Ensure int for counts
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Step 3: Similarity (num unique samples per seg) & Depth (total occurrences per seg)
-    #             current_progress.update(stats_task_id, description="[cyan]Stats: Segment Similarity/Depth")
-    #             similarities = []  # Number of unique samples per segment
-    #             depths = []  # Total occurrences of a segment across all walks/samples
-    #             for seg_id, path_int_ids_list in self.dict_segments_samples.items():
-    #                 depths.append(len(path_int_ids_list))
-    #                 # Pour la similarité (échantillons uniques), il faut reconstruire
-    #                 unique_samples_for_seg = set()
-    #                 if path_int_ids_list:
-    #                     for path_id in path_int_ids_list:
-    #                         # Récupérer la chaîne originale via l'ID
-    #                         path_str = self.id_to_path_str[path_id]
-    #                         # Extraire le nom du sample
-    #                         sample_name_for_stat = path_str.split(";", 1)[0]
-    #                         unique_samples_for_seg.add(sample_name_for_stat)
-    #                 similarities.append(len(unique_samples_for_seg))
-    #
-    #             sim_mean = float(mean(similarities)) if similarities else 0.0
-    #             sim_median = float(median(similarities)) if similarities else 0.0
-    #             sim_std = float(std(similarities)) if similarities else 0.0
-    #             depth_mean = float(mean(depths)) if depths else 0.0
-    #             depth_median = float(median(depths)) if depths else 0.0
-    #             depth_std = float(std(depths)) if depths else 0.0
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Step 4: Graph Density
-    #             current_progress.update(stats_task_id, description="[cyan]Stats: Graph Density")
-    #             # Density for an undirected graph: 2*L / (N*(N-1)) where L=links, N=segments
-    #             if self.segment_count > 1:
-    #                 graph_density = (2 * self.link_count) / (
-    #                         self.segment_count * (self.segment_count - 1)
-    #                 )
-    #             else:
-    #                 graph_density = 0.0  # Undefined or 0 for single/no node graphs
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Step 5: Connectivity (requires SQLite DB of links)
-    #             current_progress.update(stats_task_id, description="[cyan]Stats: Connectivity (DB query)")
-    #             num_connected_components = 0
-    #             largest_cc_size_bp = 0  # Size in base pairs of the largest CC
-    #             # disconnected_components_info = [] # List of (size_bp, num_nodes) for smaller CCs
-    #             num_disconnected_components_count = 0  # Number of CCs excluding the largest one
-    #             total_length_disconnected_bp = 0
-    #
-    #             if self.index_links and self.db_links and self.db_links.db_file and self.db_links.db_file.exists():
-    #                 conn_sqlite = None
-    #                 try:
-    #                     # Use a synchronous connection for these stats queries, as they are complex.
-    #                     # The AsyncGfaDatabase is primarily for async inserts.
-    #                     conn_sqlite = sqlite3.connect(self.db_links.db_file.as_posix(), timeout=0.5)
-    #                     cursor = conn_sqlite.cursor()
-    #
-    #                     # PRAGMAs for read performance (WAL should be set by AsyncGfaDatabase)
-    #                     cursor.execute("PRAGMA journal_mode=WAL;") # Already set by writer
-    #                     cursor.execute("PRAGMA synchronous=OFF;")  # Safer than OFF for reads if WAL
-    #                     cursor.execute("PRAGMA cache_size = -8000000;")  # 2GB cache (page size * num_pages)
-    #                     cursor.execute("PRAGMA temp_store = MEMORY;")
-    #
-    #                     all_components: List[Set[str]] = []
-    #                     visited_segments_for_cc = set()
-    #
-    #                     # Iterate over all known segment IDs to find all connected components
-    #                     for seg_id_start_cc in self.dict_segments_size.keys():
-    #                         if seg_id_start_cc not in visited_segments_for_cc:
-    #                             component = self._get_connected_component(seg_id_start_cc, cursor)
-    #                             if component:
-    #                                 all_components.append(component)
-    #                                 visited_segments_for_cc.update(component)
-    #
-    #                     if all_components:
-    #                         num_connected_components = len(all_components)
-    #                         component_lengths_bp = [
-    #                             sum(self.dict_segments_size.get(s, 0) for s in comp)
-    #                             for comp in all_components
-    #                         ]
-    #                         largest_cc_size_bp = max(component_lengths_bp) if component_lengths_bp else 0
-    #
-    #                         # Find largest component by length to define "disconnected" relative to it
-    #                         largest_comp_idx = component_lengths_bp.index(largest_cc_size_bp)
-    #
-    #                         for i, comp_len in enumerate(component_lengths_bp):
-    #                             if i != largest_comp_idx:
-    #                                 num_disconnected_components_count += 1
-    #                                 total_length_disconnected_bp += comp_len
-    #
-    #                 except sqlite3.Error as e:
-    #                     self.logger.error(f"SQLite error during connectivity stats: {e}", exc_info=True)
-    #                 finally:
-    #                     if conn_sqlite:
-    #                         conn_sqlite.close()
-    #             else:
-    #                 self.logger.info(
-    #                     "Link indexing not enabled or DB not available; "
-    #                     "skipping database-dependent connectivity statistics."
-    #                 )
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Step 6: Final simple stats from parsed data
-    #             current_progress.update(stats_task_id, description="[cyan]Stats: Finalizing")
-    #             # Dead ends: segments with degree 1
-    #             dead_ends_count = sum(1 for degree_val in self.degrees.values() if degree_val == 1)
-    #             # Isolated segments: segments with degree 0 (from self.isolated_segments set)
-    #             num_isolated_segments_count = len(self.isolated_segments)
-    #             current_progress.update(stats_task_id, advance=1)
-    #
-    #             # Consolidate all stats into a dictionary
-    #             stats_results = {
-    #                 "Graph Overview": {
-    #                     "GFA File Name": self.gfa_name,
-    #                     "GFA Version": self.version,
-    #                     "Total Segments (S lines)": self.segment_count,
-    #                     "Total Links (L lines)": self.link_count,
-    #                     "Total Walks (W lines)": self.walks_count,
-    #                     "Unique Samples in Walks": len(self.processed_sample_names),
-    #                 },
-    #                 "Segment Statistics": {
-    #                     "Total Segment Length (bp)": self.total_segment_length,  # This is graph_size_bp
-    #                     "Average Segment Length (bp)": avg_segment_length,
-    #                     "Median Segment Length (bp)": median_node_length,
-    #                     "Avg Length of Top 5% Longest Segments (bp)": avg_top5_percent_length,
-    #                     "Median Length of Top 5% Longest Segments (bp)": median_top5_percent_length,
-    #                     "Segment Length Distribution": segment_length_bin_counts,
-    #                 },
-    #                 "Link Statistics": {
-    #                     "Max Segment Degree": max_degree,
-    #                     "Average Segment Degree": avg_degree,
-    #                     "Self-Links (S1 -> S1)": self.self_links_count,
-    #                     "Inverted Links (S1+ -> S2-)": self.inverted_links_count,
-    #                     "Both Negative Links (S1- -> S2-)": self.negative_links_count,
-    #                 },
-    #                 "Path (Walk) Statistics": {
-    #                     "Total Length of All Paths (bp, input_genome_size)": self.input_genome_size,
-    #                     "Graph Compression Ratio (input_genome_size / graph_size_bp)": compress_ratio,
-    #                     "Max Segments in a Single Walk": self.max_walk_rank,
-    #                     "Sum of First Segment Lengths in Walks": self.sum_rank0_length,
-    #                 },
-    #                 "Segment Sharing & Depth": {
-    #                     "Avg Unique Samples per Segment (Similarity Mean)": sim_mean,
-    #                     "Median Unique Samples per Segment (Similarity Median)": sim_median,
-    #                     "StdDev Unique Samples per Segment (Similarity Std)": sim_std,
-    #                     "Avg Occurrences per Segment (Depth Mean)": depth_mean,
-    #                     "Median Occurrences per Segment (Depth Median)": depth_median,
-    #                     "StdDev Occurrences per Segment (Depth Std)": depth_std,
-    #                 },
-    #                 "Graph Structure": {
-    #                     "Graph Density": graph_density,
-    #                     "Segments/Links Ratio": ne_ratio,
-    #                     "Dead-End Segments (degree 1)": dead_ends_count,
-    #                     "Isolated Segments (degree 0)": num_isolated_segments_count,
-    #                     "Number of Connected Components (CCs)": num_connected_components,
-    #                     "Largest CC Size (bp)": largest_cc_size_bp,
-    #                     "Number of Disconnected CCs (excluding largest)": num_disconnected_components_count,
-    #                     "Total Length of Disconnected CCs (bp)": total_length_disconnected_bp,
-    #                 },
-    #             }
-    #             # Final progress update for formatting/saving
-    #             current_progress.update(stats_task_id, description="[green]Stats: Formatting & Saving", advance=1)
-    #
-    #         except Exception as e:
-    #             self.logger.error(f"Error during statistics computation: {e}", exc_info=True)
-    #             current_progress.update(stats_task_id, description=f"[red]Error computing stats: {e}")
-    #             # stats_results will contain whatever was computed before the error.
-    #
-    #     # Flatten the dictionary for DataFrame and CSV output
-    #     flat_stats_for_df = []
-    #     for category, metrics_dict in stats_results.items():
-    #         if isinstance(metrics_dict, dict):
-    #             for metric_name, value in metrics_dict.items():
-    #                 flat_stats_for_df.append((category, metric_name, value))
-    #         else:  # Should not happen with current stats_results structure
-    #             flat_stats_for_df.append((category, "Value", metrics_dict))
-    #
-    #     df_stats = DataFrame(flat_stats_for_df, columns=["Category", "Metric", "Value"])
-    #
-    #     # Apply smart formatting for numbers in the 'Value' column before saving
-    #     def format_value(x):
-    #         if isinstance(x, dict):  # For binned counts
-    #             return ", ".join(f"{k}: {v}" for k, v in x.items())
-    #         if isinstance(x, float):
-    #             if 0 < abs(x) < 1e-3 or abs(x) > 1e6:  # Use scientific notation for very small or large floats
-    #                 return f"{x:.2e}"
-    #             return f"{x:.2f}"  # Standard float formatting
-    #         if isinstance(x, int):
-    #             return f"{x:,}"  # Add comma for thousands separator
-    #         return str(x)  # Default to string for others
-    #
-    #     df_stats["Value"] = df_stats["Value"].apply(format_value)
-    #
-    #     if self.stats_file:
-    #         try:
-    #             df_stats.to_csv(self.stats_file, sep="\t", index=False)
-    #             self.logger.info(f"Saved GFA statistics to '{self.stats_file.name}'")
-    #         except IOError as e:
-    #             self.logger.error(f"Failed to save statistics CSV '{self.stats_file}': {e}")
-    #
-    #     return stats_results
-
 
     def _compute_segment_stats(self) -> dict[str, any]:
         """
