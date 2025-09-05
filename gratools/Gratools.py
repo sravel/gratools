@@ -465,7 +465,7 @@ class Gratools:
         try:
             process = subprocess.run(
                 ["bedtools", "--version"],  # More specific check than just "bedtools"
-                shell=False,  # Safer not to use shell=True
+                shell=True,  # Safer not to use shell=True
                 check=False,  # Don't raise CalledProcessError on non-zero exit
                 capture_output=True, text=True  # Capture output
             )
