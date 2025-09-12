@@ -124,7 +124,7 @@ Documentation = "https://gratools.readthedocs.io/en/latest/" # Documentation sit
 docs = [
     "sphinx>=5.0",            # Main documentation generator
     "sphinx-rtd-theme",     # ReadTheDocs theme for Sphinx
-    "sphinx-click",         # For documenting Click CLIs
+    #"sphinx-click",         # For documenting Click CLIs
     "sphinx-copybutton",    # Adds a copy button to code blocks
     "sphinx-design",        # For more advanced design elements (cards, grids)
     "sphinxcontrib-napoleon", # Supports Google and NumPy style docstrings

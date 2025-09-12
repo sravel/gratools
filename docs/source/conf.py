@@ -47,7 +47,6 @@ extensions = [
     'sphinx_copybutton',           # “Copy” buttons for code blocks
     'sphinx_design',               # Layout components (cards, grids
     'myst_parser',                 # Markdown support
-    'sphinx_click',                # CLI docs via Click
     'click_extra.sphinx',          # Enhanced Click integration
 ]
 
