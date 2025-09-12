@@ -9,7 +9,7 @@ from collections import OrderedDict, defaultdict  # Keep only if directly used b
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed  # For parallelize_samples
 from dataclasses import dataclass, field
 from pathlib import Path
-from shutil import rmtree
+from shutil import rmtree, which
 from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional, Tuple, Set  # Added Set, Tuple
 
@@ -468,33 +468,65 @@ class Gratools:
 
         # Logging of the final suffix is handled in __post_init__ after this call.
 
+    def _run_with_shell_wrapper(self) -> None:
+        """Helper method to run BEDtools using a shell, specifically for wrapper scripts."""
+        try:
+            bedtools_path = which("bedtools")
+            if not bedtools_path:
+                self.logger.critical("BEDtools wrapper found but path is not valid.")
+                raise EnvironmentError("BEDtools not functional.")
+
+            process = subprocess.run(
+                f"{bedtools_path} --version",
+                shell=True,
+                check=True,
+                capture_output=True,
+                text=True
+            )
+            self.logger.info(f"BEDtools found via shell wrapper: {process.stdout.strip()}")
+
+        except Exception as inner_e:
+            self.logger.critical(f"BEDtools test failed with shell=True: {inner_e}")
+            raise EnvironmentError("BEDtools not found or not functional.")
+
     def _check_bedtools_availability(self) -> None:
-        """Checks if the BEDtools command-line interface is installed and accessible."""
+        """
+        Checks if the BEDtools command-line interface is installed and accessible.
+
+        It first attempts a direct execution, and if that fails with an 'Exec format error',
+        it falls back to a shell-based execution, which is common for wrapper scripts in HPC environments.
+        """
         self.logger.debug("Checking for BEDtools availability.")
+
+        # Attempt 1: Standard, secure execution (shell=False)
         try:
             process = subprocess.run(
-                ["bedtools", "--version"],  # More specific check than just "bedtools"
-                shell=True,  # Safer not to use shell=True
-                check=False,  # Don't raise CalledProcessError on non-zero exit
-                capture_output=True, text=True  # Capture output
+                ["bedtools","--version"],
+                shell=False,
+                check=True,
+                capture_output=True,
+                text=True
             )
-            if process.returncode == 0:
-                self.logger.info(f"BEDtools found: {process.stdout.strip()}")
+            self.logger.info(f"BEDtools found: {process.stdout.strip()}")
+
+        except FileNotFoundError:
+            self.logger.critical("BEDtools command not found. Please install it and ensure it's in your PATH.")
+
+        except OSError as e:
+            if e.errno == 8:  # 8 is the error code for 'Exec format error'
+                self.logger.warning(
+                    "OSError: [Errno 8] Exec format error. Retrying with shell=True for wrapper script.")
+                self._run_with_shell_wrapper()
             else:
-                self.logger.critical(
-                    f"BEDtools command failed (exit code {process.returncode}): {process.stderr.strip()}. "
-                    "BEDtools is required. Please install it and ensure it's in your PATH."
-                )
-                raise EnvironmentError("BEDtools not found or not functional.")
-        except FileNotFoundError:  # If "bedtools" command itself is not found
+                self.logger.critical(f"An unexpected OSError occurred: {e}")
+
+        except subprocess.CalledProcessError as e:
             self.logger.critical(
-                "BEDtools command not found. BEDtools is required. "
-                "Please install it and ensure it's in your PATH."
+                f"BEDtools command failed (exit code {e.returncode}): {e.stderr.strip()}"
             )
-            raise EnvironmentError("BEDtools command not found.")
-        except Exception as e:  # Catch other potential errors
-            self.logger.critical(f"Error while checking for BEDtools: {e}", exc_info=self.debug)
-            raise EnvironmentError(f"Failed to verify BEDtools installation: {e}")
+
+        except Exception as e:
+            self.logger.critical(f"Unexpected error while checking for BEDtools: {e}", exc_info=True)
 
     def _ensure_gratools_index_files(self) -> None:
         """
@@ -791,11 +823,19 @@ class Gratools:
             df.dropna(subset=["START_FRAG", "END_FRAG"], inplace=True)  # Remove rows where conversion failed
 
             df = df.drop_duplicates() # Or specify subset if needed
-            # Appliquer le tri naturel sur la première colonne
+            # Apply a multi-level sort for samples, chromosomes, and fragment start position
             natsort_key = natsort_keygen()
-            df = df.sort_values(by='SAMPLES', key=lambda x: x.map(natsort_key)).reset_index(drop=True)
+            df['SAMPLES_SORT'] = df['SAMPLES'].apply(natsort_key)
+            df['CHROMOSOMES_SORT'] = df['CHROMOSOMES_LIST'].apply(natsort_key)
+
+            df = df.sort_values(
+                by=['SAMPLES_SORT', 'CHROMOSOMES_SORT', 'START_FRAG'],
+                kind='mergesort'  # `mergesort` is stable, which can be useful for preserving existing order
+            ).drop(columns=['SAMPLES_SORT', 'CHROMOSOMES_SORT']).reset_index(drop=True)
+
             self._cached_chromosome_data = df
             return df
+
         except pd.errors.EmptyDataError:
             self.logger.error(f"Samples-chromosomes map file '{self.samples_chrom_path.name}' is empty.")
             return None
@@ -1174,7 +1214,7 @@ class Gratools:
         temp_regions_pattern = self.works_path.glob(
             f"*_regions_all.csv")  # From SubGraph.get_chr_pos save
         temp_regions_collapse_pattern = self.works_path.glob(
-            f"*_regions_collapse_d{self.merge or 0}.csv")
+            f"*_regions_collapsed_d{self.merge or 0}.csv")
 
         all_regions_dfs: List[pd.DataFrame] = []
         all_regions_collapse_dfs: List[pd.DataFrame] = []
