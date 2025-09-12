@@ -2218,7 +2218,7 @@ class GFA:
         # 1. Données du segment
         segment_to_write.query_name = seg_id
         segment_to_write.query_sequence = sequence
-        segment_to_write.query_qualities = "*" * seg_length
+        segment_to_write.query_qualities = qualitystring_to_array("*" * seg_length)
 
         # 2. CIGAR (qui dépend de la longueur)
         # Store GFA optional tags in a custom BAM tag, e.g., ZG:Z:<concatenated_gfa_tags>
@@ -2477,7 +2477,7 @@ class GFA:
             "[bold blue]Computing graph statistics...", total=total_steps, visible=not self.disable_progress_flag
         )
 
-        with self.progress, ThreadPoolExecutor(max_workers=1) as executor:
+        with self.progress, ThreadPoolExecutor(max_workers=self.threads) as executor:
             # Submit all tasks to the thread pool
             future_to_category = {executor.submit(func): category for category, func in tasks_to_run.items()}
 
