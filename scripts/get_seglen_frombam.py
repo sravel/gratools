@@ -6,7 +6,7 @@ from tqdm import tqdm
 # The values outputed are used in the R script print_core_gratools.R
 # The script also gives the total length of segments for two filter values, used in R script print_venn_gratools.R
 
-bam_path="/home/nina/ind_jap_venn/NewRiceGraph_MGC_GraTools_INDEX/bam_files/NewRiceGraph_MGC.bam"
+bam_path="NewRiceGraph_MGC_GraTools_INDEX/bam_files/NewRiceGraph_MGC.bam"
 
 total_filter2_len=0
 total_filter50_len=0
