@@ -92,6 +92,13 @@ def main_command(ctx: click.Context) -> None:
         show_default=True,
         help="index links on DB",
     ),
+    option(
+        "--disable-progress",
+        "disable_progress_flag",  # Explicit dest name to avoid conflict with Gratools param
+        is_flag=True,
+        default=False,
+        show_default=True,
+        help="Disable progress bars, which may improve performance for large GFA files.", )
 
 )
 @common_options_decorator

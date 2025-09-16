@@ -1,4 +1,4 @@
-a1f8578ea142e7ef3860a39ad9fcb39f  samples_chrom.txt
+e680e6eee9fe460a342dc1622762071d  samples_chrom.txt
 4154ec05bfef1d56d1c42dbfab4dd57e  bam_files/Og_cactus.bam.bai
 b2a89afa73bbb094de4e4f844859259c  bam_files/Og_cactus.bam
 bf126c8782852e84d9deacb52f4450b1  bed_files/Og182.bed
@@ -8,4 +8,4 @@ bf126c8782852e84d9deacb52f4450b1  bed_files/Og182.bed
 981acd65b3b6a0d3563c132aa7a225cf  bed_files/Og20.bed
 6a8640bb9c3d9a0aa277a6dc499051f5  header_Og_cactus.txt
 015699ae963c8c4f41c519ce2843fab9  links_Og_cactus.db
-04207b37025be38f4443d005e7c83131  stats_Og_cactus.txt
+04c1939815732240e7ab338032ed7e4d  stats_Og_cactus.txt

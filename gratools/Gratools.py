@@ -9,7 +9,7 @@ from collections import OrderedDict, defaultdict  # Keep only if directly used b
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed  # For parallelize_samples
 from dataclasses import dataclass, field
 from pathlib import Path
-from shutil import rmtree
+from shutil import rmtree, which
 from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional, Tuple, Set  # Added Set, Tuple
 
@@ -134,6 +134,8 @@ class Gratools:
         SubGraph object for the primary query sample. Initialized in `extract_sub_graph`.
     _cached_chromosome_data : Optional[pd.DataFrame] # Attribute for caching chromosome data
         Internal cache for data read from `samples_chrom_path` to avoid redundant parsing.
+    disable_progress_flag: Optional[bool]
+        Flag to control progress bar visibility. Defaults to False.
     """
     gfa_path: Path
     threads: int = 1
@@ -158,6 +160,7 @@ class Gratools:
     meta: Dict[str, Any] = field(default_factory=dict, repr=False)
     index_links: bool = False  # Passed to GFA class
     debug: bool = False
+    disable_progress_flag: bool = False
 
     # Attributes initialized in post_init or later methods
     index_path: Optional[Path] = field(init=False, default=None)
@@ -175,6 +178,8 @@ class Gratools:
         self._setup_paths()
         self._configure_logging()  # Configure logger early
         self._log_initial_info()
+        self.disable_progress_flag = self.meta.get("disable_progress_flag", False)
+        self.logger.info("Progress bar is " + ("disabled" if self.disable_progress_flag else "enabled") + f".")
 
         self._check_dependencies_and_index()  # This might call GFA() which uses logger
         self._read_samples_chrom_data()
@@ -191,6 +196,10 @@ class Gratools:
                 self.logger.info(f"Output file suffix set to: '{self.suffix}'")
             else:  # Should not happen if _configure_logging was successful
                 print("CRITICAL: Logger not initialized before suffix finalization.", file=sys.stderr)
+
+
+
+
 
     def _derive_gfa_name_and_type(self) -> None:
         """Derives GFA name and detects if it's gzipped from gfa_path."""
@@ -459,33 +468,65 @@ class Gratools:
 
         # Logging of the final suffix is handled in __post_init__ after this call.
 
+    def _run_with_shell_wrapper(self) -> None:
+        """Helper method to run BEDtools using a shell, specifically for wrapper scripts."""
+        try:
+            bedtools_path = which("bedtools")
+            if not bedtools_path:
+                self.logger.critical("BEDtools wrapper found but path is not valid.")
+                raise EnvironmentError("BEDtools not functional.")
+
+            process = subprocess.run(
+                f"{bedtools_path} --version",
+                shell=True,
+                check=True,
+                capture_output=True,
+                text=True
+            )
+            self.logger.info(f"BEDtools found via shell wrapper: {process.stdout.strip()}")
+
+        except Exception as inner_e:
+            self.logger.critical(f"BEDtools test failed with shell=True: {inner_e}")
+            raise EnvironmentError("BEDtools not found or not functional.")
+
     def _check_bedtools_availability(self) -> None:
-        """Checks if the BEDtools command-line interface is installed and accessible."""
+        """
+        Checks if the BEDtools command-line interface is installed and accessible.
+
+        It first attempts a direct execution, and if that fails with an 'Exec format error',
+        it falls back to a shell-based execution, which is common for wrapper scripts in HPC environments.
+        """
         self.logger.debug("Checking for BEDtools availability.")
+
+        # Attempt 1: Standard, secure execution (shell=False)
         try:
             process = subprocess.run(
-                ["bedtools", "--version"],  # More specific check than just "bedtools"
-                shell=True,  # Safer not to use shell=True
-                check=False,  # Don't raise CalledProcessError on non-zero exit
-                capture_output=True, text=True  # Capture output
+                ["bedtools","--version"],
+                shell=False,
+                check=True,
+                capture_output=True,
+                text=True
             )
-            if process.returncode == 0:
-                self.logger.info(f"BEDtools found: {process.stdout.strip()}")
+            self.logger.info(f"BEDtools found: {process.stdout.strip()}")
+
+        except FileNotFoundError:
+            self.logger.critical("BEDtools command not found. Please install it and ensure it's in your PATH.")
+
+        except OSError as e:
+            if e.errno == 8:  # 8 is the error code for 'Exec format error'
+                self.logger.warning(
+                    "OSError: [Errno 8] Exec format error. Retrying with shell=True for wrapper script.")
+                self._run_with_shell_wrapper()
             else:
-                self.logger.critical(
-                    f"BEDtools command failed (exit code {process.returncode}): {process.stderr.strip()}. "
-                    "BEDtools is required. Please install it and ensure it's in your PATH."
-                )
-                raise EnvironmentError("BEDtools not found or not functional.")
-        except FileNotFoundError:  # If "bedtools" command itself is not found
+                self.logger.critical(f"An unexpected OSError occurred: {e}")
+
+        except subprocess.CalledProcessError as e:
             self.logger.critical(
-                "BEDtools command not found. BEDtools is required. "
-                "Please install it and ensure it's in your PATH."
+                f"BEDtools command failed (exit code {e.returncode}): {e.stderr.strip()}"
             )
-            raise EnvironmentError("BEDtools command not found.")
-        except Exception as e:  # Catch other potential errors
-            self.logger.critical(f"Error while checking for BEDtools: {e}", exc_info=self.debug)
-            raise EnvironmentError(f"Failed to verify BEDtools installation: {e}")
+
+        except Exception as e:
+            self.logger.critical(f"Unexpected error while checking for BEDtools: {e}", exc_info=True)
 
     def _ensure_gratools_index_files(self) -> None:
         """
@@ -528,10 +569,11 @@ class Gratools:
                 missing_or_empty_files.append(f"{name} ('{path}') - not a directory or missing")
 
         if missing_or_empty_files:
+            files_txt = '\n- '.join(missing_or_empty_files)
             self.logger.warning(
-                f"GraTools index directory '{self.index_path.name}' is incomplete. Missing/empty files/dirs: "
-                f"{'; '.join(missing_or_empty_files)}. "
-                "Attempting to regenerate by re-parsing GFA."
+                f"GraTools index directory '{self.index_path.name}' is incomplete. Missing/empty files/dirs:\n- "
+                f"{files_txt}. "
+                "\nAttempting to regenerate by re-parsing GFA."
             )
             try:
                 self.logger.info(f"Cleaning up potentially corrupted index directory: '{self.index_path}'")
@@ -554,7 +596,8 @@ class Gratools:
                 gfa_path=self.gfa_path,
                 threads=self.threads,  # Pass effective threads
                 index_links=self.index_links,  # Control link indexing
-                logger=self.logger  # Pass down the configured logger
+                logger=self.logger,  # Pass down the configured logger
+                disable_progress_flag=self.disable_progress_flag  # Pass down progress bar control
             )
             # At this point, GFA.__post_init__ -> GFA.run() has completed.
             self.logger.info(f"GFA parsing and indexing completed successfully. Index at: '{self.index_path}'")
@@ -780,11 +823,19 @@ class Gratools:
             df.dropna(subset=["START_FRAG", "END_FRAG"], inplace=True)  # Remove rows where conversion failed
 
             df = df.drop_duplicates() # Or specify subset if needed
-            # Appliquer le tri naturel sur la première colonne
+            # Apply a multi-level sort for samples, chromosomes, and fragment start position
             natsort_key = natsort_keygen()
-            df = df.sort_values(by='SAMPLES', key=lambda x: x.map(natsort_key)).reset_index(drop=True)
+            df['SAMPLES_SORT'] = df['SAMPLES'].apply(natsort_key)
+            df['CHROMOSOMES_SORT'] = df['CHROMOSOMES_LIST'].apply(natsort_key)
+
+            df = df.sort_values(
+                by=['SAMPLES_SORT', 'CHROMOSOMES_SORT', 'START_FRAG'],
+                kind='mergesort'  # `mergesort` is stable, which can be useful for preserving existing order
+            ).drop(columns=['SAMPLES_SORT', 'CHROMOSOMES_SORT']).reset_index(drop=True)
+
             self._cached_chromosome_data = df
             return df
+
         except pd.errors.EmptyDataError:
             self.logger.error(f"Samples-chromosomes map file '{self.samples_chrom_path.name}' is empty.")
             return None
@@ -1120,6 +1171,7 @@ class Gratools:
         # Process other samples in parallel if any
         if other_samples_to_process:
             self._parallelize_subgraph_processing_for_samples(other_samples_to_process)
+            self.logger.debug(f"Finished processing {len(other_samples_to_process)} additional sample(s).")
         else:
             self.logger.info("No additional unique samples to process.")
 
@@ -1127,11 +1179,14 @@ class Gratools:
         # `_is_subgraph_extraction_main_call()` checks if 'extract_subgraph' was the primary CLI command.
         # This is a bit fragile; consider a more direct flag if this distinction is important.
         if self._is_subgraph_extraction_main_call():
+            self.logger.debug("Consolidating results after all samples are processed.")
             self.concatenate_and_generate_subgfa_file()  # Writes combined GFA
 
+        self.logger.debug("_merge_and_save_region_dataframes")
         self._merge_and_save_region_dataframes()  # Merges per-sample region CSVs
 
         if self.build_fasta_flag:
+            self.logger.debug("Consolidating FASTA sequences after all samples are processed.")
             self.generate_combined_fasta_file()  # Writes combined FASTA
 
     def _is_subgraph_extraction_main_call(self) -> bool:
@@ -1154,12 +1209,12 @@ class Gratools:
         # Define output paths for consolidated CSVs
         # Suffix should be correctly set by _finalize_suffix before this point.
         final_regions_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions{self.suffix}.csv"
-        final_regions_collapse_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions_collapse_d{self.merge or 0}{self.suffix}.csv"
+        final_regions_collapse_csv = self.works_path / f"{self.gfa_name or 'gfa'}_regions_collapsed_d{self.merge or 0}{self.suffix}.csv"
 
         temp_regions_pattern = self.works_path.glob(
             f"*_regions_all.csv")  # From SubGraph.get_chr_pos save
         temp_regions_collapse_pattern = self.works_path.glob(
-            f"*_regions_collapse_d{self.merge or 0}.csv")
+            f"*_regions_collapsed_d{self.merge or 0}.csv")
 
         all_regions_dfs: List[pd.DataFrame] = []
         all_regions_collapse_dfs: List[pd.DataFrame] = []
@@ -1433,10 +1488,10 @@ class Gratools:
                         task_specific_progress.update(rich_task_id_res,
                                                       description=f"[bold red]'{sample_name_res}': ERROR - {e!s:.30}",
                                                       completed=7, total=7, visible=True)
-
+        self.logger.info("End so close progress")
         # Clear Rich progress bars after completion if transient was not enough or for manual cleanup
-        overall_progress.stop()
-        task_specific_progress.stop()
+        # overall_progress.stop()
+        # task_specific_progress.stop()
         # use pybedtools cleanup to remove temporary files
         cleanup()
         self.logger.info("Parallel subgraph processing for all samples finished.")

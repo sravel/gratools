@@ -1,23 +1,35 @@
-# commands
+# Commands
 
 ## Intallation de gratools
-$module load python/3.12 bedtools/2.31.1
-$virtualenv --python="/shared/ifbstor1/software/miniconda/envs/python-3.12/bin/python" env_gratools
-$source ./env_gratools/bin/activate
-$python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@main
-$gratools 
-$gratools index  -h
 
-## téléchargement des données de test
-$wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
-$tar -zxvf data-gratools.tar.gz
+```bash
+module load python/3.12 bedtools/2.31.1
+virtualenv --python="/shared/ifbstor1/software/miniconda/envs/python-3.12/bin/python" env_gratools
+source ./env_gratools/bin/activate
+python3 -m pip install GraTools@git+https://forge.ird.fr/diade/gratools.git@main
+gratools 
+gratools index  -h
+```
 
-## indexation 
-$gratools index --gfa data-gratools/Rice/NewRiceGraph_MGC.gfa.gz --threads 6
+## Téléchargement des données de test
 
-## stats
-$gratools stats --gfa data.-gratools/Rice/NewRiceGraph_MGC.gfa.gz
+```bash
+wget http://itrop.ird.fr/GraTools/data-gratools.tar.gz
+tar -zxvf data-gratools.tar.gz
+```
 
+
+## Indexation 
+
+```bash
+gratools index --gfa data-gratools/Rice/NewRiceGraph_MGC.gfa.gz --threads 6
+```
+
+## Stats
+
+```bash
+gratools stats --gfa data.-gratools/Rice/NewRiceGraph_MGC.gfa.gz
+```
 
 ╭─────────────────────────┬─────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────╮                           
 │ Category                │ Metric                                                      │ Value                                                                   │                           
@@ -59,5 +71,8 @@ $gratools stats --gfa data.-gratools/Rice/NewRiceGraph_MGC.gfa.gz
 │ Graph Structure         │ Total Length of Disconnected CCs (bp)                       │ 0                                                                       │
 ╰─────────────────────────┴─────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────╯
 
+## Extraction d'un sous-graphe
 
+```bash
 gratools extract_subgraph --gfa data-gratools/Rice/NewRiceGraph_MGC.gfa.gz --sample-query OsIR64RS1 --chrom-query CM020884.1_OsIR64RS1_chromosome9 --all-samples --suffix chr9 --threads 24
+```
