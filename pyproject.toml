@@ -60,7 +60,7 @@ genetic variation encoded within them.
 
 authors = [
     { name = "Sebastien Ravel (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
-    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@ird.fr" },
     { name = "Camille Carrette (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
     { name = "Nina Marthe (DIADE, IRD)", email = "nina.marthe@ird.fr"},
     { name = "Mohamed Mourdas (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
@@ -68,7 +68,7 @@ authors = [
 ]
 maintainers = [ # Often a subset of authors, or the primary contacts
     { name = "Sebastien Ravel (PHIM, CIRAD)", email = "sebastien.ravel@cirad.fr" },
-    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@cirad.fr" },
+    { name = "Christine Tranchant-Dubreuil (DIADE, IRD)", email = "christine.tranchant@ird.fr" },
     { name = "Camille CARRETTE (DIADE, IRD/SYNGENTA)", email = "camille.carrette@ird.fr"},
     { name = "Nina MARTHE (DIADE, IRD)", email = "nina.marthe@ird.fr"},
     { name = "Mohamed MOURDAS (DIADE, IRD)", email = "mohamed.mourdas@ird.fr"},
@@ -132,7 +132,7 @@ docs = [
     "autodocsumm",          # Better summaries for autodoc
     "sphinx_automodapi",    # Using for API generation for modules
     "toml",                 # For reading pyproject.toml if needed by docs build
-    "click-extra[sphinx]",  # If click-extra has specific Sphinx extensions
+    "click-extra[sphinx]<5.0.0",  # If click-extra has specific Sphinx extensions
     "myst-parser",          # If you want to write docs in MyST Markdown
 ]
 # Dependencies for running tests
