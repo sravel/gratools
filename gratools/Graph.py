@@ -13,12 +13,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Set, TextIO
 import heapq
-from statistics import mean, median, stdev
+from statistics import mean, median
+from itertools import chain
+from copy import copy
 
 # Third-party imports
 import aiofiles
 import aiosqlite
 from numpy import histogram
+import numpy as np
 from pandas import set_option, DataFrame, merge
 import uvloop
 from Bio.Seq import Seq
@@ -1720,7 +1723,7 @@ class GFA:
             # --- Buffer logic re-introduced here ---
             lines_buffer = []
             # This size can be tuned. 1000-10000 is often a good range.
-            buffer_size = 10000
+            buffer_size = 100000
 
             for line in file_iterator:
                 lines_buffer.append(line)
@@ -1778,6 +1781,8 @@ class GFA:
 
         links_batch: List[LinkInfo] = []  # Use List for type hinting, will store LinkInfo
         link_batch_size = 100000  # How many links to batch before writing to DB
+        bam_segment_batch = []
+        BATCH_SIZE = 10000
 
         # Add task to Rich Progress
         parse_task_id = self.progress.add_task(
@@ -1834,7 +1839,14 @@ class GFA:
                                         self.sample_reference = field[5:]
 
                             case "S":  # Segment line
-                                self._parse_segment(fields, bam_file_out)  # Pass fields list
+                                segment_for_bam = self._parse_segment(fields, bam_file_out)  # Pass fields list
+                                if segment_for_bam:
+                                    bam_segment_batch.append(copy(segment_for_bam))
+
+                                if len(bam_segment_batch) >= BATCH_SIZE:
+                                    for seg in bam_segment_batch:
+                                        bam_file_out.write(seg)
+                                    bam_segment_batch.clear()
 
                             case "L":  # Links line
                                 self.link_count += 1
@@ -1857,10 +1869,13 @@ class GFA:
                             # Other GFA line types (P - Path, C - Containment, E - Edge (GFA2), U - Gap (GFA2), etc.)
                             # Add parsing logic here if needed. For now, they are counted by line_type_counts.
                     # update progress with number of line read on _read_gfe_lines_async
-                    self.progress.advance(parse_task_id, 10000)
-                    if self.disable_progress_flag:
-                        self.logger.info(f"Processed {lines_processed_count} lines")
-
+                    self.progress.advance(parse_task_id, 100000)
+                    # if self.disable_progress_flag:
+                    #     self.logger.info(f"Processed {lines_processed_count} lines")
+                if bam_segment_batch:
+                    for seg in bam_segment_batch:
+                        bam_file_out.write(seg)
+                    bam_segment_batch.clear()
         except Exception as e:
             self.logger.error(f"Error during GFA parsing main loop: {e}", exc_info=True)
             # Ensure progress bar is stopped or marked as errored if possible
@@ -1869,6 +1884,7 @@ class GFA:
             # Proceed to shutdown, resources might be in an inconsistent state.
 
         finally:
+
             # Finalize operations after loop (or if error occurred)
             self.progress.remove_task(parse_task_id)  # Or stop if not transient
             self.logger.info(f"Finished reading GFA file. Processed {lines_processed_count} lines.")
@@ -1976,7 +1992,39 @@ class GFA:
         finally:
             self.logger.debug("GFA.run() finished.")
 
-    # Changez la signature de la fonction et rendez-la async
+    @staticmethod
+    def _parse_gfa_walk_path_manually_iter(path_spec: str):
+        """
+        Parse manuellement une chaîne de chemin GFA (ex: '>10<25>150') en utilisant un générateur.
+        C'est un remplacement optimisé et plus rapide que re.finditer.
+
+        Yields:
+            Tuple[str, str]: Un tuple contenant (orientation_char, segment_id).
+            Ex: ('>', '10'), ('<', '25'), ('>', '150')
+        """
+        if not path_spec:
+            return
+
+        segment_start_index = 1
+        for i in range(1, len(path_spec)):
+            char = path_spec[i]
+            if char == '>' or char == '<':
+                # On a trouvé la fin du segment précédent.
+                segment_id = path_spec[segment_start_index:i]
+                orientation_char = path_spec[segment_start_index - 1]
+                yield orientation_char, segment_id
+
+                # Le prochain segment commencera juste après le délimiteur actuel.
+                segment_start_index = i + 1
+
+        # Traiter le tout dernier segment après la fin de la boucle
+        if segment_start_index <= len(path_spec):
+            last_segment_id = path_spec[segment_start_index:]
+            if last_segment_id:
+                orientation_char = path_spec[segment_start_index - 1]
+                yield orientation_char, last_segment_id
+
+
     async def _parse_walk_line(self, fields: List[str], bed_writer: AsyncBedWriter) -> Optional[str]:
         """
         Parses a GFA Walk line (W line) to extract path information and generate BED-like entries.
@@ -2030,11 +2078,12 @@ class GFA:
         oriented_segments_in_path: List[Tuple[str, str]] = []
 
         # 1. Create the C-speed, memory-efficient iterator instead of a list.
-        matches_iterator = self.RE_ORIENTED_SEG_GT_LT.finditer(gfa_path_specification)
+        # matches_iterator = self.RE_ORIENTED_SEG_GT_LT.finditer(gfa_path_specification)
+        oriented_segments_iterator = self._parse_gfa_walk_path_manually_iter(gfa_path_specification)
 
         # 2. Handle the first segment separately to process its stats without building a list.
         try:
-            first_match = next(matches_iterator)
+            first_match = next(oriented_segments_iterator)
         except StopIteration:
             # This means the path is empty or malformed.
             self.logger.warning(
@@ -2050,13 +2099,11 @@ class GFA:
         _dict_segments_samples = self.dict_segments_samples
         _dict_segments_size = self.dict_segments_size
 
-        first_seg_id = first_match.group(2)
+        first_seg_id = first_match[1]
         self.sum_rank0_length += _dict_segments_size.get(first_seg_id, 0)
 
         # 4. Define a helper generator to elegantly combine the first element and the rest of the iterator.
-        def all_matches_gen():
-            yield first_match
-            yield from matches_iterator
+        all_segments_iterator = chain([first_match], oriented_segments_iterator)
 
         # Pré-calculer les parties constantes des lignes BED
         current_segment_start_on_chr = int(chromosome_start_str)
@@ -2065,14 +2112,9 @@ class GFA:
         bed_line_suffix = f"\t{bed_field_5_fragment_id}\t{haplotype_index_str}\n"
 
         # This loop now iterates over the combined generator, not a pre-built list.
-        for match in all_matches_gen():
+        for orientation_char, segment_id in all_segments_iterator:
             # Count on the fly.
             num_segments_in_walk += 1
-
-            # Extract data from the match object.
-            orientation_char = match.group(1)
-            segment_id = match.group(2)
-
             segment_orientation = "+" if orientation_char == ">" else "-"
 
             _dict_segments_samples[segment_id].append(sample_chromosome_haplotype_id)
@@ -2213,8 +2255,6 @@ class GFA:
 
         segment_to_write = self.reusable_segment
 
-        # === MISE À JOUR DES CHAMPS VARIABLES UNIQUEMENT ===
-
         # 1. Données du segment
         segment_to_write.query_name = seg_id
         segment_to_write.query_sequence = sequence
@@ -2235,12 +2275,13 @@ class GFA:
             gfa_tags_str = ",".join(optional_tags_list)
             segment_to_write.set_tag("SU", gfa_tags_str, value_type='Z')
 
+        return segment_to_write
         # Write to BAM file
         # This is a synchronous call. If it's slow, it blocks the async event loop.
-        try:
-            bam_file_out.write(segment_to_write)
-        except Exception as e:  # Catch errors from pysam write (e.g., header issues, malformed segment)
-            self.logger.error(f"Error writing segment '{seg_id}' to BAM: {e}", exc_info=True)
+        # try:
+        #     bam_file_out.write(segment_to_write)
+        # except Exception as e:  # Catch errors from pysam write (e.g., header issues, malformed segment)
+        #     self.logger.error(f"Error writing segment '{seg_id}' to BAM: {e}", exc_info=True)
 
     def tag_bam(self) -> None:
         """
@@ -2380,16 +2421,18 @@ class GFA:
             similarities.append(len(unique_samples))
 
         if similarities:
-            stats["Avg Unique Samples per Segment (Similarity Mean)"] = float(mean(similarities))
-            stats["Median Unique Samples per Segment (Similarity Median)"] = float(median(similarities))
+            similarities_np = np.array(similarities)
+            stats["Avg Unique Samples per Segment (Similarity Mean)"] = float(np.mean(similarities_np))
+            stats["Median Unique Samples per Segment (Similarity Median)"] = float(np.median(similarities_np))
             # stdev requires at least two data points
-            stats["StdDev Unique Samples per Segment (Similarity Std)"] = float(stdev(similarities)) if len(
+            stats["StdDev Unique Samples per Segment (Similarity Std)"] = float(np.std(similarities_np)) if len(
                 similarities) > 1 else 0.0
 
         if depths:
-            stats["Avg Occurrences per Segment (Depth Mean)"] = float(mean(depths))
-            stats["Median Occurrences per Segment (Depth Median)"] = float(median(depths))
-            stats["StdDev Occurrences per Segment (Depth Std)"] = float(stdev(depths)) if len(depths) > 1 else 0.0
+            depths_np = np.array(depths)
+            stats["Avg Occurrences per Segment (Depth Mean)"] = float(np.mean(depths_np))
+            stats["Median Occurrences per Segment (Depth Median)"] = float(np.median(depths_np))
+            stats["StdDev Occurrences per Segment (Depth Std)"] = float(np.std(depths_np)) if len(depths) > 1 else 0.0
 
         self.logger.debug("Finished segment similarity/depth statistics.")
         return stats
@@ -2863,7 +2906,8 @@ class GratoolsBam:
         self.logger.info(
             f"Tagging {num_segments_to_tag} segments in BAM file: '{self.bam_path.name}'. "
         )
-
+        WRITE_BUFFER_SIZE = 1000
+        segment_buffer = []
         try:
             with AlignmentFile(
                     self.bam_path.as_posix(), "rb", check_sq=False, threads=int(self.threads/2)
@@ -2888,8 +2932,17 @@ class GratoolsBam:
                         sw_tag_value = ",".join(dict_segments_samples[segment_id])
                         # Set SW tag (string type 'Z'). Replace if it exists.
                         segment.set_tag("SW", sw_tag_value, value_type='Z', replace=True)
-                        bam_file_out.write(segment)
 
+                        segment_buffer.append(copy(segment))
+                        if len(segment_buffer) >= WRITE_BUFFER_SIZE:
+                            for buffered_segment in segment_buffer:
+                                bam_file_out.write(buffered_segment)
+                            segment_buffer.clear()
+
+                if segment_buffer:
+                    for buffered_segment in segment_buffer:
+                        bam_file_out.write(buffered_segment)
+                    segment_buffer.clear()
             # Replace original BAM with the tagged BAM
             temp_tagged_bam_path.replace(self.bam_path)  # Atomically replaces if on same filesystem
             self.logger.info(f"BAM file '{self.bam_path.name}' successfully tagged.")
