@@ -76,3 +76,7 @@ gratools stats --gfa data.-gratools/Rice/NewRiceGraph_MGC.gfa.gz
 ```bash
 gratools extract_subgraph --gfa data-gratools/Rice/NewRiceGraph_MGC.gfa.gz --sample-query OsIR64RS1 --chrom-query CM020884.1_OsIR64RS1_chromosome9 --all-samples --suffix chr9 --threads 24
 ```
+
+```bash
+gratools extract_subgraph -g data-gratools/Rice/NewRiceGraph_MGC.gfa.gz -sq OsIR64RS1 -chr CM020884.1_OsIR64RS1_chromosome9 --all-samples  -t 12  --start-query 7400000 --stop-query 7800000
+```
