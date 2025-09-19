@@ -1,6 +1,7 @@
 # Standard library imports
 # (None directly used at this top level, but good practice if any were)
 from typing import Any
+from pathlib import Path
 
 # Third-party imports
 import click
@@ -123,6 +124,58 @@ def index_gfa_file(ctx: click.Context, **kwargs: Any) -> None:
     )
 
 
+# ==========================
+# TO_BANDAGE COMMAND
+# ==========================
+@command(
+    "to_bandage",
+    cls=CustomCommand,
+    short_help="Generates a CSV file for the Bandage graph visualizer.",
+    help="""
+    The 'to_bandage' command processes the indexed BAM file of GFA segments
+    to generate a CSV file. This CSV contains node information (e.g., length,
+    depth/coverage) that can be imported directly into Bandage for coloring
+    and analyzing the graph visually.
+
+    This command requires a GraTools index to exist for the GFA file.
+    If the index is not present, auto run 'index' command.
+    """,
+    no_args_is_help=True,
+)
+@option_group(
+    "Input/Output Options",
+    *options_for_gfa_handling[:-2],  # Re-uses GFA path and output directory options
+    option(
+        "--output-csv",
+        "output_csv_path",
+        type=click.Path(file_okay=True, dir_okay=False, writable=True, path_type=Path),
+        default=None,
+        help="Path for the output CSV file. [Default: <gfa_path>/<gfa_name>_bandage.csv]",
+    ),
+)
+@common_options_decorator
+@click.pass_context
+def to_bandage(ctx: click.Context, **kwargs: Any) -> None:
+    """
+    CLI command to generate a Bandage-compatible CSV from the GraTools index.
+
+    Args:
+        ctx (click.Context): The Click context object.
+        **kwargs (Any): Keyword arguments from Click options.
+    """
+    # Instantiate Gratools, which handles finding/creating the index and setting up paths
+    gratools_instance = Gratools(
+        gfa_path=kwargs.get("gfa_file_path"),
+        threads=kwargs.get("threads"),
+        outdir=kwargs.get("output_directory"),
+        meta=kwargs,
+    )
+
+    # Delegate the core logic to the new method in the Gratools class
+    gratools_instance.export_to_bandage_csv(
+        output_csv_path=kwargs.get("output_csv_path")
+    )
+
 
 # ==========================
 # REGISTERING COMMANDS WITH SECTIONS
@@ -141,7 +194,8 @@ main_command.section(
 main_command.section(
     "GFA Data Extraction",        # Section title
     extract_subgraph_command,   # from .gfa_extract
-    get_fasta_command           # from .gfa_extract
+    get_fasta_command,           # from .gfa_extract
+    to_bandage
 )
 
 # Section 3: Commands for performing analyses on GFA data

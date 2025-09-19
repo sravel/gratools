@@ -1943,6 +1943,48 @@ class Gratools:
             f"({'individuals' if input_as_number else '%'}) and length >= {filter_len}bp."
         )
 
+    def export_to_bandage_csv(self, output_csv_path: Optional[Path] = None) -> None:
+        """
+        Exports node (segment) information to a CSV file compatible with Bandage.
+        This method uses the indexed BAM file to calculate properties like length and depth.
+
+        Args:
+            output_csv_path (Optional[Path]): The path to save the output CSV file.
+                If None, a default path is generated in the GFA directory.
+        """
+        self.logger.info("Starting export of node data to a Bandage-compatible CSV.")
+
+        if not self.bam_segments_file or not self.bam_segments_file.exists():
+            self.logger.error(
+                f"BAM file not found at '{self.bam_segments_file}'. "
+                "The GFA index is required. Please run the 'index' command first."
+            )
+            return
+
+        # Determine the final output path for the CSV
+        if output_csv_path is None:
+            # Default filename, e.g., "my_graph_bandage.csv"
+            output_csv_path = self.works_path / f"{self.gfa_name}_bandage.csv"
+
+        self.logger.info(f"Using BAM file: {self.bam_segments_file}")
+        self.logger.info(f"Output CSV will be saved to: {output_csv_path}")
+
+        try:
+            # Instantiate GratoolsBam with tagging=True, as required for this export
+            bam_gratools = GratoolsBam(
+                bam_path=self.bam_segments_file,
+                threads=self.threads,
+                tagging=True,  # Essential for calculating coverage/depth for Bandage
+                logger=self.logger
+            )
+
+            # Call the export method
+            bam_gratools.export_nodes_to_csv(output_csv_path=output_csv_path)
+            self.logger.info(f"Successfully exported Bandage CSV to {output_csv_path}")
+
+        except Exception as e:
+            self.logger.error(f"An error occurred during the CSV export for Bandage: {e}", exc_info=self.debug)
+
 
 if __name__ == "__main__":
     # Example usage (ensure paths are correct for your system)

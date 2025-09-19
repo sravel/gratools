@@ -3599,92 +3599,102 @@ class GratoolsBam:
         return locations
 
     def export_nodes_to_csv(
-            self, output_csv_path: Path, long_node_length_threshold: int = 1000
+            self,
+            output_csv_path: Path,
+            core_threshold_percent: float = 0.95,
     ) -> None:
         """
-        Exports information about each segment (node) in the BAM file to a CSV file.
-        Includes node name, length, sample IDs (from SW tag), inferred direction,
-        and a flag if it's a "long" node.
+        Exports enhanced node information to a CSV file using an efficient, single-pass approach.
+
+        This method aggregates data in memory before creating a final Pandas DataFrame, making it
+        much more memory-efficient than building a list of all records. It correctly parses
+        the 'SW' tag to build a list of samples for each unique node.
 
         Parameters
         ----------
         output_csv_path : Path
-            Path where the output CSV file will be saved.
-        long_node_length_threshold : int, optional
-            Length threshold (bp) to classify a node as "long". Defaults to 1000.
+            The path where the output CSV file will be saved.
+        core_threshold_percent : float, optional
+            The percentage of total samples above which a node is considered 'core'. Defaults to 0.95.
         """
-        self.logger.info(f"Exporting node information to CSV: {output_csv_path}")
+        self.logger.info(f"Starting CSV export for Bandage to: {output_csv_path}")
 
-        nodes_data_list: List[Dict[str, Any]] = []
-        total_segments_in_bam = self._get_total_segments_in_bam()
-        if total_segments_in_bam == 0:
-            self.logger.warning("BAM file empty/unreadable. Cannot export nodes.")
-            return
+        # --- Step 1: Single Pass Data Aggregation ---
+        # We will iterate through the BAM file once and build a dictionary.
+        # This avoids storing millions of redundant rows in memory.
+        # Structure: { "node_name": {"length": int, "samples": set_of_samples} }
+        nodes_data: Dict[str, Dict] = {}
+        all_samples: Set[str] = set()
 
-        export_task_id = self.progress.add_task(
-            "Exporting Nodes to CSV", total=total_segments_in_bam
-        )
-
-        segments_missing_sw_tag = 0
-
-        with AlignmentFile(
-                self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads
-        ) as bam_file, self.progress:
-            for segment in bam_file.fetch(until_eof=True):
-                self.progress.advance(export_task_id)
-
-                node_name = segment.query_name
-                node_length = segment.query_length
-
-                # Get Sample IDs from SW tag
-                if segment.has_tag("SW"):
-                    sw_tag_value = segment.get_tag("SW")
-                    # Format for CSV: semicolon-separated if multiple samples in one string.
-                    # Original SW tag is comma-separated "sample;chr;hap".
-                    # If this should be a list of samples, adjust formatting.
-                    # Assuming the intent is to keep the raw SW tag value or a slightly cleaned version.
-                    formatted_samples_str = sw_tag_value  # Or: ";".join(sw_tag_value.split(','))
-                else:
-                    segments_missing_sw_tag += 1
-                    formatted_samples_str = "N/A"  # Placeholder if SW tag is missing
-
-                # Infer direction from node name (e.g., if "nodeA-" implies reverse)
-                # This is a heuristic. GFA S lines themselves don't have orientation.
-                # Orientation is context-dependent (in L lines, P lines, W lines).
-                # If BAM query_name stores oriented name from GFA path, this might work.
-                # Otherwise, direction for an isolated S line is ambiguous.
-                # Assuming query_name might be like "seg1+" or "seg1-".
-                direction = "N/A"  # Default if no clear indicator
-                if node_name.endswith("+"):
-                    direction = "+"
-                    # node_name_cleaned = node_name[:-1] # If you want to store unoriented name
-                elif node_name.endswith("-"):
-                    direction = "-"
-                    # node_name_cleaned = node_name[:-1]
-
-                is_long_node_str = "Yes" if node_length > long_node_length_threshold else "No"
-
-                nodes_data_list.append({
-                    "Node_Name": node_name,  # Or node_name_cleaned
-                    "Length_bp": node_length,
-                    "Sample_Info_SW_Tag": formatted_samples_str,
-                    "Inferred_Direction": direction,  # Clarify that this is inferred
-                    "Is_Long_Node": is_long_node_str,
-                })
-
-        if segments_missing_sw_tag > 0:
-            self.logger.warning(f"{segments_missing_sw_tag} segments were processed without an SW tag.")
-
-        # Create DataFrame and export to CSV
-        if not nodes_data_list:
-            self.logger.info("No node data to export.")
-            return
-
-        df_nodes = DataFrame(nodes_data_list)
+        self.logger.info("Performing BAM file to aggregate node data...")
         try:
-            df_nodes.to_csv(output_csv_path, index=False)
-            self.logger.info(f"Node information successfully exported to '{output_csv_path}'.")
-            # Simple console confirmation
-            print(f"Node information successfully exported to {output_csv_path}")
+            with AlignmentFile(self.bam_path.as_posix(), "rb", check_sq=False, threads=self.threads) as bam_file:
+                for segment in bam_file.fetch(until_eof=True):
+                    node_name = segment.query_name
+
+                    # Since the SW tag is the same for all occurrences of a unique node,
+                    # we only need to process each unique node name once.
+                    if node_name in nodes_data:
+                        continue
+
+                    samples_for_this_node = set()
+                    # **CORRECTED LOGIC TO PARSE THE SW TAG**
+                    if segment.has_tag("SW"):
+                        sw_tag_value = segment.get_tag("SW")
+                        # 1. Split by comma to get individual records like "sampleA;chr1;0"
+                        records = sw_tag_value.split(',')
+                        # 2. For each record, split by semicolon and take the first part (the sample name)
+                        #    A set comprehension handles this cleanly and ensures uniqueness.
+                        samples_for_this_node = {record.split(';')[0] for record in records}
+
+                    # Store all aggregated data for this unique node
+                    nodes_data[node_name] = {
+                        "length": segment.query_length,
+                        "samples": samples_for_this_node
+                    }
+                    # Also, update the set of all samples found in the file
+                    all_samples.update(samples_for_this_node)
+
+        except Exception as e:
+            self.logger.error(f"Failed to read or process BAM file '{self.bam_path}': {e}")
+            return
+
+        self.logger.info(f"Aggregated data for {len(nodes_data)} unique nodes from {len(all_samples)} total samples.")
+        if not nodes_data:
+            self.logger.warning("No node data was aggregated. The output CSV will be empty.")
+            # Create an empty file to signify completion
+            DataFrame().to_csv(output_csv_path, index=False)
+            return
+
+        # --- Step 2: Create Pandas DataFrame from Aggregated Data ---
+        self.logger.info("Creating DataFrame and calculating final metrics...")
+
+        # Convert the aggregated dictionary into a list of records for the DataFrame
+        records = []
+        for node_name, data in nodes_data.items():
+            records.append({
+                "Node_ID": node_name,
+                "Length_bp": data["length"],
+                "Depth_Sample_Count": len(data["samples"]),
+                "Sample_List": ";".join(sorted(list(data["samples"])))
+            })
+
+        df = DataFrame(records)
+
+        # --- Step 3: Add Category Column and Export ---
+        total_samples = len(all_samples)
+        core_threshold_count = int(total_samples * core_threshold_percent) if total_samples > 0 else 0
+
+        # Use efficient Pandas operations to add the category column
+        df['Category'] = 'shell'  # Default value
+        df.loc[df['Depth_Sample_Count'] >= core_threshold_count, 'Category'] = 'core'
+        df.loc[df['Depth_Sample_Count'] == 1, 'Category'] = 'private'
+
+        # Reorder columns for a clean output
+        df = df[["Node_ID", "Length_bp", "Depth_Sample_Count", "Category", "Sample_List"]]
+
+        try:
+            df.to_csv(output_csv_path, index=False)
         except IOError as e:
-            self.logger.error(f"Failed to write nodes CSV to '{output_csv_path}': {e}")
+            self.logger.error(f"Failed to write CSV file to '{output_csv_path}': {e}")
+
