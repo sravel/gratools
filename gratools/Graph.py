@@ -3462,8 +3462,7 @@ class GratoolsBam:
 
         This function performs two main steps:
         1. Scans the BAM file to identify segments that meet the specified depth and length criteria.
-        2. For those segments, it efficiently queries the relevant BED files to find their
-           exact genomic coordinates (chromosome, start, end).
+        2. For those segments, it efficiently queries the relevant BED files to find their exact genomic coordinates (chromosome, start, end).
 
         Parameters
         ----------

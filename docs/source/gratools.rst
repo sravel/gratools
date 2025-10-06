@@ -11,6 +11,7 @@ gratools.Graph module
    :members:
    :undoc-members:
    :show-inheritance:
+   :noindex:
 
 gratools.Gratools module
 ------------------------

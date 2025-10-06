@@ -79,6 +79,9 @@ To save the output in CSV format for later analysis, use the `--save` flag. The 
 Stats Explained
 ---------------
 
+.. note::
+    Some statistics, particularly those related to graph connectivity, require a link-indexed GFA. If you do not see all the metrics listed below, consider re-running the :ref:`index <index_doc>` command with the ``--index-links`` flag.
+
 The output is divided into several categories, each providing insight into a different aspect of the graph.
 
 Graph Overview
@@ -187,6 +190,9 @@ Segment Sharing & Depth
 
 Graph Structure
 ...............
+
+.. note::
+    The following connectivity statistics are only computed if the GFA index was created with the ``--index-links`` option.
 
 .. list-table:: Graph Structure
    :header-rows: 1

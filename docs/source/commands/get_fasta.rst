@@ -22,8 +22,8 @@ Options
 Usage Examples
 --------------
 
-Extracting a sequence for a specific sample and region
-......................................................
+**1. Extracting a sequence for a specific sample and region**
+..............................................................
 
 This example extracts the sequence for the sample `CG14` in the region from 10,000 to 15,000 on its chromosome `CG14_Chr07`.
 
@@ -35,10 +35,10 @@ This example extracts the sequence for the sample `CG14` in the region from 10,0
     CG14: End processing         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-Extracting sequences for all samples included in the graph
-..........................................................
+**2. Extracting sequences for all samples in the graph**
+........................................................
 
-This command uses the same region defined by `CG14`'s coordinates but extracts the corresponding sequences for **all** samples in the graph using the `--all-samples` flag.
+This command uses the same region defined by `CG14`'s coordinates but extracts the corresponding sequences for **all** samples in the graph using the ``--all-samples`` flag.
 
 .. code-block:: bash
 
@@ -52,10 +52,10 @@ This command uses the same region defined by `CG14`'s coordinates but extracts t
     Tog5681: End processing      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
     Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
-Extracting sequences for a list of samples provided in a file
-.............................................................
+**3. Extracting sequences for a list of samples from a file**
+...............................................................
 
-Here, we provide a file containing a list of sample names to extract using the `--samples-list` option.
+Here, we provide a file containing a list of sample names to extract using the ``--samples-list`` option.
 
 .. code-block:: bash
 
@@ -71,25 +71,37 @@ Here, we provide a file containing a list of sample names to extract using the `
         Og103: End processing        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 5/5
         Saving in Og_cactus_subgraph_CG14-CG14_Chr07-10000-15000.fasta
 
+**4. Handling Fragmented Regions with --merge**
+.............................................................
+
+In some cases, the graph representation of a region might be fragmented, leading to multiple, disconnected sequences being extracted for a single sample. The ``--merge`` option can help by merging nearby segments within a specified distance, creating a more contiguous FASTA sequence.
+
+This example extracts sequences for all samples, merging any segments that are within 500 bp of each other.
+
+.. code-block:: bash
+
+    $ gratools get_fasta -g my_fragmented_graph.gfa.gz \
+        --sample-query RefSample --chrom-query Chr1 --start-query 50000 --stop-query 100000 \
+        --all-samples --merge 500
 
 Illustrated Example
 -------------------
 
 .. admonition::  Understanding the Process
 
-   1. **Linear Reference Coordinate:** The ``--sample-query`` and ``--chrom-query`` options specify the coordinate system. The ``--start-query`` and ``--stop-query`` options define the region of interest *within that coordinate*.
+   1. **Define a Region on a Reference:** You first specify a region of interest using the coordinate system of a *query sample*. For example, `Chr3:1,000,000-1,200,000` on the reference genome.
 
-      .. graphviz:: ../dot_files/sequences.dot
+   2. **Trace Paths in the Pangenome:** GraTools uses this reference path to identify all the segments (nodes) that make up that region.
 
-   2. **Pangenome Graph:** The graph contains nodes (sequences) and edges (connections).  The linear reference guides the traversal of the graph. Different samples might have variations in this region. The blue path in the graph represents the linear reference path used for extraction.
+   3. **Extract Corresponding Sequences:** It then finds the paths that other samples take through this same set of segments. Because of genetic variation, these paths may differ. For instance, another sample might include an extra segment (an insertion) or skip a segment (a deletion) relative to the reference.
 
-      .. graphviz:: ../dot_files/pan_graph.dot
+   4. **Generate FASTA:** Finally, the command assembles the sequences of the segments for each sample's path into a single FASTA entry.
 
-   3. **Extracted Sequence:** ``get_fasta`` follows the paths in the graph corresponding to the specified region, generating a FASTA sequence for each selected sample.  The example below shows the extraction for  `sample=reference`, `chromosome=region`, `start=4`, and `end=18`.
+The following diagram illustrates this process. The query is defined on the **Reference** path. The command then extracts the corresponding, slightly different paths for **Sample A** (which has an insertion) and **Sample B** (which has a deletion).
 
-      .. graphviz:: ../dot_files/pan_graph_sub.dot
+.. image:: ../png_files/get_fasta_conceptual_diagram.png
+   :width: 800
+   :alt: Diagram showing FASTA extraction from a pangenome graph for multiple samples.
 
-
-   The following diagram illustrates how the linear reference guides sequence extraction from the pangenome graph:
-
-      .. graphviz:: ../dot_files/sub_sequences.dot
+.. note::
+   This image is a conceptual example showing how different sample paths are traced and extracted based on a single reference coordinate system.

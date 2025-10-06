@@ -81,6 +81,7 @@ For example, to list the chromosomes per sample in a GFA file
    :maxdepth: 4
 
    module
+   modules
 
 Indices and tables
 ==================

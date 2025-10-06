@@ -38,6 +38,20 @@ For some analyses, indexing the links between segments can be useful. You can al
 
     $ gratools index --gfa Og_cactus.gfa.gz --index-links --threads 8
 
+**3. Customizing Index Location and Verbosity**
+
+You can control where the index files are stored and increase the verbosity of the output for debugging purposes.
+
+.. code-block:: bash
+
+    $ gratools index --gfa my_graph.gfa --output-directory /path/to/my/indices --index-links --verbose
+
+This command will:
+- Create the index for ``my_graph.gfa``.
+- Store the index in ``/path/to/my/indices/my_graph_GraTools_INDEX/``.
+- Index the link information.
+- Provide detailed log output to the console.
+
 
 What `index` Does
 -------------------
@@ -50,7 +64,10 @@ When you run `index`, GraTools performs the following actions:
 1.  **Parses Segments (S-lines):** Creates a BAM file representing all segments, which is efficient for random access.
 2.  **Parses Walks (W-lines):** Creates BED files for each sample, mapping their paths to the segments.
 3.  **Calculates Basic Statistics:** Generates a summary of the graph's properties.
-4.  **(Optional) Indexes Links (L-lines):** If `--index-links` is used, it stores link information in a database for faster connectivity queries.
+4.  **(Optional) Indexes Links (L-lines):** If ``--index-links`` is used, it stores link information in a database for faster connectivity queries.
+
+.. important::
+    The ``--index-links`` option is highly recommended if you plan to perform detailed graph analysis. Without it, some commands or statistics will not be available. For example, the :ref:`stats <stats_doc>` command will not be able to compute connectivity metrics like the number of connected components.
 
 All these generated files are stored together in the GraTools index directory. If an index already exists, other GraTools commands will automatically detect and use it.
 
